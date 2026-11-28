@@ -491,3 +491,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 150 — "Alterar a data" em janelinha suspensa
 - O campo do domingo de referência abre numa janelinha embaixo de "Alterar a data", sem aumentar o cabeçalho nem empurrar o nome do usuário. Fecha sozinha ao escolher a data ou clicar fora.
+
+## Build 151 — Folha de domingo igual à da semana
+- Na impressão, a folha do domingo usa o mesmo tamanho de letra, de linha e as mesmas larguras de coluna da folha da semana (antes a letra crescia quando havia pouca gente no domingo).
+- A coluna "Intervalo" do domingo só aparece se alguém tiver intervalo.
