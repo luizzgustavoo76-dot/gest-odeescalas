@@ -791,28 +791,10 @@ async function pedeAvancarCiclo() {
   if (await askConfirm(txt)) avancaCiclo();
 }
 /* setas do ciclo: ◀ volta (ciclo guardado ou data anterior); ▶ vai a um ciclo guardado ou avança para o próximo */
-/* cada setor sabe de qual ciclo são as semanas que estão na tela (sec.cicloInicio): assim avançar/voltar nunca mistura ciclos entre setores */
-const cicloDe = (sec) => (sec && sec.cicloInicio) || state.baseMonday;
-/* guarda o ciclo da tela do setor (substituindo uma cópia antiga do mesmo ciclo) e, se houver, traz o ciclo "alvo" guardado */
-function trocaCicloSetor(sec, alvo) {
-  const atual = cicloDe(sec),
-    lista = (sec.ciclos || []).filter((c) => c.inicio !== atual);
-  const i = lista.findIndex((c) => c.inicio === alvo);
-  const guardado = i >= 0 ? lista.splice(i, 1)[0] : null;
-  lista.unshift({ inicio: atual, guardado: new Date().toISOString(), semanas: JSON.parse(JSON.stringify(sec.weeks)) });
-  const vist = new Set();
-  sec.ciclos = lista.filter((c) => !vist.has(c.inicio) && vist.add(c.inicio)).slice(0, 6);
-  if (guardado) {
-    sec.weeks = guardado.semanas;
-    sec.cicloInicio = alvo;
-  }
-  return !!guardado;
-}
 async function cicloVai(dir) {
   const alvo = addDias(state.baseMonday, 28 * dir),
-    secs = Object.values(state.sectors).filter((s) => s && s.weeks),
-    todosGuardados = secs.every((s) => (s.ciclos || []).some((c) => c.inicio === alvo) || cicloDe(s) === alvo);
-  if (todosGuardados || dir < 0) return voltaCiclo(alvo);
+    guardado = (sector().ciclos || []).find((c) => c.inicio === alvo);
+  if (guardado) return voltaCiclo(alvo);
   if (dir > 0 && !(sector().planos && sector().planos[alvo])) return pedeAvancarCiclo();
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
   else state.baseMonday = alvo;
@@ -824,19 +806,13 @@ function avancaCiclo() {
   const velho = state.baseMonday,
     sel = state.selectedSector,
     avisos = [];
-  const alvoNovo = addDias(velho, 28),
-    gerados = [];
   Object.keys(state.sectors).forEach((sk) => {
     const sec = state.sectors[sk];
     if (!sec || !sec.weeks) return;
     state.selectedSector = sk;
     sec.weeks.forEach(normalizeWeek);
-    if (!sec.cicloInicio) sec.cicloInicio = velho;
-    /* esse setor já tinha o próximo ciclo guardado (foi e voltou): usa o guardado, sem gerar de novo nem duplicar */
-    if (cicloDe(sec) === alvoNovo) return;
-    if (trocaCicloSetor(sec, alvoNovo)) return;
-    gerados.push(sk);
-    const velhas = JSON.parse(JSON.stringify(sec.ciclos[0].semanas));
+    const velhas = JSON.parse(JSON.stringify(sec.weeks));
+    sec.ciclos = [{ inicio: velho, guardado: new Date().toISOString(), semanas: velhas }, ...(sec.ciclos || [])].slice(0, 6);
     const novas = JSON.parse(JSON.stringify(sec.weeks));
     /* domingos realmente trabalhados (ponto/AFD) valem mais que o plano para continuar o rodízio */
     const reais = JSON.parse(JSON.stringify(velhas));
@@ -867,63 +843,41 @@ function avancaCiclo() {
       }),
     );
     sec.weeks = novas;
-    sec.cicloInicio = alvoNovo;
     if (curtas.length) avisos.push(SECTORS[sk] + ' (semanas ' + curtas.join(', ') + ')');
   });
-  state.baseMonday = alvoNovo;
-  if (window.afdRealizado) window.afdRealizado.aplicaTodos();
-  /* o ciclo novo já sai certo: folgas fora dos feriados fechados, 2 domingos de folga (CCT), no máximo 6 dias seguidos */
-  const erros = [];
-  gerados.forEach((sk) => {
-    state.selectedSector = sk;
-    const sec = sector();
-    sec.weeks.forEach((w, wi) => {
-      state.selectedWeek = wi;
-      normalizeWeek(w);
-      const ruim = w.employees.some(
-        (e) => !ausSemana(e, wi) && (e.offDays.some((d) => diaFeriado(d, wi)) || (w.model === '6x1' ? effOff(e, wi).length < 1 : effOff(e, wi).length !== 2)),
-      );
-      if (ruim) balanceOffs(w, true);
-    });
-    state.selectedWeek = 0;
-    corrigirDomingos(0);
-    corrigirSequencias(0);
-    const n = issuesTotal();
-    if (n) erros.push(SECTORS[sk] + ' (' + n + ')');
-  });
   state.selectedSector = sel;
+  state.baseMonday = addDias(velho, 28);
+  if (window.afdRealizado) window.afdRealizado.aplicaTodos();
   state.selectedWeek = 0;
   state.notice = 'Novo ciclo: ' + cicloTxt(state.baseMonday) + '. O ciclo anterior ficou guardado em Gerar → Ciclo de 4 semanas.';
   render();
-  const msg = [];
-  if (!gerados.length) msg.push('Ciclo ' + cicloTxt(state.baseMonday) + ' aberto (já estava guardado).');
-  else msg.push('Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado a partir do anterior (domingos e folgas seguem a sequência).');
-  if (avisos.length) msg.push('Faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '.');
-  if (erros.length) msg.push('Ainda há erros para conferir (veja a caixinha vermelha): ' + erros.join(', ') + '.');
-  else if (gerados.length) msg.push('Sem erros.');
-  toast(msg.join(' '), !avisos.length && !erros.length);
+  toast(
+    avisos.length
+      ? 'Ciclo avançado, mas faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '. Confira os domingos.'
+      : 'Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado. O anterior ficou guardado.',
+    !avisos.length,
+  );
 }
 function voltaCiclo(ini) {
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
-  const faltou = [];
+  const atual = state.baseMonday;
   Object.keys(state.sectors).forEach((sk) => {
-    const sec = state.sectors[sk];
-    if (!sec || !sec.weeks) return;
-    if (!sec.cicloInicio) sec.cicloInicio = state.baseMonday;
-    if (cicloDe(sec) === ini) return;
-    if (!trocaCicloSetor(sec, ini)) faltou.push(SECTORS[sk]);
+    const sec = state.sectors[sk],
+      lista = (sec && sec.ciclos) || [],
+      i = lista.findIndex((c) => c.inicio === ini);
+    if (i < 0) return;
+    const alvo = lista[i];
+    lista.splice(i, 1);
+    lista.unshift({ inicio: atual, guardado: new Date().toISOString(), semanas: JSON.parse(JSON.stringify(sec.weeks)) });
+    sec.weeks = alvo.semanas;
+    sec.ciclos = lista.slice(0, 6);
   });
   state.baseMonday = ini;
   if (window.afdRealizado) window.afdRealizado.aplicaTodos();
   state.selectedWeek = 0;
   state.notice = 'Ciclo ' + cicloTxt(ini) + ' aberto. O ciclo que estava na tela ficou guardado.';
   render();
-  toast(
-    faltou.length
-      ? 'Ciclo ' + cicloTxt(ini) + ' aberto, mas ' + faltou.join(', ') + ' não tinha(m) esse ciclo guardado: confira a escala desse(s) setor(es).'
-      : 'Ciclo ' + cicloTxt(ini) + ' aberto.',
-    !faltou.length,
-  );
+  toast('Ciclo ' + cicloTxt(ini) + ' aberto.', true);
 }
 document.addEventListener('click', async (e) => {
   const av = e.target.closest && e.target.closest('#cicloAvancar'),
@@ -1073,8 +1027,6 @@ function issues() {
   return list;
 }
 function issues0(fixes) {
-  /* semana realizada (conforme o ponto) é histórico: não dá para corrigir, então não conta como erro */
-  if (semanaReal()) return [];
   const bad = week().employees.filter((e) => !ausSemana(e) && (week().model === '6x1' ? effOff(e).length < 1 : effOff(e).length !== 2)),
     list = [];
   if (bad.length)
@@ -1264,46 +1216,7 @@ function renderWeekTabs() {
     )
     .join('');
   renderWeekSticky();
-  renderCopiaCiclo();
 }
-/* setor com uma cópia guardada do MESMO ciclo que está na tela (sobrou de uma troca de ciclo antiga): deixa escolher qual vale */
-function renderCopiaCiclo() {
-  const sec = sector(),
-    tabs = document.getElementById('periodTabs');
-  if (!tabs) return;
-  let el = document.getElementById('cicloCopiaAviso');
-  const copia = (sec.ciclos || []).find((c) => c.inicio === cicloDe(sec));
-  if (!copia) {
-    if (el) el.remove();
-    return;
-  }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'cicloCopiaAviso';
-    el.className = 'ciclo-copia';
-    tabs.parentNode.insertBefore(el, tabs);
-  }
-  const quando = new Date(copia.guardado);
-  el.innerHTML = `<p><b>Atenção:</b> ${escape(SECTORS[state.selectedSector])} tem outra versão do ciclo ${cicloTxt(cicloDe(sec))} guardada (${short(quando)} ${pad(quando.getHours())}:${pad(quando.getMinutes())}). Se a escala da tela estiver estranha (muitos erros), use a versão guardada.</p><div><button type="button" class="button" data-copia="usar">Usar a versão guardada</button><button type="button" class="button outline" data-copia="manter">Manter a da tela</button></div>`;
-}
-document.addEventListener('click', async (ev) => {
-  const b = ev.target.closest && ev.target.closest('[data-copia]');
-  if (!b) return;
-  const sec = sector(),
-    i = (sec.ciclos || []).findIndex((c) => c.inicio === cicloDe(sec));
-  if (i < 0) return;
-  if (b.dataset.copia === 'usar') {
-    snapDesfazer();
-    const c = sec.ciclos.splice(i, 1)[0];
-    sec.weeks = c.semanas;
-    render();
-    toast('Versão guardada do ciclo ' + cicloTxt(cicloDe(sec)) + ' em uso. Se não gostou, use Desfazer.', true);
-  } else {
-    sec.ciclos.splice(i, 1);
-    render();
-    toast('Mantida a escala da tela.', true);
-  }
-});
 /* barra fixa das semanas: aparece no topo quando a faixa "Semana 1, 2, 3, 4" sai da tela ao rolar; some quando ela volta a aparecer */
 function renderWeekSticky() {
   let bar = document.getElementById('weekSticky');
