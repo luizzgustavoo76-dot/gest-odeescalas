@@ -531,3 +531,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 160 — Quadro "Dias seguidos de trabalho" mais simples
 - Saiu do topo da aba Regras: agora é um quadro simples depois dos postos, ao lado de "Horário de fechamento", com as duas caixinhas (Até 6 dias · lei / Até 5 dias · regra da loja).
+
+## Builds 161–162 — Abas de configuração mais práticas
+- **Turnos:** "Calcular almoço/saída automático" e o **Domingo** lado a lado (meio a meio); os turnos embaixo.
+- **Rodízio:** cada posto num quadro (2 por linha), sem barra de rolar para o lado; seletor do modelo com largura normal; "Aplicar" e "Limpar" lado a lado.
+- **Regras:** "PDVs no domingo" na largura toda, números numa linha e um selo com quantos estão marcados.
+- **Equipe:** "Completar", "Copiar" e "Sugerir folgas" numa linha só (grupo "Preencher e sugerir").
+- **Gerar:** opções junto do botão Gerar; "Movimento esperado por dia" compacto (4 por linha); "Ciclo de 4 semanas" na 3ª coluna.

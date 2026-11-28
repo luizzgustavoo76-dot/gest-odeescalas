@@ -759,3 +759,42 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .seg-ops{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 2px}
 .seg-op{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:normal;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
 .seg-op input{width:16px;height:16px;margin:0}
+
+/* build 161 — Turnos: automático + domingo lado a lado (meio a meio), turnos embaixo */
+.settings [data-panel="shifts"] .shifts-top{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.settings [data-panel="shifts"] .shifts-top>.auto-flags{margin:0;justify-content:center;padding:14px 16px}
+.settings [data-panel="shifts"] .shifts-top>.shift-card{margin:0}
+.settings [data-panel="shifts"] .shifts-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+@media(max-width:760px){.settings [data-panel="shifts"] .shifts-top{grid-template-columns:1fr}}
+/* Rodízio dos postos: um quadro por posto, 2 por linha (sem barra de rolar para o lado) */
+.pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.pp-card{border:1px solid #d9dee6;border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pp-card.vazio{opacity:.6;border-left-color:#c5ccd6}
+.pp-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.pp-head b{color:var(--navy);font-size:14px}
+.pp-head small{font-size:11px;color:var(--muted)}
+.pp-head small.post-warn{color:var(--red);font-weight:700}
+.pp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ink);text-transform:none;letter-spacing:0}
+.pp-row small{font-weight:400;color:var(--muted);font-size:11px}
+.pp-row input{width:76px;text-align:center;padding:7px 4px;border:1px solid #cfd5de;border-radius:8px;font:inherit;font-weight:700}
+@media(max-width:620px){.pp-grid{grid-template-columns:1fr}}
+/* Regras: PDVs no domingo na largura toda, números numa linha */
+.settings [data-panel="rules"]>#pdvSundayPanel{grid-column:1/-1}
+.settings [data-panel="rules"]>#pdvSundayPanel .pdv-chips,.settings [data-panel="rules"]>#pdvSundayPanel .chips{display:flex;flex-wrap:wrap;gap:6px}
+.pdv-dom-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pdv-dom-head label{font-weight:700;margin:0!important}
+.pdv-dom-badge{font-size:12px;background:#fff4d6;color:#7a4a00;border:1px solid #f3d08a;border-radius:999px;padding:3px 10px}
+.pdv-dom-badge.ok{background:#e9f7ee;color:#14532d;border-color:#b6e0c2}
+.pdv-dom .pdv-chips{display:flex;flex-wrap:wrap;gap:6px}
+/* build 162 — Equipe: 3 botões numa linha · Gerar: opções junto do botão, movimento compacto, ciclo na 3ª coluna */
+.settings [data-panel="team"] .cfg-btns{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.settings [data-panel="team"] .cfg-btns{grid-template-columns:1fr}}
+.gen-opts{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid #e1e5ec;border-radius:10px;background:#f7f9fc;font-size:13px}
+.gen-opts .check-row{display:flex;gap:8px;align-items:flex-start;font-weight:normal}
+.settings [data-panel="gen"] .mov-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.settings [data-panel="gen"] .mov-grid select{padding:6px 4px;font-size:12px}
+/* Rodízio: seletor do modelo com largura normal e botões lado a lado */
+.settings [data-panel="rotation"] select{max-width:460px}
+.pp-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pp-acoes .button{width:100%;margin:0;min-height:44px}
+@media(max-width:620px){.pp-acoes{grid-template-columns:1fr}}

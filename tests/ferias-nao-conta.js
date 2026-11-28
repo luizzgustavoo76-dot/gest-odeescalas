@@ -13,7 +13,7 @@ const r=await A.evaluate(()=>{state.baseMonday='2026-11-23';for(let i=0;i<4;i++)
  const ws=sector().weeks;ws[0].employees[0].sundayWork=true;ws[1].employees[0].sundayWork=true;ws[2].employees[0].sundayWork=false;ws[2].employees[0].offDays=[];render();
  const cards=[...document.querySelectorAll('#coverageCards .coverage-card span')].map(x=>+x.textContent.match(/(\d+) colab/)[1]);
  const nome=roster()[0].name;
- return {cards,dom:compliance().filter(x=>x.text.includes(nome+':')&&/domingo/.test(x.text)).map(x=>x.text),carga:compliance().find(x=>x.text.includes(nome+':')&&/carga semanal/.test(x.text)),posts:document.getElementById('rotationPanel').innerText.includes('de férias/atestado nesta semana'),nome}});
+ return {cards,dom:compliance().filter(x=>x.text.includes(nome+':')&&/domingo/.test(x.text)).map(x=>x.text),carga:compliance().find(x=>x.text.includes(nome+':')&&/carga semanal/.test(x.text)),posts:document.getElementById('rotationPanel').innerText.includes('de férias/atestado'),nome}});
 T('cartões de turno não contam quem está de férias (9 de 10)',r.cards.reduce((a,b)=>a+b,0)===9,JSON.stringify(r.cards));
 T('domingo de férias não conta como domingo trabalhado (sem alerta de domingos)',r.dom.length===0,r.dom.join(' | '));
 T('quem voltou de férias sem folga gera erro com Corrigir',!!(r.carga&&r.carga.fix==='folgas'),JSON.stringify(r.carga));
