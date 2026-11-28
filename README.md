@@ -523,3 +523,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 158 — Nome livre, com primeira letra maiúscula
 - O campo de nome ao adicionar colaboradora não força mais MAIÚSCULAS. Ao salvar (adicionar ou editar o nome), o nome fica com a primeira letra de cada palavra maiúscula e "de/da/do/das/dos/e" minúsculos (ex.: "maria DA silva" → "Maria da Silva").
+
+## Build 159 — Escolha do limite de dias seguidos (Regras)
+- Em Regras, 2 caixinhas (escolha única, vale para todos os setores): **No máximo 6 dias seguidos** (o 7º é folga — a lei; padrão) ou **No máximo 5 dias seguidos** (o 6º já é folga — regra da loja). Desmarcar as duas volta para a lei.
+- O limite escolhido vale para os erros, o Corrigir, "Corrigir todos", "Completar as 4 semanas" e o ciclo novo.
+- O Corrigir de dias seguidos agora também empurra uma folga anterior para frente quando não há folga mais adiante para puxar.

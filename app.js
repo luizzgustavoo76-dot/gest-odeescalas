@@ -1667,7 +1667,7 @@ function fixBtn(f, text) {
   if (!f) return '';
   const id = 'f' + ++fixSeq;
   FIXES[id] = { ...f, text };
-  const dica = { restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para logo depois do domingo trabalhado (no máximo 6 dias seguidos)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
+  const dica = { restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
   return ` <button type="button" class="fix-btn" data-fix="${id}" title="${escape(dica)}">Corrigir</button>`;
 }
 /* art. 67: no máximo 6 dias seguidos de trabalho. Para quem passa disso (inclusive na virada de uma semana para a outra),
@@ -1682,7 +1682,8 @@ function corrigirSequencia(i, minWeek = 0) {
     return s;
   };
   let mexeu = 0;
-  const pre = diasAntesDoCiclo(i);
+  const pre = diasAntesDoCiclo(i),
+    lim = maxSeguidos();
   for (let guard = 0; guard < 12; guard++) {
     const s = seq();
     let run = pre,
@@ -1691,12 +1692,12 @@ function corrigirSequencia(i, minWeek = 0) {
       if (s[di]) {
         if (!run) ini = di;
         run++;
-        if (run > 6) break;
+        if (run > lim) break;
       } else run = 0;
     }
-    if (run <= 6) break;
+    if (run <= lim) break;
     let feito = false;
-    for (let t = ini + 6; t > ini && t >= 0 && !feito; t--) {
+    for (let t = ini + lim; t > ini && t >= 0 && !feito; t--) {
       const wi = Math.floor(t / 7),
         w = weeks[wi],
         e = w && w.employees[i],
@@ -1709,7 +1710,50 @@ function corrigirSequencia(i, minWeek = 0) {
       feito = true;
       mexeu++;
     }
-    if (!feito) break;
+    if (!feito) {
+      /* sem folga mais adiante para puxar: tenta mudar de dia qualquer folga (não fixa) de uma semana da sequência,
+         escolhendo a troca que mais diminui os dias seguidos além do limite */
+      const excesso = () => {
+        const s = seq();
+        let r = pre,
+          tot = 0;
+        s.forEach((v) => {
+          if (v) r++;
+          else {
+            tot += Math.max(0, r - lim);
+            r = 0;
+          }
+        });
+        return tot + Math.max(0, r - lim);
+      };
+      const ex0 = excesso();
+      let melhor = null;
+      const wis = [...new Set([Math.max(0, Math.floor(ini / 7)), Math.min(weeks.length - 1, Math.floor((ini + run) / 7))])];
+      wis.forEach((wi) => {
+        const w = weeks[wi],
+          e = w && w.employees[i];
+        if (!e || wi < minWeek || w.realizada) return;
+        state.selectedWeek = wi;
+        e.offDays
+          .filter((k) => !travada(e, k))
+          .forEach((o) =>
+            DAYS.forEach((d) => {
+              const dk = d[0];
+              if (dk === 'domingo' || e.offDays.includes(dk) || diaFeriado(dk, wi) || ausente(e, dk, wi)) return;
+              const antes = e.offDays;
+              e.offDays = antes.filter((k) => k !== o).concat(dk);
+              const ex = excesso();
+              e.offDays = antes;
+              const dist = Math.abs(ord(dk) - ord(o));
+              if (ex < ex0 && (!melhor || ex < melhor.ex || (ex === melhor.ex && dist < melhor.dist))) melhor = { ex, wi, o, dk, dist };
+            }),
+          );
+      });
+      if (!melhor) break;
+      const e = weeks[melhor.wi].employees[i];
+      e.offDays = e.offDays.filter((k) => k !== melhor.o).concat(melhor.dk).sort((x, y) => ord(x) - ord(y));
+      mexeu++;
+    }
   }
   state.selectedWeek = keep;
   return mexeu;
@@ -1736,7 +1780,7 @@ function aplicaCorrecao(id) {
     render();
     const resta = compliance().some((x) => x.text === f.text);
     if (!n || resta) toast('Não consegui corrigir sozinho: ' + f.text + ' Mude uma folga à mão para um dia logo depois do domingo trabalhado (ou use Desfazer).');
-    else toast('Corrigido: a folga foi para um dia dentro dos 6 primeiros da sequência. Se não gostou, use Desfazer.', true);
+    else toast('Corrigido: a folga foi para um dia dentro do limite de dias seguidos. Se não gostou, use Desfazer.', true);
     return;
   }
   if (f.k === 'domingosCct') {
@@ -4151,7 +4195,7 @@ function compliance() {
         if (!run) startDay = di;
         run++;
       }
-      if ((!v || di === seq.length - 1) && run > 6) {
+      if ((!v || di === seq.length - 1) && run > maxSeguidos()) {
         const endDay = v ? di : di - 1,
           ws = [];
         for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);
@@ -4164,7 +4208,10 @@ function compliance() {
             (ws[0] + 1) +
             (ws.length > 1 ? ' a ' + (ws[ws.length - 1] + 1) : '') +
             (startDay < 0 ? ', contando o fim do ciclo anterior' : '') +
-            '); no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).',
+            '); ' +
+            (maxSeguidos() === 5
+              ? 'regra da loja: no máximo 5 dias seguidos (o 6º dia é folga).'
+              : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
           ws,
           'sequencia:' + i,
         );
@@ -5499,11 +5546,20 @@ function renderRegras() {
       }</div>`;
     })
     .join('');
-  el.innerHTML = `<h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
+  const lim = maxSeguidos();
+  el.innerHTML = `<div class="regra-seguidos"><h3 class="regras-titulo">Dias seguidos de trabalho <small>(vale para todos os setores)</small></h3>
+    <label class="rs-op"><input type="checkbox" data-max-seg="6" ${lim === 6 ? 'checked' : ''} /> <span><b>No máximo 6 dias seguidos</b> · o 7º dia é folga <small>(o que a lei exige — CLT art. 67 / OJ 410 TST)</small></span></label>
+    <label class="rs-op"><input type="checkbox" data-max-seg="5" ${lim === 5 ? 'checked' : ''} /> <span><b>No máximo 5 dias seguidos</b> · o 6º dia já é folga <small>(regra da loja, mais rígida que a lei)</small></span></label>
+    <p class="helper">Vale para os erros, o Corrigir, "Corrigir todos", "Completar as 4 semanas" e o ciclo novo. Marcar uma desmarca a outra.</p></div>
+    <h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
     <div class="postos-grid">${cards}</div>
     <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button></div>
     <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
     <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
+}
+/* limite de dias seguidos de trabalho: 6 (lei) ou 5 (regra da loja) */
+function maxSeguidos() {
+  return state.settings && state.settings.maxSeguidos === 5 ? 5 : 6;
 }
 function regraDoSetor() {
   state.settings.rules = state.settings.rules || {};
@@ -5517,6 +5573,13 @@ document.addEventListener(
     if (!t || !t.closest || !t.closest('#offRulesPanel')) return;
     if (t.dataset.spmIn) return; /* mínimo do domingo: tratado pelo ouvinte próprio */
     e.stopImmediatePropagation();
+    if (t.dataset.maxSeg) {
+      /* as duas caixinhas funcionam como escolha única; desmarcar as duas volta para a lei (6) */
+      state.settings.maxSeguidos = t.checked ? +t.dataset.maxSeg : 6;
+      render();
+      toast('Regra de dias seguidos: no máximo ' + maxSeguidos() + ' dias (' + (maxSeguidos() === 5 ? 'o 6º dia é folga' : 'o 7º dia é folga') + '). Confira a caixinha de erros.', true);
+      return;
+    }
     if (t.id === 'ruleSat') state.settings.avoidSaturday = t.checked;
     else if (t.dataset.rulePost) {
       const r = regraDoSetor(),

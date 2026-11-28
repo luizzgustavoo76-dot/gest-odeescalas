@@ -1,0 +1,27 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// 6 dias seguidos (folga dom+seg na sem 3; trabalha dom na sem 4 e folga ter): Ter..Dom..Seg = 7? monta exatamente 6
+await A.evaluate(()=>{state.baseMonday='2026-11-22';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6);week().employees.forEach((e,k)=>{e.sundayWork=k%2===0;e.offDays=e.sundayWork?['segunda','terça']:['quarta']})}
+ const ws=sector().weeks;ws[2].employees[1].sundayWork=false;ws[2].employees[1].offDays=['segunda'];ws[3].employees[1].sundayWork=true;ws[3].employees[1].offDays=['segunda','terça'];state.selectedWeek=0;render()});
+const seq=()=>A.evaluate(()=>compliance().filter(x=>/dias seguidos/.test(x.text)&&x.text.startsWith(roster()[1].name+':')).map(x=>x.text));
+T('padrão: lei (6) — 6 dias seguidos não é erro',(await seq()).length===0,(await seq()).join('|'));
+await A.evaluate(()=>{document.querySelector('[data-tab="regras"]')?.click()});
+const op=await A.$$('[data-max-seg]');T('em Regras aparecem as 2 caixinhas',op.length===2);
+T('vem marcada a da lei (6)',await A.evaluate(()=>document.querySelector('[data-max-seg="6"]').checked&&!document.querySelector('[data-max-seg="5"]').checked));
+await A.evaluate(()=>{const c=document.querySelector('[data-max-seg="5"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
+T('marcar 5 desmarca a de 6',await A.evaluate(()=>document.querySelector('[data-max-seg="5"]').checked&&!document.querySelector('[data-max-seg="6"]').checked));
+const s5=await seq();
+T('com 5: os 6 dias seguidos viram erro (regra da loja)',s5.length===1&&/6 dias seguidos/.test(s5[0])&&/regra da loja/.test(s5[0]),s5.join('|'));
+const fx=await A.evaluate(()=>{const c=compliance().find(x=>/dias seguidos/.test(x.text)&&x.text.startsWith(roster()[1].name+':'));const id='q'+Date.now();FIXES[id]={k:c.fix,wi:c.weeks[0],text:c.text};aplicaCorrecao(id);return compliance().filter(x=>/dias seguidos/.test(x.text)&&x.text.startsWith(roster()[1].name+':')).length});
+T('Corrigir resolve com o limite de 5',fx===0,String(fx)+' '+await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>[w.employees[1].sundayWork,w.employees[1].offDays]))));
+await A.evaluate(()=>{const c=document.querySelector('[data-max-seg="5"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
+T('desmarcar as duas volta para a lei (6)',await A.evaluate(()=>maxSeguidos()===6&&document.querySelector('[data-max-seg="6"]').checked));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();
