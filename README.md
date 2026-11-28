@@ -520,3 +520,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - A regra dos 6 dias seguidos agora enxerga a última semana do ciclo anterior (aviso "contando o fim do ciclo anterior").
 - Se já existe uma versão guardada do próximo ciclo, o ▶ pergunta: "Gerar de novo, continuando deste ciclo" ou "Abrir a versão guardada".
 - Voltar ao ciclo anterior continua igual ao de antes.
+
+## Build 158 — Nome livre, com primeira letra maiúscula
+- O campo de nome ao adicionar colaboradora não força mais MAIÚSCULAS. Ao salvar (adicionar ou editar o nome), o nome fica com a primeira letra de cada palavra maiúscula e "de/da/do/das/dos/e" minúsculos (ex.: "maria DA silva" → "Maria da Silva").

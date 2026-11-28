@@ -3215,6 +3215,17 @@ function mapDept(t) {
   const m = DEPT_MAP.find((d) => d[0].test(n));
   return m ? { sec: m[1], post: m[2] } : null;
 }
+/* nome digitado do jeito que for (MARIA DA SILVA, maria da silva…) fica "Maria da Silva" */
+function formataNome(n) {
+  return String(n || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('pt-BR')
+    .split(' ')
+    .filter(Boolean)
+    .map((w, i) => (i > 0 && /^(de|da|do|das|dos|e|di|du)$/.test(w) ? w : w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1)))
+    .join(' ');
+}
 function nomeBonito(n) {
   n = String(n).trim().replace(/\s+/g, ' ');
   if (n !== n.toUpperCase()) return n;
@@ -4478,7 +4489,7 @@ document.addEventListener('change', async (event) => {
     const e = w.employees[+t.dataset.employee],
       f = t.dataset.field;
     if (f === 'name') {
-      roster()[+t.dataset.employee].name = t.value.trim() || 'Colaboradora ' + e.id;
+      roster()[+t.dataset.employee].name = formataNome(t.value) || 'Colaboradora ' + e.id;
       render();
       return;
     }
@@ -5138,7 +5149,7 @@ function addBars() {
           .join('')}</select></label>`
       : '';
     const keep = document.getElementById('addEmpName') ? document.getElementById('addEmpName').value : '';
-    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="NOME DA NOVA COLABORADORA" style="text-transform:uppercase" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>Entra nas 4 semanas, com folgas, turno${hasPdv() ? ' e PDV' : ''} recalculados.</small>`;
+    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>Entra nas 4 semanas, com folgas, turno${hasPdv() ? ' e PDV' : ''} recalculados.</small>`;
   }
   const sd = document.getElementById('sundaySchedule');
   if (sd && !sd.querySelector('#addSunBar')) {
@@ -5257,10 +5268,7 @@ function addEmployee(station, nameIn) {
     },
   };
   const r = roster();
-  const nm = String(nameIn || '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toUpperCase();
+  const nm = formataNome(nameIn);
   r[n] = {
     name: nm || 'Colaboradora ' + (n + 1),
     restricted: false,
