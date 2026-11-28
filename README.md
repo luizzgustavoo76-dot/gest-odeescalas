@@ -503,3 +503,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 153 — Feriado em outra cor
 - Prévia e impressão: feriado com a loja fechada aparece em **verde** com "feriado" (não é folga); feriado comum (loja aberta) tem **contorno verde** e o nome do feriado ao passar o mouse.
+
+## Build 154 — Legenda das cores
+- Acima da prévia: faixa "Cores" explicando folga, folga fixa 🔒, domingo trabalhado, férias/atestado, feriado com a loja fechada, feriado comum e dia de trabalho.
+- Na impressão, a mesma legenda (resumida) aparece embaixo da tabela da semana, junto com o aviso do 🔒.
