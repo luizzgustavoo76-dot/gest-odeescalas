@@ -1008,6 +1008,7 @@ function chipsPrint(e, compacto) {
       else if (closedDay(d[0])) cls = 'fer';
       else if (d[0] === 'domingo') cls = e.sundayWork ? 'dom-work' : 'dom-off';
       else if (e.offDays.includes(d[0])) cls = 'off';
+      if (holiday(date(d[0])) && !closedDay(d[0])) cls += ' fer-ab';
       return '<span class="pc ' + cls + '">' + d[1].replace('.', '') + ' ' + (compacto ? dd.slice(0, 2) : dd) + '</span>';
     }).join('') +
     '</div>'
@@ -1307,8 +1308,19 @@ function row(e) {
         ? `<label class="off-chip aus ${cls}" title="${AUS_TIPOS[a.tipo]}: ${brData(a.de)} a ${brData(a.ate)}"><input type="checkbox" disabled /><span>${rot} <i>${dd(k)}</i>${cls ? `<b>${AUS_TIPOS[a.tipo].toLowerCase()}</b>` : ''}</span></label>`
         : '';
     },
+    /* feriado com a loja fechada: chip verde "feriado" (não é folga); feriado comum: chip normal com contorno verde */
+    ferChip = (k, rot) => {
+      const h = closedDay(k) && holiday(date(k));
+      return h ? `<label class="off-chip feriado" title="Feriado: ${ae(h.name)} · loja fechada (não conta como folga)"><input type="checkbox" disabled /><span>${rot} <i>${dd(k)}</i><b>feriado</b></span></label>` : '';
+    },
+    ferAb = (k) => {
+      const h = !closedDay(k) && holiday(date(k));
+      return h ? ` fer-aberto" data-fer="${ae(h.name)}` : '';
+    },
     domChip = ausChip('domingo', 'Dom', 'dom')
       ? ausChip('domingo', 'Dom', 'dom')
+      : ferChip('domingo', 'Dom')
+      ? ferChip('domingo', 'Dom')
       : e.sundayWork
       ? `<label class="off-chip dom works" title="Trabalha no domingo: desmarque a caixa para ele virar folga"><input type="checkbox" data-sun-toggle="${i}" /><span>Dom <i>${dd('domingo')}</i><b>trabalha</b></span></label>`
       : `<label class="off-chip dom${e.folgaFixa ? ' travada' : ''}" title="${e.folgaFixa ? 'Domingo é folga (fixa)' : 'Domingo é folga: desmarque a caixa para ele trabalhar'}"><input type="checkbox" checked ${e.folgaFixa ? 'disabled' : `data-sun-toggle="${i}"`} /><span>Dom <i>${dd('domingo')}</i><b>folga</b></span></label>`,
@@ -1318,7 +1330,8 @@ function row(e) {
         .map(
           (d) =>
             ausChip(d[0], d[1].replace('.', ''), '') ||
-            `<label class="off-chip${travada(e, d[0]) ? ' travada' : ''}" title="${travada(e, d[0]) ? 'Folga fixa' : 'Folga'} na ${d[0]} (${dd(d[0])})"><input type="checkbox" data-employee="${i}" data-off="${d[0]}" ${e.offDays.includes(d[0]) ? 'checked' : ''} ${travada(e, d[0]) ? 'disabled' : ''} /><span>${d[1].replace('.', '')} <i>${dd(d[0])}</i></span></label>`,
+            ferChip(d[0], d[1].replace('.', '')) ||
+            `<label class="off-chip${travada(e, d[0]) ? ' travada' : ''}${ferAb(d[0])}" title="${travada(e, d[0]) ? 'Folga fixa' : 'Folga'} na ${d[0]} (${dd(d[0])})${holiday(date(d[0])) ? ' · feriado: ' + ae(holiday(date(d[0])).name) + ' (loja aberta)' : ''}"><input type="checkbox" data-employee="${i}" data-off="${d[0]}" ${e.offDays.includes(d[0]) ? 'checked' : ''} ${travada(e, d[0]) ? 'disabled' : ''} /><span>${d[1].replace('.', '')} <i>${dd(d[0])}</i></span></label>`,
         )
         .join('');
   const fora = foraSemana(e),
@@ -4793,7 +4806,7 @@ async function buildPrintHtml(autoPrint) {
   const table = (head, rows, m, widths, cls) =>
     `<table class="${cls}" style="--f:${m.font}pt;--r:${m.row}mm"><thead><tr>${head.map((h, k) => `<th style="width:${widths[k] || 'auto'}%">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => (r.grupo ? `<tr class="grp"><td colspan="${head.length}">${esc(r.grupo)}</td></tr>` : `<tr>${r.map((v, k) => `<td${k === 0 ? ' class="n"' : ''}>${v}</td>`).join('')}</tr>`)).join('') || `<tr><td colspan="${head.length}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table>`;
   const img = logo ? `<img src="${logo}" alt="">` : '';
-  const css = `@page{size:A4 landscape;margin:8mm}tr.grp td{background:#173766;color:#fff;font-weight:700;font-size:calc(var(--f) * .85);text-transform:uppercase;letter-spacing:.4px;padding:1mm 2mm;height:auto}*{box-sizing:border-box}html{background:#e9ecef}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}.page{width:281mm;margin:0 auto 6mm;background:#fff;padding:0;break-after:page}.page:last-child{break-after:auto;margin-bottom:0}.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;border-bottom:2px solid #f7c82c;padding:0 0 3mm;margin:0 0 3mm}.top img{height:11mm}.brand{display:flex;align-items:center;gap:8px}.brand b{display:block;color:#ba2025;font-size:15px;line-height:1.1}.brand small{display:block;color:#173766;font-size:8px;letter-spacing:.6px;font-weight:bold;margin-top:3px}.brand .s{color:#173766;font-size:15px}.mid{grid-column:2;text-align:center;font-weight:bold;font-size:15px}.title{text-align:center;color:#173766;font-weight:bold;font-size:15px;line-height:1.5;margin:6mm 0 3mm}table{width:100%;border-collapse:collapse;white-space:nowrap}th{background:#f3f5f8;color:#173766;text-align:left;font-size:calc(var(--f)*.75);text-transform:uppercase;letter-spacing:.3px;height:8mm;padding:0 8px}td{height:var(--r);font-size:var(--f);padding:0 8px;border-bottom:1px solid #d9dde3;vertical-align:middle}td.n{font-weight:bold}.swap-note{font-weight:bold;color:#b00020}.pcs{display:flex;gap:.8mm}.pc{flex:1;text-align:center;border:.25mm solid #c5ccd6;border-radius:1mm;font-size:calc(var(--f)*.6);padding:.4mm 0;line-height:1.15;color:#444}.pc.off,.pc.dom-off{background:#ba2025;border-color:#ba2025;color:#fff;font-weight:bold}.pc.dom-work{background:#f7c82c;border-color:#e0ad00;color:#111;font-weight:bold}.pc.aus{background:#f3e8ff;border-color:#c4a5ea;color:#4c1d95}.pc.fer{background:#e6e9ee;color:#555}.pc{-webkit-print-color-adjust:exact;print-color-adjust:exact}.shift-pill{display:none}@media print{html{background:#fff}.page{margin:0}}`;
+  const css = `@page{size:A4 landscape;margin:8mm}tr.grp td{background:#173766;color:#fff;font-weight:700;font-size:calc(var(--f) * .85);text-transform:uppercase;letter-spacing:.4px;padding:1mm 2mm;height:auto}*{box-sizing:border-box}html{background:#e9ecef}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}.page{width:281mm;margin:0 auto 6mm;background:#fff;padding:0;break-after:page}.page:last-child{break-after:auto;margin-bottom:0}.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;border-bottom:2px solid #f7c82c;padding:0 0 3mm;margin:0 0 3mm}.top img{height:11mm}.brand{display:flex;align-items:center;gap:8px}.brand b{display:block;color:#ba2025;font-size:15px;line-height:1.1}.brand small{display:block;color:#173766;font-size:8px;letter-spacing:.6px;font-weight:bold;margin-top:3px}.brand .s{color:#173766;font-size:15px}.mid{grid-column:2;text-align:center;font-weight:bold;font-size:15px}.title{text-align:center;color:#173766;font-weight:bold;font-size:15px;line-height:1.5;margin:6mm 0 3mm}table{width:100%;border-collapse:collapse;white-space:nowrap}th{background:#f3f5f8;color:#173766;text-align:left;font-size:calc(var(--f)*.75);text-transform:uppercase;letter-spacing:.3px;height:8mm;padding:0 8px}td{height:var(--r);font-size:var(--f);padding:0 8px;border-bottom:1px solid #d9dde3;vertical-align:middle}td.n{font-weight:bold}.swap-note{font-weight:bold;color:#b00020}.pcs{display:flex;gap:.8mm}.pc{flex:1;text-align:center;border:.25mm solid #c5ccd6;border-radius:1mm;font-size:calc(var(--f)*.6);padding:.4mm 0;line-height:1.15;color:#444}.pc.off,.pc.dom-off{background:#ba2025;border-color:#ba2025;color:#fff;font-weight:bold}.pc.dom-work{background:#f7c82c;border-color:#e0ad00;color:#111;font-weight:bold}.pc.aus{background:#f3e8ff;border-color:#c4a5ea;color:#4c1d95}.pc.fer{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-weight:bold}.pc.fer-ab{border:.5mm solid #1f8a4c}.pc{-webkit-print-color-adjust:exact;print-color-adjust:exact}.shift-pill{display:none}@media print{html{background:#fff}.page{margin:0}}`;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala ${esc(name)}</title><style>${css}</style></head><body><section class="page"><div class="top"><div class="brand">${img}<div><b>Gestão de Escalas</b><small>GRUPO SÃO LUIZ</small></div></div></div><div class="title">Escala semanal · ${esc(name)}<br>${esc(range())}</div>${table(whead, wrows, wm, wid, 'wk')}${week().employees.some((e) => e.fixo !== undefined || (e.folgaFixa && e.folgaFixa.length)) ? '<p style="font-size:9px;margin:4px 0 0;color:#444">🔒 = folga fixa ou turno fixo (a gerência não deve trocar).</p>' : ''}</section><section class="page"><div class="top"><div class="brand">${img}<span class="s"><b style="color:#173766">${esc(name)}</b></span></div><div class="mid">Escala de domingo · ${short(date('domingo'))}</div></div>${table(shead, srows, sm, sid, 'sun')}</section>${autoPrint ? "<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script>" : ''}</body></html>`;
 }
 async function printFile() {

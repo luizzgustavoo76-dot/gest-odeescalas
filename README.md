@@ -500,3 +500,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Nos feriados em que a loja fecha obrigatoriamente (Natal, Ano-Novo, 1º de Maio, Páscoa), o dia não conta como uma das folgas da semana: o app dá as 2 folgas (5x2) em outros dias. Domingo fechado por feriado também não conta como "domingo de folga".
 - Folga marcada à mão nesse dia: a tabela avisa e não deixa marcar; se já estiver marcada, aparece o erro "sem 2 folgas obrigatórias… feriado com a loja fechada não conta" com Corrigir.
 - Feriado comum (loja aberta) continua dia normal.
+
+## Build 153 — Feriado em outra cor
+- Prévia e impressão: feriado com a loja fechada aparece em **verde** com "feriado" (não é folga); feriado comum (loja aberta) tem **contorno verde** e o nome do feriado ao passar o mouse.
