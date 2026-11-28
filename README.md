@@ -507,3 +507,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 154 — Legenda das cores
 - Acima da prévia: faixa "Cores" explicando folga, folga fixa 🔒, domingo trabalhado, férias/atestado, feriado com a loja fechada, feriado comum e dia de trabalho.
 - Na impressão, a mesma legenda (resumida) aparece embaixo da tabela da semana, junto com o aviso do 🔒.
+
+## Build 155 — Ciclo novo já certo · voltar sem erro
+- Cada setor guarda de qual ciclo são as semanas da tela (`cicloInicio`). Avançar e voltar usam o ciclo guardado de cada setor; não gera de novo nem duplica.
+- Ciclo novo: nasce do anterior (domingos e folgas seguem a sequência) e já sai corrigido — folgas fora dos feriados com a loja fechada (Natal, Ano-Novo), 2 domingos de folga (CCT), no máximo 6 dias seguidos. A mensagem diz se ficou sem erros ou quantos sobraram por setor.
+- Voltar: o ciclo anterior volta exatamente como estava.
+- Semana realizada (conforme o ponto) não conta como erro (é histórico).
+- Setor com outra versão guardada do ciclo da tela (sobra de trocas antigas): aviso com "Usar a versão guardada" / "Manter a da tela".
