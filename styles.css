@@ -716,3 +716,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 #errPanel .ep-foot small{color:#6b7280}
 @media(max-width:620px){.err-chip small{display:none}#errPanel{top:56px}}
 @media print{.err-chip,#errPanel{display:none!important}}
+
+/* build 149 — Histórico: o texto dos nomes quebra a linha e o botão Restaurar fica dentro da janela */
+.hist-box #histLista{overflow-x:auto}
+.hist-box table{table-layout:fixed}
+.hist-box th:nth-child(1),.hist-box td:nth-child(1){width:150px;white-space:nowrap}
+.hist-box th:nth-child(3),.hist-box td:nth-child(3){width:118px;text-align:right}
+.hist-box td:nth-child(2){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+@media(max-width:620px){.hist-box th:nth-child(1),.hist-box td:nth-child(1){width:92px;white-space:normal}.hist-box th:nth-child(3),.hist-box td:nth-child(3){width:96px}}
