@@ -510,3 +510,13 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 156 — Volta ao comportamento anterior dos ciclos
 - A mudança do build 155 nos ciclos foi desfeita a pedido (avançar/voltar ciclo funcionam como no build 154).
+
+## Build 157 — Ciclo novo continua do anterior, já acertado
+- Ao avançar o ciclo: domingos, folgas e turnos continuam do ciclo que termina (como antes) e o app acerta só o necessário:
+  - folga que cairia em feriado com a loja fechada (Natal, Ano-Novo…) vai para outro dia da mesma semana (onde menos gente do posto/turno folga);
+  - no máximo 6 dias seguidos, contando o fim do ciclo anterior;
+  - 2 domingos de folga no ciclo (CCT).
+- A mensagem diz "Sem erros" ou quantos erros sobraram em cada setor.
+- A regra dos 6 dias seguidos agora enxerga a última semana do ciclo anterior (aviso "contando o fim do ciclo anterior").
+- Se já existe uma versão guardada do próximo ciclo, o ▶ pergunta: "Gerar de novo, continuando deste ciclo" ou "Abrir a versão guardada".
+- Voltar ao ciclo anterior continua igual ao de antes.

@@ -1,0 +1,53 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{state.baseMonday='2026-11-22';state.selectedWeek=0;setActive(12);const ps=sundayPosts();ps.filter(p=>p!=='caixa').forEach((p,k)=>{[8+2*k,9+2*k].forEach(i=>{roster()[i].station=p;week().employees[i].station=p})});
+ week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});render()});
+await A.click('[data-complete]');await A.waitForTimeout(500);
+if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500)}
+// força uma virada difícil: quem folgou domingo 13/12 e trabalhou o resto da semana 4 até sábado (6 dias seguidos no fim)
+const info=await A.evaluate(()=>{const ws=sector().weeks;const i=ws[3].employees.findIndex(e=>!e.sundayWork);ws[3].employees[i].offDays=['segunda'];render();
+ return {i,ultDomTrab:ws[3].employees.map(e=>e.sundayWork),errosAntes:(()=>{let n=0;for(let k=0;k<4;k++){state.selectedWeek=k;n+=issues().length}state.selectedWeek=0;return n})()}});
+T('ciclo atual montado sem erros',info.errosAntes===0,String(info.errosAntes));
+const ant=await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.shift,e.station]))));
+await A.click('#cicloNext');await A.waitForTimeout(300);await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(800);
+const r=await A.evaluate(()=>{const ws=sector().weeks,out={};
+ out.base=state.baseMonday;
+ out.natal=ws.some((w,wi)=>w.employees.some(e=>e.offDays.some(d=>closedDay(d,wi))));
+ out.folgasRuins=[];ws.forEach((w,wi)=>{state.selectedWeek=wi;w.employees.forEach(e=>{if(!ausSemana(e,wi)&&(w.model==='6x1'?effOff(e,wi).length<1:effOff(e,wi).length!==2))out.folgasRuins.push(wi+':'+e.name+':'+e.offDays+':'+e.sundayWork)})});state.selectedWeek=0;out.folgasOk=!out.folgasRuins.length;
+ let n=0;const lista=[];for(let k=0;k<4;k++){state.selectedWeek=k;const l=issues();n+=l.length;lista.push(...l)}state.selectedWeek=0;out.erros=n;out.lista=lista.slice(0,4);
+ out.seq=compliance().filter(x=>/dias seguidos/.test(x.text)).map(x=>x.text);
+ out.toast=document.getElementById('toast').textContent;
+ out.prim=ws[0].employees.map(e=>e.sundayWork);
+ return out});
+T('foi para o ciclo 20/12 a 16/01',r.base==='2026-12-20');
+T('ninguém com folga no Natal (25/12) nem no Ano-Novo (01/01)',!r.natal);
+T('todo mundo com as folgas certas em todas as semanas',r.folgasOk,r.folgasRuins.join(' | '));
+T('quem trabalhou o último domingo (13/12) folga o primeiro (20/12)',info.ultDomTrab.every((t,k)=>!t||!r.prim[k]));
+T('ninguém passa de 6 dias seguidos, nem na virada do ciclo',r.seq.length===0,r.seq.join(' | '));
+T('ciclo novo sem erros',r.erros===0,r.lista.join(' | '));
+T('a mensagem fala da continuidade e dos erros',/continuando do anterior/.test(r.toast)&&/Sem erros|Confira os erros/.test(r.toast),r.toast);
+T('turnos e postos continuam do ciclo anterior',await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.shift,e.station]))))===ant);
+// a regra dos 6 dias enxerga o fim do ciclo anterior
+const v=await A.evaluate(i=>{const w=sector().weeks[0],e=w.employees[i];const antes=diasAntesDoCiclo(i);e.sundayWork=true;e.offDays=['sexta','sábado'];render();const t=compliance().find(x=>/dias seguidos/.test(x.text)&&x.text.startsWith(roster()[i].name+':'));return {antes,t:t&&t.text}},info.i);
+T('fim do ciclo anterior conta na sequência (aviso "contando o fim do ciclo anterior")',v.antes===5&&/contando o fim do ciclo anterior/.test(v.t||''),JSON.stringify(v));
+// voltar continua como antes
+await A.click('#cicloPrev');await A.waitForTimeout(600);
+T('voltar ao ciclo anterior funciona como antes',await A.evaluate(()=>state.baseMonday==='2026-11-22'));
+// com versão guardada do próximo ciclo: pergunta se abre a guardada ou gera de novo
+await A.evaluate(()=>{const s=sector();const c=s.ciclos.find(x=>x.inicio==='2026-12-20');c.semanas[1].employees[0].offDays=['sexta','sábado'];});
+await A.click('#cicloNext');await A.waitForTimeout(300);
+T('pergunta: abrir a guardada ou gerar de novo',!!(await A.$('[data-e="novo"]'))&&!!(await A.$('[data-e="guardada"]')));
+await A.click('[data-e="novo"]');await A.waitForTimeout(800);
+T('"Gerar de novo" refaz o ciclo acertado (sem folga no Natal)',await A.evaluate(()=>state.baseMonday==='2026-12-20'&&!sector().weeks[1].employees[0].offDays.includes('sexta')));
+await A.click('#cicloPrev');await A.waitForTimeout(600);
+await A.click('#cicloNext');await A.waitForTimeout(300);await A.click('[data-e="guardada"]');await A.waitForTimeout(600);
+T('"Abrir a versão guardada" abre o que estava guardado',await A.evaluate(()=>state.baseMonday==='2026-12-20'));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

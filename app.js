@@ -794,6 +794,21 @@ async function pedeAvancarCiclo() {
 async function cicloVai(dir) {
   const alvo = addDias(state.baseMonday, 28 * dir),
     guardado = (sector().ciclos || []).find((c) => c.inicio === alvo);
+  /* indo para frente com uma versão já guardada do próximo ciclo: pergunta se abre a guardada ou gera de novo continuando deste */
+  if (guardado && dir > 0) {
+    const q = new Date(guardado.guardado);
+    const r = await askEscolha(
+      'Já existe uma versão do ciclo ' + cicloTxt(alvo) + ' guardada em ' + short(q) + ' às ' + pad(q.getHours()) + ':' + pad(q.getMinutes()) + '. O que você quer fazer?',
+      [
+        ['novo', 'Gerar de novo, continuando deste ciclo'],
+        ['guardada', 'Abrir a versão guardada'],
+      ],
+    );
+    if (r === 'guardada') return voltaCiclo(alvo);
+    if (r !== 'novo') return;
+    Object.values(state.sectors).forEach((s) => s && s.ciclos && (s.ciclos = s.ciclos.filter((c) => c.inicio !== alvo)));
+    return avancaCiclo();
+  }
   if (guardado) return voltaCiclo(alvo);
   if (dir > 0 && !(sector().planos && sector().planos[alvo])) return pedeAvancarCiclo();
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
@@ -848,15 +863,79 @@ function avancaCiclo() {
   state.selectedSector = sel;
   state.baseMonday = addDias(velho, 28);
   if (window.afdRealizado) window.afdRealizado.aplicaTodos();
+  /* continuidade já acertada: folgas fora dos feriados com a loja fechada, sequência de dias seguidos contando o fim do ciclo anterior,
+     2 domingos de folga (CCT). Mexe só no que precisa; o resto continua igual ao ciclo anterior. */
+  const erros = [];
+  Object.keys(state.sectors).forEach((sk) => {
+    const sec = state.sectors[sk];
+    if (!sec || !sec.weeks) return;
+    state.selectedSector = sk;
+    sec.weeks.forEach((w, wi) => {
+      state.selectedWeek = wi;
+      if (!w.realizada) acertaFolgasSemana(w, wi);
+    });
+    state.selectedWeek = 0;
+    corrigirDomingos(0);
+    corrigirSequencias(0);
+    let n = 0;
+    for (let wi = 0; wi < 4; wi++) {
+      state.selectedWeek = wi;
+      n += issues().length;
+    }
+    if (n) erros.push(SECTORS[sk] + ' (' + n + ')');
+  });
+  state.selectedSector = sel;
   state.selectedWeek = 0;
   state.notice = 'Novo ciclo: ' + cicloTxt(state.baseMonday) + '. O ciclo anterior ficou guardado em Gerar → Ciclo de 4 semanas.';
   render();
-  toast(
-    avisos.length
-      ? 'Ciclo avançado, mas faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '. Confira os domingos.'
-      : 'Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado. O anterior ficou guardado.',
-    !avisos.length,
-  );
+  const msg = ['Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado, continuando do anterior (domingos, folgas e turnos).'];
+  if (avisos.length) msg.push('Faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '.');
+  msg.push(erros.length ? 'Confira os erros que sobraram (caixinha vermelha): ' + erros.join(', ') + '.' : 'Sem erros.');
+  toast(msg.join(' '), !avisos.length && !erros.length);
+}
+/* acerta as folgas de uma semana com o mínimo de mudança: tira a folga de feriado com a loja fechada e completa/ajusta a quantidade
+   escolhendo o dia em que menos gente do mesmo posto/turno já folga */
+function acertaFolgasSemana(w, wi) {
+  normalizeWeek(w);
+  const dias = DAYS.filter((d) => d[0] !== 'domingo').map((d) => d[0]),
+    ord = (k) => DAYS.findIndex((d) => d[0] === k);
+  w.employees.forEach((e) => {
+    if (ausSemana(e, wi)) return;
+    const need = offLimit(e, w.model, wi);
+    let ok = e.offDays.filter((d) => d !== 'domingo' && !closedDay(d, wi));
+    while (ok.length > need) ok.pop();
+    while (ok.length < need) {
+      const cand = dias.filter((d) => !ok.includes(d) && !closedDay(d, wi) && !ausente(e, d, wi));
+      if (!cand.length) break;
+      const custo = (d) =>
+        w.employees.filter((o) => o !== e && o.station === e.station && o.shift === e.shift && o.offDays.includes(d)).length * 10 +
+        w.employees.filter((o) => o !== e && o.station === e.station && o.offDays.includes(d)).length * 3 +
+        (evitaDia(e.station, d) ? 5 : 0);
+      cand.sort((x, y) => custo(x) - custo(y) || ord(x) - ord(y));
+      ok.push(cand[0]);
+    }
+    e.offDays = ok.sort((x, y) => ord(x) - ord(y));
+  });
+}
+/* dias trabalhados seguidos no fim do ciclo anterior (guardado), para a regra dos 6 dias valer na virada do ciclo */
+function diasAntesDoCiclo(i) {
+  const sec = sector(),
+    ant = (sec.ciclos || []).find((c) => c.inicio === addDias(state.baseMonday, -28)),
+    w = ant && ant.semanas && ant.semanas[ant.semanas.length - 1],
+    e = w && w.employees[i],
+    r = roster()[i];
+  if (!e) return 0;
+  let n = 0;
+  for (let k = 6; k >= 0; k--) {
+    const dk = DAYS[k][0],
+      d = date(dk, -1),
+      h = holiday(d),
+      aus = r && (r.aus || []).some((x) => x.de <= iso(d) && iso(d) <= x.ate),
+      trab = !(h && h.closed) && !aus && (dk === 'domingo' ? !!e.sundayWork : !e.offDays.includes(dk));
+    if (!trab) break;
+    n++;
+  }
+  return n;
 }
 function voltaCiclo(ini) {
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
@@ -1603,10 +1682,11 @@ function corrigirSequencia(i, minWeek = 0) {
     return s;
   };
   let mexeu = 0;
+  const pre = diasAntesDoCiclo(i);
   for (let guard = 0; guard < 12; guard++) {
     const s = seq();
-    let run = 0,
-      ini = -1;
+    let run = pre,
+      ini = -pre;
     for (let di = 0; di < s.length; di++) {
       if (s[di]) {
         if (!run) ini = di;
@@ -1616,7 +1696,7 @@ function corrigirSequencia(i, minWeek = 0) {
     }
     if (run <= 6) break;
     let feito = false;
-    for (let t = ini + 6; t > ini && !feito; t--) {
+    for (let t = ini + 6; t > ini && t >= 0 && !feito; t--) {
       const wi = Math.floor(t / 7),
         w = weeks[wi],
         e = w && w.employees[i],
@@ -4050,8 +4130,9 @@ function compliance() {
           [k, k + 1],
           'domingosCct',
         );
-    let run = 0,
-      startDay = 0;
+    const antes = diasAntesDoCiclo(i);
+    let run = antes,
+      startDay = -antes;
     const seq = [];
     emps.forEach((e, wi) => DAYS.forEach((d) => seq.push(worksOn(e, d[0], wi))));
     seq.forEach((v, di) => {
@@ -4062,7 +4143,7 @@ function compliance() {
       if ((!v || di === seq.length - 1) && run > 6) {
         const endDay = v ? di : di - 1,
           ws = [];
-        for (let x = Math.floor(startDay / 7); x <= Math.floor(endDay / 7); x++) ws.push(x);
+        for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);
         add(
           'erro',
           name +
@@ -4071,6 +4152,7 @@ function compliance() {
             ' dias seguidos sem descanso (semanas ' +
             (ws[0] + 1) +
             (ws.length > 1 ? ' a ' + (ws[ws.length - 1] + 1) : '') +
+            (startDay < 0 ? ', contando o fim do ciclo anterior' : '') +
             '); no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).',
           ws,
           'sequencia:' + i,
@@ -4556,6 +4638,29 @@ document.getElementById('resetButton').addEventListener('click', async () => {
 });
 render();
 /* confirmação dentro do app (o navegador bloqueia confirm() em páginas incorporadas) */
+/* pergunta com várias opções (botões); devolve a chave escolhida ou null */
+function askEscolha(msg, opcoes) {
+  return new Promise((res) => {
+    const ov = document.createElement('div');
+    ov.className = 'ask-overlay';
+    ov.innerHTML =
+      '<div class="ask-box" role="dialog" aria-modal="true"><p></p><div class="ask-actions ask-escolha"><button type="button" class="button outline" data-e="">Cancelar</button>' +
+      opcoes.map(([k, t], n) => `<button type="button" class="button${n ? ' outline' : ''}" data-e="${k}">${escape(t)}</button>`).join('') +
+      '</div></div>';
+    ov.querySelector('p').textContent = msg;
+    const done = (v) => {
+      ov.remove();
+      res(v || null);
+    };
+    ov.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-e]');
+      if (b) done(b.dataset.e);
+      else if (e.target === ov) done(null);
+    });
+    document.body.appendChild(ov);
+    ov.querySelector('[data-e="' + opcoes[0][0] + '"]').focus();
+  });
+}
 function askConfirm(msg) {
   return new Promise((res) => {
     const ov = document.createElement('div');
