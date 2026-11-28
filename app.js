@@ -5546,16 +5546,18 @@ function renderRegras() {
       }</div>`;
     })
     .join('');
-  const lim = maxSeguidos();
-  el.innerHTML = `<div class="regra-seguidos"><h3 class="regras-titulo">Dias seguidos de trabalho <small>(vale para todos os setores)</small></h3>
-    <label class="rs-op"><input type="checkbox" data-max-seg="6" ${lim === 6 ? 'checked' : ''} /> <span><b>No máximo 6 dias seguidos</b> · o 7º dia é folga <small>(o que a lei exige — CLT art. 67 / OJ 410 TST)</small></span></label>
-    <label class="rs-op"><input type="checkbox" data-max-seg="5" ${lim === 5 ? 'checked' : ''} /> <span><b>No máximo 5 dias seguidos</b> · o 6º dia já é folga <small>(regra da loja, mais rígida que a lei)</small></span></label>
-    <p class="helper">Vale para os erros, o Corrigir, "Corrigir todos", "Completar as 4 semanas" e o ciclo novo. Marcar uma desmarca a outra.</p></div>
-    <h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
+  el.innerHTML = `<h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
     <div class="postos-grid">${cards}</div>
     <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button></div>
     <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
     <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
+}
+/* quadro "Dias seguidos de trabalho" (aba Regras, entre os postos e o horário de fechamento) */
+function renderSeguidos() {
+  const el = document.getElementById('seguidosPanel');
+  if (!el) return;
+  const lim = maxSeguidos();
+  el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="6" ${lim === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · lei)</label><label class="seg-op"><input type="checkbox" data-max-seg="5" ${lim === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · regra da loja)</label></div><p class="helper">Vale para todos os setores: erros, Corrigir, Completar e ciclo novo.</p>`;
 }
 /* limite de dias seguidos de trabalho: 6 (lei) ou 5 (regra da loja) */
 function maxSeguidos() {
@@ -5573,13 +5575,6 @@ document.addEventListener(
     if (!t || !t.closest || !t.closest('#offRulesPanel')) return;
     if (t.dataset.spmIn) return; /* mínimo do domingo: tratado pelo ouvinte próprio */
     e.stopImmediatePropagation();
-    if (t.dataset.maxSeg) {
-      /* as duas caixinhas funcionam como escolha única; desmarcar as duas volta para a lei (6) */
-      state.settings.maxSeguidos = t.checked ? +t.dataset.maxSeg : 6;
-      render();
-      toast('Regra de dias seguidos: no máximo ' + maxSeguidos() + ' dias (' + (maxSeguidos() === 5 ? 'o 6º dia é folga' : 'o 7º dia é folga') + '). Confira a caixinha de erros.', true);
-      return;
-    }
     if (t.id === 'ruleSat') state.settings.avoidSaturday = t.checked;
     else if (t.dataset.rulePost) {
       const r = regraDoSetor(),
@@ -5644,6 +5639,20 @@ document.addEventListener('keydown', (e) => {
   }
 });
 afterRender.push(renderRegras);
+afterRender.push(renderSeguidos);
+document.addEventListener(
+  'change',
+  (e) => {
+    const t = e.target;
+    if (!t || !t.dataset || !t.dataset.maxSeg) return;
+    e.stopImmediatePropagation();
+    /* as duas caixinhas funcionam como escolha única; desmarcar as duas volta para a lei (6) */
+    state.settings.maxSeguidos = t.checked ? +t.dataset.maxSeg : 6;
+    render();
+    toast('Dias seguidos: até ' + maxSeguidos() + ' (' + (maxSeguidos() === 5 ? 'o 6º dia é folga' : 'o 7º dia é folga') + '). Confira a caixinha de erros.', true);
+  },
+  true,
+);
 afterRender.push(() => {
   const n = document.querySelector('.dashboard .table-note');
   if (!n) return;

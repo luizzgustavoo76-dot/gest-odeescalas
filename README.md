@@ -528,3 +528,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Em Regras, 2 caixinhas (escolha única, vale para todos os setores): **No máximo 6 dias seguidos** (o 7º é folga — a lei; padrão) ou **No máximo 5 dias seguidos** (o 6º já é folga — regra da loja). Desmarcar as duas volta para a lei.
 - O limite escolhido vale para os erros, o Corrigir, "Corrigir todos", "Completar as 4 semanas" e o ciclo novo.
 - O Corrigir de dias seguidos agora também empurra uma folga anterior para frente quando não há folga mais adiante para puxar.
+
+## Build 160 — Quadro "Dias seguidos de trabalho" mais simples
+- Saiu do topo da aba Regras: agora é um quadro simples depois dos postos, ao lado de "Horário de fechamento", com as duas caixinhas (Até 6 dias · lei / Até 5 dias · regra da loja).

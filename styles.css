@@ -755,11 +755,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 @media print{.cores-legenda{display:none!important}}
 .ask-escolha{flex-wrap:wrap}
 
-/* build 159 — escolha do limite de dias seguidos (Regras) */
-.regra-seguidos{background:#f6f7fa;border:1px solid #e1e5ec;border-radius:12px;padding:12px 14px;margin:0 0 16px}
-.regra-seguidos .regras-titulo{margin-top:0}
-.regra-seguidos .regras-titulo small{font-weight:400;color:#6b7280;font-size:12px}
-.rs-op{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
-.rs-op:hover{background:#eef1f6}
-.rs-op input{width:20px;height:20px;margin-top:1px;flex:none}
-.rs-op small{color:#6b7280}
+/* build 160 — quadro simples "Dias seguidos de trabalho" */
+.seg-ops{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 2px}
+.seg-op{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:normal;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
+.seg-op input{width:16px;height:16px;margin:0}
