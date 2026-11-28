@@ -1,0 +1,36 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// escala com erros: 12 pessoas (com fiscal e recepção), completa normal e depois estraga: 9 dias seguidos + domingos seguidos
+await A.evaluate(()=>{state.baseMonday='2026-11-23';state.selectedWeek=0;setActive(12);const ps=sundayPosts();ps.filter(p=>p!=='caixa').forEach((p,k)=>{[8+2*k,9+2*k].forEach(i=>{roster()[i].station=p;week().employees[i].station=p})});
+ week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});render()});
+await A.click('[data-complete]');await A.waitForTimeout(500);
+if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500)}
+const base=await A.evaluate(()=>issuesTotal());
+await A.evaluate(()=>{const ws=sector().weeks;const i=ws[2].employees.findIndex((e,k)=>e.station==='caixa'&&!ws[3].employees[k].sundayWork);
+ ws[2].employees[i].sundayWork=false;ws[2].employees[i].offDays=['terça'];ws[3].employees[i].sundayWork=true;ws[3].employees[i].offDays=['sexta','sábado'];
+ const j=ws[0].employees.findIndex((e,k)=>e.station==='caixa'&&e.sundayWork&&k!==i);ws[1].employees[j].sundayWork=true;state.selectedWeek=3;render()});
+const pos=await A.evaluate(()=>{const c=document.getElementById('errChip'),p=document.getElementById('printFileButton');return c&&c.nextElementSibling===p});
+T('escala completada de base não tem erro',base===0,String(base));
+T('caixinha fica do lado de "Baixar para imprimir"',pos);
+const c1=await A.evaluate(()=>({cls:document.getElementById('errChip').className,txt:document.getElementById('errChip').innerText,n:issues().length}));
+T('com erro fica vermelha e mostra quantos',/bad/.test(c1.cls)&&new RegExp(c1.n+' erro').test(c1.txt),JSON.stringify(c1));
+await A.click('#errChip');await A.waitForTimeout(200);
+const pn=await A.evaluate(()=>({vis:!document.getElementById('errPanel').hidden,txt:document.getElementById('errPanel').innerText,fix:document.querySelectorAll('#errPanel .fix-btn').length,todos:!!document.querySelector('#errPanel [data-errtodos]')}));
+T('clicando, abre a lista com qual é o erro',pn.vis&&/dias seguidos sem descanso/.test(pn.txt),pn.txt.slice(0,200));
+T('cada erro tem Corrigir e há "Corrigir todos"',pn.fix>0&&pn.todos);
+await A.click('#errPanel [data-errtodos]');await A.waitForTimeout(600);
+const d=await A.evaluate(()=>({tot:issuesTotal(),cls:document.getElementById('errChip').className,txt:document.getElementById('errChip').innerText,undo:!!state.undo[state.selectedSector],toast:document.getElementById('toast').textContent}));
+T('Corrigir todos resolve os erros',d.tot===0,JSON.stringify(d));
+T('fica verde: "Escala sem erros"',/ok/.test(d.cls)&&/Escala sem erros/.test(d.txt));
+T('Desfazer volta tudo',d.undo);
+await A.click('body',{position:{x:5,y:600}});await A.waitForTimeout(150);
+T('clicar fora fecha a lista',await A.evaluate(()=>document.getElementById('errPanel').hidden));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

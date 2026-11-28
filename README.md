@@ -480,3 +480,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 147 — Escala travada com mais de 6 dias seguidos
 - Com alguém passando de 6 dias seguidos de trabalho na semana aberta, "Baixar para imprimir" (e o envio por WhatsApp) não sai: aparece a mensagem com o nome da pessoa e o botão **Corrigir** logo acima da prévia. Depois de corrigir, a impressão libera.
+
+## Build 148 — Caixinha de erros ao lado de "Baixar para imprimir"
+- Vermelha com a quantidade de erros da semana aberta (e quantos há nas outras semanas); verde "Escala sem erros" quando está tudo certo.
+- Clicando, abre a lista dos erros das 4 semanas, separados por semana (um erro que vale para o mês aparece uma vez só), cada um com o seu **Corrigir**, um atalho "abrir" para ir à semana e o botão **Corrigir todos**.
+- "Corrigir todos" faz as correções em rodadas (domingos primeiro, depois folgas, por último os dias seguidos), avisa quantos sobraram para ajuste à mão e dá para voltar tudo com um Desfazer.

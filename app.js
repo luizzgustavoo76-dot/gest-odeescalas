@@ -1181,6 +1181,7 @@ function render() {
   renderAlerts();
   renderWarning();
   renderCompliance();
+  renderErrChip();
   renderOffAnalysis();
   renderResumo();
   renderGen();
@@ -1690,6 +1691,144 @@ function aplicaCorrecao(id) {
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-fix]');
   if (b) aplicaCorrecao(b.dataset.fix);
+});
+
+/* ===== Caixinha de erros ao lado de "Baixar para imprimir": vermelha com a quantidade de erros, verde quando está tudo certo ===== */
+function errosPorSemana() {
+  const keep = state.selectedWeek,
+    out = [];
+  try {
+    for (let wi = 0; wi < 4; wi++) {
+      state.selectedWeek = wi;
+      const l = issues();
+      out.push(l.map((t, i) => ({ t, fix: l.fix && l.fix[i] })));
+    }
+  } finally {
+    state.selectedWeek = keep;
+  }
+  return out;
+}
+/* o mesmo erro (ex.: "só tem 1 domingo de folga nas 4 semanas") aparece em várias semanas: no painel e no total conta uma vez só */
+function errosUnicos(ps) {
+  const visto = new Set();
+  return ps.map((l) => l.filter((x) => (visto.has(x.t) ? false : (visto.add(x.t), true))));
+}
+let errPainelAberto = false;
+function renderErrChip() {
+  const bar = document.querySelector('.top-actions'),
+    pb = document.getElementById('printFileButton');
+  if (!bar || !pb) return;
+  let chip = document.getElementById('errChip');
+  if (!chip) {
+    chip = document.createElement('button');
+    chip.type = 'button';
+    chip.id = 'errChip';
+    chip.className = 'err-chip';
+    pb.parentNode.insertBefore(chip, pb);
+  }
+  const ps0 = errosPorSemana(),
+    wi = state.selectedWeek,
+    aqui = ps0[wi].length,
+    doAqui = new Set(ps0[wi].map((x) => x.t)),
+    ps = errosUnicos(ps0),
+    outras = new Set(ps0.flatMap((l, k) => (k === wi ? [] : l.map((x) => x.t))).filter((t) => !doAqui.has(t))).size;
+  chip.classList.toggle('ok', !aqui);
+  chip.classList.toggle('bad', !!aqui);
+  chip.innerHTML = aqui
+    ? `<span class="ec-dot">!</span><b>${aqui} erro${aqui === 1 ? '' : 's'}</b><small>Semana ${wi + 1}${outras ? ' · +' + outras + ' nas outras' : ''}</small>`
+    : `<span class="ec-dot">✓</span><b>Escala sem erros</b><small>Semana ${wi + 1}${outras ? ' · ' + outras + ' erro' + (outras === 1 ? '' : 's') + ' nas outras' : ''}</small>`;
+  chip.title = aqui ? 'Clique para ver os erros e corrigir (enquanto houver erro, a semana não imprime)' : 'Tudo certo nesta semana' + (outras ? ' (clique para ver as outras semanas)' : '');
+  let pn = document.getElementById('errPanel');
+  if (!pn) {
+    pn = document.createElement('div');
+    pn.id = 'errPanel';
+    pn.setAttribute('role', 'dialog');
+    pn.setAttribute('aria-label', 'Erros da escala');
+    document.body.appendChild(pn);
+  }
+  pn.hidden = !errPainelAberto;
+  if (!errPainelAberto) return;
+  const total = ps.reduce((t, l) => t + l.length, 0),
+    corrigiveis = ps.reduce((t, l) => t + l.filter((x) => x.fix).length, 0);
+  pn.innerHTML =
+    `<div class="ep-head"><b>${total ? total + ' erro' + (total === 1 ? '' : 's') + ' nas 4 semanas' : 'Escala sem erros nas 4 semanas'}</b><button type="button" class="ep-x" data-errfecha aria-label="Fechar">×</button></div>` +
+    (total
+      ? ps
+          .map((l, k) =>
+            l.length
+              ? `<div class="ep-sem${k === wi ? ' atual' : ''}"><div class="ep-semt">Semana ${k + 1} <small>${range(k)}</small>${k === wi ? '' : ` <button type="button" class="ep-ir" data-errsem="${k}">abrir</button>`}</div>` +
+                l.map((x) => `<div class="ep-item">${escape(x.t)}${fixBtn(x.fix && { k: x.fix.k, wi: k }, x.t)}</div>`).join('') +
+                '</div>'
+              : '',
+          )
+          .join('')
+      : '<p class="ep-ok">Tudo certo: pode imprimir.</p>') +
+    (corrigiveis ? `<div class="ep-foot"><button type="button" class="button" data-errtodos>Corrigir todos</button><small>Dá para voltar com Desfazer.</small></div>` : '');
+}
+/* corrige tudo o que tem botão Corrigir, nas 4 semanas, em rodadas (uma correção pode resolver ou criar outra) */
+function corrigirTodos() {
+  const sel = state.selectedSector,
+    antes = issuesTotal();
+  const snap = { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) };
+  toastMudo = true;
+  try {
+    for (let rodada = 0; rodada < 5; rodada++) {
+      const ps = errosPorSemana(),
+        feitos = new Set(),
+        prio = (k) => (k === 'domingo' ? 0 : k === 'domingosCct' ? 1 : k === 'folgas' ? 2 : String(k).startsWith('sequencia:') ? 9 : 5);
+      let algum = false;
+      ps
+        .flatMap((l, k) => l.map((x) => ({ ...x, k })))
+        .filter((x) => x.fix)
+        .sort((x, y) => prio(x.fix.k) - prio(y.fix.k) || x.k - y.k)
+        .forEach((x) => {
+          const k = x.k;
+          {
+          if (!x.fix) return;
+          const chave = x.fix.k + '@' + (String(x.fix.k).startsWith('sequencia:') || x.fix.k === 'domingosCct' ? '' : k);
+          if (feitos.has(chave)) return;
+          feitos.add(chave);
+          const id = 'todos' + rodada + '_' + k + '_' + feitos.size;
+          FIXES[id] = { k: x.fix.k, wi: k, text: x.t };
+          aplicaCorrecao(id);
+          algum = true;
+          }
+        });
+      if (!algum) break;
+    }
+  } finally {
+    toastMudo = false;
+  }
+  state.undo = { ...(state.undo || {}), [sel]: snap };
+  render();
+  atualizaDesfazer();
+  const depois = issuesTotal();
+  if (!depois) toast('Pronto: todos os erros foram corrigidos (' + antes + '). Se não gostou, use Desfazer.', true);
+  else toast('Corrigi ' + Math.max(0, antes - depois) + ' de ' + antes + '. Sobraram ' + depois + ' que precisam de ajuste à mão (veja a lista).');
+}
+function issuesTotal() {
+  return errosUnicos(errosPorSemana()).reduce((t, l) => t + l.length, 0);
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest && ev.target.closest('#errChip,[data-errfecha],[data-errtodos],[data-errsem],#errPanel');
+  if (!t) {
+    if (errPainelAberto) {
+      errPainelAberto = false;
+      renderErrChip();
+    }
+    return;
+  }
+  if (t.id === 'errChip') {
+    errPainelAberto = !errPainelAberto;
+    renderErrChip();
+  } else if (t.dataset.errfecha !== undefined) {
+    errPainelAberto = false;
+    renderErrChip();
+  } else if (t.dataset.errtodos !== undefined) corrigirTodos();
+  else if (t.dataset.errsem !== undefined) {
+    state.selectedWeek = +t.dataset.errsem;
+    render();
+  }
 });
 function setActive(n) {
   week().activeCount = Math.min(50, Math.max(1, +n || 1));
@@ -3547,7 +3686,9 @@ function sundayConflict(e) {
 let toastTimer,
   toastEm = 0,
   toastErroEm = 0;
+let toastMudo = false;
 function toast(msg, ok) {
+  if (toastMudo) return;
   /* o balão vermelho de erro prevalece: uma confirmação verde que chegue logo depois não o substitui */
   if (ok && Date.now() - toastErroEm < 1500) return;
   toastEm = Date.now();
