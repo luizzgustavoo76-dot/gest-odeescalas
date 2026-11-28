@@ -724,3 +724,13 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .hist-box th:nth-child(3),.hist-box td:nth-child(3){width:118px;text-align:right}
 .hist-box td:nth-child(2){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 @media(max-width:620px){.hist-box th:nth-child(1),.hist-box td:nth-child(1){width:92px;white-space:normal}.hist-box th:nth-child(3),.hist-box td:nth-child(3){width:96px}}
+
+/* build 150 — "Alterar a data" abre como janelinha suspensa (o cabeçalho não cresce nem empurra o nome do usuário) */
+.week-picker{position:relative}
+.ciclo-avancado{position:relative}
+.ciclo-avancado[open]{z-index:70}
+.ciclo-avancado .ciclo-pop{display:none}
+.ciclo-avancado[open] .ciclo-pop{display:grid;position:absolute;top:calc(100% + 6px);left:0;width:270px;gap:6px;padding:12px;background:#fff;color:var(--ink);border:1px solid #d6dce6;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.28);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.ciclo-avancado[open] .ciclo-pop label{color:var(--navy)}
+.ciclo-avancado[open] .ciclo-pop small{color:var(--muted);font-size:10.5px;line-height:1.35}
+@media(max-width:760px){.ciclo-avancado[open] .ciclo-pop{left:auto;right:0;width:min(270px,calc(100vw - 24px))}}

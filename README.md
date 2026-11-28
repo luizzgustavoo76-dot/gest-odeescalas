@@ -488,3 +488,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 149 — Janela do Histórico arrumada
 - A coluna "Conteúdo" (nomes) quebra a linha e o botão **Restaurar** fica dentro da janela. Antes a tabela herdava a regra "não quebrar linha" e saía para fora, com os botões em cima da página.
+
+## Build 150 — "Alterar a data" em janelinha suspensa
+- O campo do domingo de referência abre numa janelinha embaixo de "Alterar a data", sem aumentar o cabeçalho nem empurrar o nome do usuário. Fecha sozinha ao escolher a data ou clicar fora.

@@ -5675,3 +5675,15 @@ function migraSemanaDomingo() {
   state.notice = 'A semana agora vai de domingo a sábado. Os domingos e as folgas foram limpos: escolha quem trabalha no domingo da Semana 1 e use "Sugerir folgas" ou "Gerar".';
   return true;
 }
+
+/* "Alterar a data": a janelinha fecha ao escolher a data ou ao clicar fora */
+document.addEventListener('click', (ev) => {
+  const d = document.querySelector('.ciclo-avancado[open]');
+  if (d && !d.contains(ev.target)) d.open = false;
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target && ev.target.id === 'weekStart') {
+    const d = ev.target.closest('.ciclo-avancado');
+    if (d) d.open = false;
+  }
+});
