@@ -507,3 +507,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 154 — Legenda das cores
 - Acima da prévia: faixa "Cores" explicando folga, folga fixa 🔒, domingo trabalhado, férias/atestado, feriado com a loja fechada, feriado comum e dia de trabalho.
 - Na impressão, a mesma legenda (resumida) aparece embaixo da tabela da semana, junto com o aviso do 🔒.
+
+## Build 156 — Volta ao comportamento anterior dos ciclos
+- A mudança do build 155 nos ciclos foi desfeita a pedido (avançar/voltar ciclo funcionam como no build 154).
