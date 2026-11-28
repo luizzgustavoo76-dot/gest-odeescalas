@@ -495,3 +495,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 151 — Folha de domingo igual à da semana
 - Na impressão, a folha do domingo usa o mesmo tamanho de letra, de linha e as mesmas larguras de coluna da folha da semana (antes a letra crescia quando havia pouca gente no domingo).
 - A coluna "Intervalo" do domingo só aparece se alguém tiver intervalo.
+
+## Build 152 — Feriado com a loja fechada não conta como folga
+- Nos feriados em que a loja fecha obrigatoriamente (Natal, Ano-Novo, 1º de Maio, Páscoa), o dia não conta como uma das folgas da semana: o app dá as 2 folgas (5x2) em outros dias. Domingo fechado por feriado também não conta como "domingo de folga".
+- Folga marcada à mão nesse dia: a tabela avisa e não deixa marcar; se já estiver marcada, aparece o erro "sem 2 folgas obrigatórias… feriado com a loja fechada não conta" com Corrigir.
+- Feriado comum (loja aberta) continua dia normal.

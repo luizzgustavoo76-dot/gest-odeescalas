@@ -390,9 +390,9 @@ function normalize() {
       /* folga fixa: os dias marcados ficam travados em todas as semanas (o gerador só completa o que faltar) */
       if (Array.isArray(r[i].folgaFixa) && r[i].folgaFixa.length) {
         e.folgaFixa = r[i].folgaFixa.slice();
-        const travados = e.folgaFixa.filter((d) => !closedDay(d, wk)).slice(0, offLimit(e, w.model));
-        e.offDays = [...travados, ...e.offDays.filter((d) => !travados.includes(d))]
-          .slice(0, offLimit(e, w.model))
+        const travados = e.folgaFixa.filter((d) => !diaFeriado(d, wk)).slice(0, offLimit(e, w.model, wk));
+        e.offDays = [...travados, ...e.offDays.filter((d) => !travados.includes(d) && !diaFeriado(d, wk))]
+          .slice(0, offLimit(e, w.model, wk))
           .sort((a, b) => DAYS.findIndex((x) => x[0] === a) - DAYS.findIndex((x) => x[0] === b));
       } else delete e.folgaFixa;
       if (hasPosts()) e.station = stationOk(r[i].station, e.id);
@@ -961,12 +961,20 @@ function activateTab(name) {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach((x) => x.classList.toggle('active', x.dataset.panel === name));
 }
-const effOff = (e) => (e.sundayWork ? e.offDays : [...e.offDays, 'domingo']),
-  offLimit = (e, model = week().model) => (model === '6x1' ? (e.sundayWork ? 1 : 0) : Math.max(0, 2 - (e.sundayWork ? 0 : 1))),
+/* feriado em que a loja FECHA obrigatoriamente (Natal, Ano-Novo, 1º de Maio, Páscoa) NÃO conta como folga: a pessoa precisa das folgas em outros dias;
+   domingo fechado por feriado também não conta como "domingo de folga". Feriado comum (loja aberta) é dia normal. */
+const diaFeriado = (key, wi = state.selectedWeek) => closedDay(key, wi);
+const effOff = (e, wi = state.selectedWeek) => [
+    ...e.offDays.filter((d) => !diaFeriado(d, wi)),
+    ...(!e.sundayWork && !diaFeriado('domingo', wi) ? ['domingo'] : []),
+  ],
+  domContaFolga = (e, wi = state.selectedWeek) => !e.sundayWork && !diaFeriado('domingo', wi),
+  offLimit = (e, model = week().model, wi = state.selectedWeek) =>
+    model === '6x1' ? (domContaFolga(e, wi) ? 0 : 1) : Math.max(0, 2 - (domContaFolga(e, wi) ? 1 : 0)),
   sc = () => sundayPlan(week()).en;
 /* dia de folga travado pela caixinha "Folga fixa" (vale para os primeiros dias marcados, até o limite da semana) */
 function travada(e, dia, model = week().model) {
-  return !!(e.folgaFixa && e.folgaFixa.filter((d) => !closedDay(d, state.selectedWeek)).slice(0, offLimit(e, model)).includes(dia));
+  return !!(e.folgaFixa && e.folgaFixa.filter((d) => !diaFeriado(d, state.selectedWeek)).slice(0, offLimit(e, model)).includes(dia));
 }
 function offText(e) {
   const t = offTextBase(e);
@@ -1033,7 +1041,8 @@ function issues0(fixes) {
         (neededOff() === 1 ? '' : 's') +
         ': ' +
         bad.map((e) => e.name).join(', ') +
-        '.',
+        '.' +
+        (bad.some((e) => e.offDays.some((d) => diaFeriado(d)) || (!e.sundayWork && diaFeriado('domingo'))) ? ' Feriado com a loja fechada não conta como folga: precisa de folga em outro dia.' : ''),
     ),
       fixes[list.length - 1] = { k: 'folgas', wi: state.selectedWeek };
   const minimum = sundayMin(),
@@ -1318,7 +1327,7 @@ function row(e) {
   /* férias/atestado a semana inteira: sem turno, posto, PDV nem horários */
   if (fora)
     return `<tr class="aus-row fora"><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno">—</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(POST_NAMES[e.station] || '—')}">${escape(POST_NAMES[e.station] || '—')}</td>` : ''}<td data-label="Entrada">—</td><td data-label="Almoço">—</td><td data-label="Saída">—</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${ausNota(e).replace(/^ · /, '')}</small></td><td data-label="Limite c/ extras">—</td></tr>`;
-  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Limite c/ extras">${plus(s.end, EXTRA_MAX)}</td></tr>`;
+  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Limite c/ extras">${plus(s.end, EXTRA_MAX)}</td></tr>`;
 }
 function renderSchedule() {
   /* quem está fora a semana inteira (férias/atestado): com postos, fica no fim do PRÓPRIO posto (com a marca de férias); sem postos, no fim da tabela */
@@ -1599,7 +1608,7 @@ function corrigirSequencia(i, minWeek = 0) {
         w = weeks[wi],
         e = w && w.employees[i],
         dk = DAYS[t % 7][0];
-      if (!e || wi < minWeek || dk === 'domingo' || closedDay(dk, wi) || ausente(e, dk, wi) || w.realizada) continue;
+      if (!e || wi < minWeek || dk === 'domingo' || diaFeriado(dk, wi) || ausente(e, dk, wi) || w.realizada) continue;
       state.selectedWeek = wi;
       const mov = e.offDays.filter((k) => ord(k) > t % 7 && !travada(e, k)).sort((x, y) => ord(y) - ord(x))[0];
       if (!mov) continue;
@@ -2075,7 +2084,7 @@ function balanceOffs(w, chain) {
       cnt[s + '-' + d] = get(s, d) + 1;
       tot[d]++;
     };
-  const need = (e) => (six ? (e.sundayWork ? 1 : 0) : e.sundayWork ? 2 : 1);
+  const need = (e) => offLimit(e, six ? '6x1' : '5x2', wi);
   const wts = dayKeys.map((k, d) => (closedDay(k, wi) ? 0 : movWeight(k))),
     wsum = wts.reduce((a, b) => a + b, 0) || 1;
   const totNeed = emps.reduce((t, e) => t + need(e), 0),
@@ -2095,7 +2104,8 @@ function balanceOffs(w, chain) {
     /* com a semana começando no domingo não há mais amarra entre semanas: cada semana tem a sua folga (o app avisa se passar de 6 dias seguidos) */
     return { ub: 5, lb: 0 };
   });
-  const closedIdx = dayKeys.map((k) => closedDay(k, wi));
+  /* feriado: ninguém recebe folga nele (não contaria); loja fechada também não entra na cobertura */
+  const closedIdx = dayKeys.map((k) => diaFeriado(k, wi));
   /* férias/atestado: nesses dias a pessoa já está fora; não recebe folga neles e conta como ausente na cobertura */
   const ausD = emps.map((e) => dayKeys.map((k) => wi >= 0 && !!ausente(e, k, wi)));
   const allowed = (i) => dayKeys.map((k, d) => d).filter((d) => !closedIdx[d] && !ausD[i][d]);
@@ -3365,7 +3375,7 @@ function gruposFolga(w = week(), wi = state.selectedWeek) {
     });
   return out;
 }
-const diasUteis = (wi = state.selectedWeek) => DAYS.filter((d) => d[0] !== 'domingo' && !closedDay(d[0], wi));
+const diasUteis = (wi = state.selectedWeek) => DAYS.filter((d) => d[0] !== 'domingo' && !diaFeriado(d[0], wi));
 const folgaReal = (mem, dk, wi = state.selectedWeek) => mem.filter((e) => !worksOn(e, dk, wi)).length;
 function rascAtivo() {
   if (!rascunho || rascunho.chave !== chaveRasc()) return null;
@@ -3631,7 +3641,7 @@ function renderOffAnalysis() {
       ).map((d) => d[0]);
     if (low.length) obs.push(`${escape(s.name)} fica com 1 ou nenhuma pessoa em: ${low.join(', ')}.`);
   });
-  const perPerson = emps.filter((e) => !ausSemana(e, wi) && (w.model === '5x2' ? effOff(e).length !== 2 : effOff(e).length < 1)).length;
+  const perPerson = emps.filter((e) => !ausSemana(e, wi) && (w.model === '5x2' ? effOff(e, wi).length !== 2 : effOff(e, wi).length < 1)).length;
   if (perPerson) obs.push(`${perPerson} colaboradora(s) sem a quantidade de folgas do modelo ${w.model}.`);
   // conferência: cada colaboradora tem 2 folgas por semana no 5x2 (o domingo não trabalhado conta como folga)
   const per = emps.map((e) => ({
@@ -3807,7 +3817,7 @@ function compliance() {
     w.employees.forEach((e) => {
       const m = weekMin(e, w, wi);
       if (m > limit * 60)
-        add('erro', L + e.name + ': carga semanal de ' + hm(m) + ' acima do limite de ' + limit + 'h' + (e.offDays.length < offLimit(e, w.model) ? ' (está sem folga suficiente nesta semana — ex.: voltou de férias/atestado)' : '') + '.', [wi], 'folgas');
+        add('erro', L + e.name + ': carga semanal de ' + hm(m) + ' acima do limite de ' + limit + 'h' + (e.offDays.filter((d) => !diaFeriado(d, wi)).length < offLimit(e, w.model, wi) ? ' (está sem folga suficiente nesta semana — ex.: voltou de férias/atestado)' : '') + '.', [wi], 'folgas');
     });
     const buraco = gapOf(w);
     if (buraco)
@@ -4326,7 +4336,12 @@ document.addEventListener('change', async (event) => {
       day = t.dataset.off,
       need = offLimit(e);
     if (t.checked && !e.offDays.includes(day)) {
-      if (e.offDays.length >= need) {
+      if (diaFeriado(day)) {
+        t.checked = false;
+        toast('Erro: ' + day + ' é feriado com a loja fechada (' + holiday(date(day)).name + '). Folga em feriado fechado não conta como folga da semana: marque ' + (need === 1 ? 'a folga' : 'as ' + need + ' folgas') + ' em outros dias.');
+        return;
+      }
+      if (e.offDays.filter((d) => !diaFeriado(d)).length >= need) {
         t.checked = false;
         toast(
           'Limite de ' +
@@ -5526,13 +5541,14 @@ function moveFolga(G, rotulo, dKey, delta) {
   const w = week(),
     wi = state.selectedWeek,
     D = DAYS.find((d) => d[0] === dKey),
-    dias = DAYS.filter((d) => d[0] !== 'domingo' && !closedDay(d[0], wi)),
+    dias = DAYS.filter((d) => d[0] !== 'domingo' && !diaFeriado(d[0], wi)),
     trab = (e, d) => worksOn(e, d[0], wi),
     cov = (d) => G.filter((e) => trab(e, d)).length,
     livre = (e, d) =>
       !noSameOff().includes(e.station) || !w.employees.some((o) => o !== e && noSameOff().includes(o.station) && !trab(o, d));
   if (!D || D[0] === 'domingo') return toast('Erro: o domingo se ajusta pela lista de quem trabalha no domingo, não por aqui.');
   if (closedDay(D[0], wi)) return toast('Erro: a loja está fechada nesse dia.');
+  if (diaFeriado(D[0], wi)) return toast('Erro: ' + D[0] + ' é feriado com a loja fechada. Escolha outro dia.');
   const pares = [];
   if (delta > 0) {
     G.filter((e) => !trab(e, D) && e.offDays.includes(D[0]) && !travada(e, D[0])).forEach((e) =>
