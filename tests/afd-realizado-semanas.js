@@ -28,7 +28,7 @@ A.on('dialog',d=>d.accept());
 await A.setInputFiles('#xlsxFile','/tmp/afd-imp.txt');await A.waitForSelector('#nmOk');await A.click('#nmOk');await A.waitForTimeout(500);
 const ask=await A.evaluate(()=>document.querySelector('.ask-box p')?document.querySelector('.ask-box p').innerText:'');
 T('pede confirmação com resumo',/Arquivo do ponto/.test(ask)&&/FULANA DE TAL/.test(ask),ask.slice(0,160));
-await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500);
+await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500);if(await A.$('.ask-actions'))await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(300);
 const r=await A.evaluate(()=>{const w=week(),e=w.employees;return {m:e[0].shift,md:e[0].sundayWork,j:e[1].shift,jo:e[1].offDays,a:e[2].shift,hist:Object.keys(sector().ponto||{}).length,nomes:Object.keys((sector().ponto||{})[Object.keys(sector().ponto)[0]]||{})}});
 T('Maria foi para o 2º turno',r.m===1,JSON.stringify(r));
 T('Maria trabalhou domingo',r.md===true);

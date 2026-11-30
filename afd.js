@@ -578,11 +578,55 @@
       ws.forEach((w, wi) => {
         if (w.realizada) ult = wi;
       });
-      let acertos = 0;
+      let mudancas = [],
+        sobra = [];
       if (ult >= 0 && ult < ws.length - 1 && typeof corrigirDomingos === 'function') {
-        const c = corrigirDomingos(ult);
-        acertos = c.trocas + corrigirSequencias(ult + 1);
+        const antes = JSON.parse(JSON.stringify(ws));
+        /* refaz as semanas seguintes a partir do que aconteceu: rodízio de turnos girando da semana do ponto, domingos (sim/não),
+           folgas e dias seguidos; depois corrige o que der */
+        if (typeof hasPosts === 'function' && hasPosts() && (state.gen || {}).posts !== false && postKeys().some((k) => postShiftsCustom(k) || postCfg()[k].cedo + postCfg()[k].tarde > 0))
+          applyPostPlan(true);
+        corrigirDomingos(ult);
+        corrigirSequencias(ult + 1);
+        corrigeTudo();
+        sobra = errosQueSobraram();
+        const turno = (i) => i + 1 + 'º turno',
+          fol = (o) => (o.offDays || []).slice().sort().join(', ') || 'nenhuma';
+        ws.forEach((w, wi) => {
+          if (wi <= ult) return;
+          w.employees.forEach((e, i) => {
+            const a = antes[wi].employees[i];
+            if (!a) return;
+            const d = [];
+            if (a.shift !== e.shift) d.push(turno(a.shift) + ' → ' + turno(e.shift));
+            if (!!a.sundayWork !== !!e.sundayWork) d.push('domingo: ' + (e.sundayWork ? 'trabalha' : 'folga'));
+            if (fol(a) !== fol(e)) d.push('folgas: ' + fol(e));
+            if (d.length) mudancas.push('S' + (wi + 1) + ' ' + e.name + ': ' + d.join('; '));
+          });
+        });
+        if (
+          mudancas.length &&
+          !(await askConfirm(
+            'Refiz as próximas semanas conforme o ponto (' +
+              mudancas.length +
+              ' mudança' +
+              (mudancas.length === 1 ? '' : 's') +
+              '):\n\n' +
+              mudancas.join('\n') +
+              (sobra.length ? '\n\nNão tem como arrumar sozinho:\n' + sobra.join('\n') : '') +
+              '\n\nManter essas mudanças? (Cancelar = o ponto fica importado, mas as próximas semanas voltam como estavam.)',
+          ))
+        ) {
+          sector().weeks = antes;
+          mudancas = [];
+          sobra = errosQueSobraram();
+        }
       }
+      if (mudancas.length || sobra.length)
+        state.notice =
+          'Ponto importado.' +
+          (mudancas.length ? ' Próximas semanas refeitas conforme o ponto: ' + mudancas.join(' | ') + '.' : '') +
+          (sobra.length ? ' Não consegui arrumar sozinho: ' + sobra.join(' | ') + '.' : '');
       render();
       toast(
         'Ponto importado: ' +
@@ -590,8 +634,9 @@
           ' ajuste(s) na escala · histórico com ' +
           n +
           ' dia(s).' +
-          (acertos ? ' Domingos/folgas das próximas semanas acertados conforme quem trabalhou (' + acertos + ' troca' + (acertos === 1 ? '' : 's') + ').' : ''),
-        true,
+          (mudancas.length ? ' ' + mudancas.length + ' mudança(s) nas próximas semanas (veja o aviso).' : '') +
+          (sobra.length ? ' Sobrou ' + sobra.length + ' erro(s) sem como arrumar.' : ''),
+        !sobra.length,
       );
     } catch (e) {
       toast('Não consegui ler o arquivo: ' + e.message);

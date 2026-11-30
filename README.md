@@ -548,3 +548,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Corrigir** (domingos) e **Gerar** passam também pela correção de dias seguidos, para não sobrar 7 dias.
 - **Importar o ponto**: depois de aplicar o realizado, acerta os domingos e folgas das semanas seguintes conforme quem realmente trabalhou no domingo.
 - Testes com data fixa (28/11/2026) para não falharem com a mudança do dia; novo teste `domingos-posto-pequeno.js`.
+
+## Build 165 — Gerar corrige tudo, rodízio a partir da 1ª semana, ponto refaz as próximas semanas
+- **Gerar** agora corrige sozinho tudo o que der (domingos seguidos, 2 domingos de folga da CCT, folgas, dias seguidos) e avisa só o que não tem como arrumar (ex.: recepcionista sozinha não tem como folgar domingo). O Desfazer volta ao que era antes de gerar.
+- **Aplicar rodízio** (e o Gerar): a 1ª semana — ou a última semana que veio do ponto — não muda; as semanas seguintes giram a partir dela (quem estava no 1º turno vai para o 2º e vice-versa). Na primeira vez, se a 1ª semana ainda não segue a regra, ela recebe a regra.
+- **Importar o ponto**: refaz as semanas seguintes conforme o que aconteceu (rodízio, domingos sim/não, folgas, dias seguidos), mostra a lista de mudanças e pergunta se mantém. Cancelar deixa o ponto importado e as próximas semanas como estavam.
+- Domingos: se não há com quem trocar mas o domingo tem gente além do mínimo, a pessoa só folga; se as trocas não resolvem, refaz o revezamento do posto a partir da semana-base (só fica se melhorar).
+- Correções automáticas nunca mexem nas semanas do ponto e não apagam mais o Desfazer do Gerar/importação.
+- Novo teste `rodizio-base-semana1.js`.

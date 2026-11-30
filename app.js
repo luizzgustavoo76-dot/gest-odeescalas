@@ -635,7 +635,7 @@ async function generateAll() {
         ' nas 4 semanas?\n\nSerá refeito: folgas' +
         (g.posts ? ', turnos dos postos' : '') +
         (hasPdv() && g.pdv ? ', números de PDV' : '') +
-        '. Serão mantidos: nomes e os domingos que você já definiu (só mudam os que estiverem errados: domingo repetido ou menos de 2 de folga). Você pode desfazer depois.',
+        '. A 1ª semana (e as semanas que vieram do ponto) não mudam: o rodízio e os domingos seguem a partir dela. Depois eu corrijo sozinho tudo o que der (CLT e CCT) e aviso só o que não tiver como arrumar. Você pode desfazer depois.',
     ))
   )
     return;
@@ -658,7 +658,7 @@ async function generateAll() {
     if (rp && rp.notes.length) postNotes = rp.notes;
   }
   weeks.forEach((w) => {
-    restr += swapRestricted(w);
+    if (!w.realizada) restr += swapRestricted(w);
   });
   weeks.forEach((w) => {
     if (!w.realizada) balanceOffs(w, true);
@@ -671,8 +671,12 @@ async function generateAll() {
       });
   }
   state.selectedWeek = 0;
+  /* corrige sozinho tudo o que der (domingos seguidos, 2 domingos de folga, folgas, dias seguidos) e guarda só o que não teve jeito */
+  corrigeTudo();
+  state.selectedWeek = 0;
+  const sobra = errosQueSobraram();
   const list = compliance(),
-    er = list.filter((x) => x.level === 'erro').length,
+    er = sobra.length,
     at = list.filter((x) => x.level === 'atenção').length;
   state.notice =
     'Escala gerada para ' +
@@ -686,13 +690,12 @@ async function generateAll() {
     (postNotes.length ? ' Rodízio de turnos dos postos: ' + postNotes.join('; ') + '.' : '') +
     (restr ? ' ' + restr + ' colaboradora(s) com restrição após 18h não couberam em turno que termina até 18h.' : '') +
     (late ? ' ' + late + ' colaboradora(s) de domingo ficaram com turno que termina depois do fechamento.' : '') +
-    ' Conformidade: ' +
-    (er ? er + ' erro(s)' : 'sem erros') +
-    (at ? ', ' + at + ' atenção(ões)' : '') +
-    '. Use "Desfazer última alteração em lote" para voltar.';
+    (er ? ' Não consegui arrumar sozinho (' + er + '): ' + sobra.join(' | ') + '.' : ' Conformidade: sem erros nas 4 semanas.') +
+    (at ? ' ' + at + ' atenção(ões).' : '') +
+    ' Use "Desfazer última alteração em lote" para voltar.';
   render();
   toast(
-    'Escala gerada. ' + (er ? er + ' erro(s) de conformidade — veja o painel.' : 'Sem erros de conformidade.'),
+    'Escala gerada e corrigida. ' + (er ? 'Sobrou ' + er + ' que não tem como arrumar sozinho — veja o aviso.' : 'Sem erros nas 4 semanas.'),
     !er,
   );
 }
@@ -1926,6 +1929,19 @@ function corrigirTodos() {
   const sel = state.selectedSector,
     antes = issuesTotal();
   const snap = { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) };
+  corrigeTudo();
+  state.undo = { ...(state.undo || {}), [sel]: snap };
+  render();
+  atualizaDesfazer();
+  const depois = issuesTotal();
+  if (!depois) toast('Pronto: todos os erros foram corrigidos (' + antes + '). Se não gostou, use Desfazer.', true);
+  else toast('Corrigi ' + Math.max(0, antes - depois) + ' de ' + antes + '. Sobraram ' + depois + ' que precisam de ajuste à mão (veja a lista).');
+}
+/* aplica, em rodadas, todas as correções automáticas (sem toast nem desfazer); usado pelo Corrigir todos, pelo Gerar e pela importação do ponto */
+function corrigeTudo() {
+  /* cada correção guarda um "desfazer" próprio: aqui vale o de antes (o do Gerar, da importação ou do Corrigir todos) */
+  const sel = state.selectedSector,
+    undoAntes = state.undo && state.undo[sel];
   toastMudo = true;
   try {
     for (let rodada = 0; rodada < 5; rodada++) {
@@ -1935,7 +1951,8 @@ function corrigirTodos() {
       let algum = false;
       ps
         .flatMap((l, k) => l.map((x) => ({ ...x, k })))
-        .filter((x) => x.fix)
+        /* semana que veio do ponto não é mexida: o que aconteceu, aconteceu */
+        .filter((x) => x.fix && !(sector().weeks[x.k].realizada && (x.fix.k === 'folgas' || x.fix.k === 'domingo' || x.fix.k === 'restritas')))
         .sort((x, y) => prio(x.fix.k) - prio(y.fix.k) || x.k - y.k)
         .forEach((x) => {
           const k = x.k;
@@ -1954,13 +1971,15 @@ function corrigirTodos() {
     }
   } finally {
     toastMudo = false;
+    state.undo = { ...(state.undo || {}) };
+    if (undoAntes) state.undo[sel] = undoAntes;
+    else delete state.undo[sel];
   }
-  state.undo = { ...(state.undo || {}), [sel]: snap };
-  render();
-  atualizaDesfazer();
-  const depois = issuesTotal();
-  if (!depois) toast('Pronto: todos os erros foram corrigidos (' + antes + '). Se não gostou, use Desfazer.', true);
-  else toast('Corrigi ' + Math.max(0, antes - depois) + ' de ' + antes + '. Sobraram ' + depois + ' que precisam de ajuste à mão (veja a lista).');
+}
+/* os erros que sobraram depois das correções automáticas, sem repetir (ex.: posto com 1 pessoa só não tem como folgar 2 domingos) */
+function errosQueSobraram() {
+  const ws = sector().weeks;
+  return [...new Set(errosUnicos(errosPorSemana()).flatMap((l, k) => l.map((x) => 'Semana ' + (k + 1) + (ws[k] && ws[k].realizada ? ' (já aconteceu, veio do ponto)' : '') + ': ' + x.t.replace(/^Semana \d+: /, ''))))];
 }
 function issuesTotal() {
   return errosUnicos(errosPorSemana()).reduce((t, l) => t + l.length, 0);
@@ -2561,6 +2580,15 @@ function corrigirDomingos(base = 0) {
         feito = true;
         continue;
       }
+      /* ninguém livre para trocar, mas o domingo tem gente além do mínimo (do posto ou do setor): ela só folga esse domingo */
+      const noDom = (f) => w.employees.filter((e, q) => f(e) && works(wi, q)).length;
+      if (hasPosts() ? noDom((e) => e.station === sp) - 1 >= sundayPostMin(sp) && noDom(() => true) - 1 >= sundayMin() : noDom(() => true) - 1 >= sundayMin()) {
+        w.employees[p].sundayWork = false;
+        mudou.add(wi);
+        trocas++;
+        feito = true;
+        continue;
+      }
       /* posto pequeno (ex.: Recepção com 2 pessoas): a colega também trabalha o domingo seguinte, então troca as DUAS semanas
          (sim/não): p folga neste domingo e trabalha o próximo; a colega trabalha neste e folga o próximo */
       const w2 = weeks[wi + 1];
@@ -2587,6 +2615,41 @@ function corrigirDomingos(base = 0) {
       }
     }
     if (!feito) sem.add(p);
+  }
+  /* sobrou alguém sem jeito com trocas de 1 ou 2 semanas: refaz o revezamento do posto dela a partir da semana-base
+     (quem trabalhou no domingo anterior folga; depois quem trabalhou menos). Só fica se diminuir os erros. */
+  if (sem.size) {
+    const conta = () => {
+      let c = 0;
+      for (let i = 0; i < n; i++) if (viola(i)) c++;
+      return c;
+    };
+    const grupos = hasPosts() ? [...new Set([...sem].map((i) => weeks[base].employees[i].station))] : [null];
+    grupos.forEach((sp) => {
+      const antes = conta(),
+        guarda = weeks.map((w) => w.employees.map((e) => e.sundayWork)),
+        doGrupo = (i) => sp === null || weeks[base].employees[i].station === sp,
+        mexidas = [];
+      for (let wi = base + 1; wi < weeks.length; wi++) {
+        const w = weeks[wi];
+        if (w.realizada || closedDay('domingo', wi)) continue;
+        const pode = (i) => {
+          const e = w.employees[i];
+          return e && doGrupo(i) && !ausente(e, 'domingo', wi) && !(e.folgaFixa && e.folgaFixa.includes('domingo')) && !(sp === null && hasPosts());
+        };
+        const idx = [];
+        for (let i = 0; i < n; i++) if (pode(i)) idx.push(i);
+        const precisa = Math.max(sp === null ? sundayMin() : sundayPostMin(sp), 0),
+          quantos = Math.min(idx.length, Math.max(precisa, Math.min(idx.filter((i) => w.employees[i].sundayWork).length, precisa)));
+        const feitos = (i) => weeks.filter((_, k) => k < wi && works(k, i)).length;
+        idx.sort((x, y) => (works(wi - 1, x) ? 1 : 0) - (works(wi - 1, y) ? 1 : 0) || feitos(x) - feitos(y) || x - y);
+        idx.forEach((i, j) => (w.employees[i].sundayWork = j < quantos));
+        mexidas.push(wi);
+      }
+      if (conta() < antes) mexidas.forEach((wi) => mudou.add(wi));
+      else weeks.forEach((w, wi) => w.employees.forEach((e, i) => (e.sundayWork = guarda[wi][i])));
+    });
+    [...sem].forEach((i) => !viola(i) && sem.delete(i));
   }
   mudou.forEach((wi) => {
     state.selectedWeek = wi;
@@ -2904,13 +2967,46 @@ function applyPostPlan(silent) {
         ': não há horário "tarde". Ajuste os turnos ou o horário limite.',
     );
   const notes = [];
+  /* âncora: a 1ª semana (ou a última semana do ponto, se as primeiras vieram do ponto) não muda; as seguintes giram a partir dela */
+  let anc = 0;
+  while (anc + 1 < weeks.length && weeks[anc + 1].realizada && weeks[anc].realizada) anc++;
+  const W0 = weeks[anc],
+    ixA = periodIdx(W0),
+    /* ordem do rodízio = turno de cada uma na semana-âncora (quem não estava nela vai para o fim) */
+    ordAnc = (lista, chave) => {
+      const pos = (e) => {
+        const i = sector().weeks.find((x) => x.employees.includes(e)).employees.indexOf(e),
+          a = W0.employees[i];
+        return !a || foraSemana(a, anc) ? 99 : chave(a);
+      };
+      return lista.slice().sort((a, b) => pos(a) - pos(b) || a.id - b.id);
+    },
+    /* a semana-âncora fica como está se veio do ponto ou se já segue a regra; senão (1ª vez) recebe a regra também */
+    mantemAnc = (k) => {
+      if (W0.realizada || anc > 0) return true;
+      const pessoas = W0.employees.filter((e) => e.station === k && !foraSemana(e, 0));
+      if (!pessoas.length) return true;
+      const atual = W0.shifts.map((_, i) => pessoas.filter((e) => e.shift === i).length);
+      if (postShiftsCustom(k)) return scaleCounts(shiftCounts(k, W0), pessoas.length).every((n, i) => n === atual[i]);
+      const cedo = pessoas.filter((e) => ixA.cedo.includes(e.shift)).length,
+        c = postCfg()[k],
+        M = pessoas.length,
+        alvo = c.tarde === 0 ? M : c.cedo === 0 ? 0 : Math.min(M - 1, Math.max(1, Math.round((M * c.cedo) / (c.cedo + c.tarde))));
+      return M === 1 || cedo === alvo;
+    },
+    passo = (wi) => passoRod(wi) - passoRod(anc);
+  const ancMantida = {};
+  postKeys().forEach((k) => (ancMantida[k] = mantemAnc(k)));
   weeks.forEach((w, wi) => {
+    if (w.realizada) return;
     const ix = periodIdx(w),
       cnt = { cedo: 0, tarde: 0 };
     postKeys().forEach((k) => {
+      if (wi <= anc && ancMantida[k]) return;
+      const ordena = (lista) => (ancMantida[k] && wi > anc ? ordAnc(lista, postShiftsCustom(k) ? (a) => a.shift : (a) => (ixA.cedo.includes(a.shift) ? 0 : 1)) : lista);
       if (postShiftsCustom(k)) {
         const allP = w.employees.filter((e) => e.station === k && !foraSemana(e, wi)).sort((a, b) => a.id - b.id),
-          all = allP.filter((e) => e.fixo === undefined),
+          all = ordena(allP.filter((e) => e.fixo === undefined)),
           M = all.length;
         if (!M) return;
         const raw = shiftCounts(k, w),
@@ -2930,7 +3026,7 @@ function applyPostPlan(silent) {
           step = M === 1 ? 0 : first > 0 && first < M ? first : 1,
           early = mins(state.settings.earlyBefore || '09:00'),
           isLate = (i) => mins(w.shifts[i].start) >= early,
-          assign = all.map((e, j) => ({ e, sh: slots[(j + passoRod(wi) * step) % M] }));
+          assign = all.map((e, j) => ({ e, sh: slots[(((j + passo(wi) * step) % M) + M) % M] }));
         assign.forEach((a) => {
           if (a.e.restricted && isLate(a.sh)) {
             const o = assign.find((b) => !b.e.restricted && !isLate(b.sh));
@@ -2945,7 +3041,7 @@ function applyPostPlan(silent) {
       const slots = postSlots(k);
       if (!slots.length) return;
       const allP = w.employees.filter((e) => e.station === k && !foraSemana(e, wi)).sort((a, b) => a.id - b.id),
-        all = allP.filter((e) => e.fixo === undefined);
+        all = ordena(allP.filter((e) => e.fixo === undefined));
       if (wi === 0 && allP.length !== slots.length)
         notes.push(
           POST_NAMES[k] +
@@ -2964,7 +3060,7 @@ function applyPostPlan(silent) {
       const c =
           M === 1
             ? C > 0 && T > 0
-              ? passoRod(wi) % 2 === 0
+              ? (ancMantida[k] && wi > anc ? (ixA.cedo.includes((W0.employees[w.employees.indexOf(all[0])] || {}).shift) ? passo(wi) : passo(wi) + 1) : passoRod(wi)) % 2 === 0
                 ? 1
                 : 0
               : C > 0
@@ -2977,7 +3073,7 @@ function applyPostPlan(silent) {
                 : Math.min(M - 1, Math.max(1, Math.round((M * C) / (C + T)))),
         step = M === 1 ? 0 : c > 0 && c < M ? c : 0;
       const mine = [...Array(c).fill('cedo'), ...Array(M - c).fill('tarde')];
-      const assign = all.map((e, j) => ({ e, per: mine[(j + passoRod(wi) * step) % M] }));
+      const assign = all.map((e, j) => ({ e, per: mine[(((j + (ancMantida[k] && wi > anc ? passo(wi) : passoRod(wi)) * step) % M) + M) % M] }));
       assign.forEach((a) => {
         if (a.e.restricted && a.per === 'tarde') {
           const o = assign.find((b) => !b.e.restricted && b.per === 'cedo');
@@ -3014,6 +3110,7 @@ function applyPostPlan(silent) {
         )
         .join('; ') +
       '. O posto de cada colaboradora não muda: ela passa para outro turno a cada semana.' +
+      (postKeys().some((k) => ancMantida[k]) ? ' A semana ' + (anc + 1) + ' ficou como estava' + (W0.realizada ? ' (veio do ponto)' : '') + ': as seguintes giram a partir dela.' : '') +
       (notes.length ? ' Atenção: ' + notes.join('; ') + '.' : '');
     render();
     toast('Rodízio de turnos dos postos aplicado.', true);
