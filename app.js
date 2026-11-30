@@ -3680,6 +3680,17 @@ function gruposFolga(w = week(), wi = state.selectedWeek) {
   return out;
 }
 const diasUteis = (wi = state.selectedWeek) => DAYS.filter((d) => d[0] !== 'domingo' && !diaFeriado(d[0], wi));
+/* dias da semana que já vieram do ponto (já aconteceram): as folgas desses dias não mudam */
+function diasDoPonto(wi = state.selectedWeek) {
+  const w = sector().weeks && sector().weeks[wi];
+  if (!w || !w.realizada) return [];
+  const r = sector().realizado && sector().realizado[ymd(date('domingo', wi))],
+    c = (r && r.cobertos) || [];
+  return DAYS.map((d) => d[0]).filter((d) => c.includes(ymd(date(d, wi))));
+}
+/* quantas folgas de seg-sáb a pessoa tem que ter: com férias/atestado em parte da semana, as que ela já tem fora do afastamento */
+const folgasDaPessoa = (e, dias, wi = state.selectedWeek) =>
+  ausSemana(e, wi) ? dias.filter((d) => !ausente(e, d[0], wi) && !worksOn(e, d[0], wi)).length : Math.min(offLimit(e), dias.length);
 const folgaReal = (mem, dk, wi = state.selectedWeek) => mem.filter((e) => !worksOn(e, dk, wi)).length;
 function rascAtivo() {
   if (!rascunho || rascunho.chave !== chaveRasc()) return null;
@@ -3706,12 +3717,13 @@ function rascInfo(x, wi = state.selectedWeek) {
   const dias = diasUteis(wi),
     ausDia = {},
     fixoDia = {};
+  const ponto = diasDoPonto(wi);
   dias.forEach((d) => {
     ausDia[d[0]] = x.mem.filter((e) => ausente(e, d[0], wi)).length;
-    fixoDia[d[0]] = x.mem.filter((e) => !ausente(e, d[0], wi) && e.offDays.includes(d[0]) && travada(e, d[0])).length;
+    fixoDia[d[0]] = x.mem.filter((e) => !ausente(e, d[0], wi) && e.offDays.includes(d[0]) && (travada(e, d[0]) || ponto.includes(d[0]))).length;
   });
-  const precisa = x.mem.reduce((t, e) => t + (ausSemana(e, wi) ? dias.filter((d) => !worksOn(e, d[0], wi)).length : Math.min(offLimit(e), dias.length)), 0);
-  return { dias, ausDia, fixoDia, precisa };
+  const precisa = x.mem.reduce((t, e) => t + dias.filter((d) => ausente(e, d[0], wi)).length + folgasDaPessoa(e, dias, wi), 0);
+  return { dias, ausDia, fixoDia, precisa, ponto };
 }
 /* bloqueiam o Aplicar: conta de folgas errada ou impossível. Posto sem ninguém num dia é só alerta (falta gente mesmo) */
 function rascAvisos() {
@@ -3735,16 +3747,20 @@ function rascErros() {
       soma = inf.dias.reduce((t, d) => t + (v[d[0]] || 0), 0);
     if (soma !== inf.precisa)
       out.push(x.rot + ': ' + soma + ' folga' + (soma === 1 ? '' : 's') + ' de segunda a sábado, mas precisa de ' + inf.precisa + ' (' + (soma < inf.precisa ? 'faltam ' + (inf.precisa - soma) : 'sobram ' + (soma - inf.precisa)) + ').');
+    inf.ponto.forEach((dk) => {
+      const real = folgaReal(x.mem, dk);
+      if (inf.dias.some((d) => d[0] === dk) && (v[dk] || 0) !== real)
+        out.push(x.rot + ' em ' + dk + ': esse dia já aconteceu (veio do ponto), ficam ' + real + ' de folga.');
+    });
     inf.dias.forEach((d) => {
       const n = v[d[0]] || 0;
       if (n < inf.ausDia[d[0]] + inf.fixoDia[d[0]])
         out.push(x.rot + ' em ' + d[0] + ': no mínimo ' + (inf.ausDia[d[0]] + inf.fixoDia[d[0]]) + ' de folga (férias/atestado ou folga fixa nesse dia).');
     });
     /* cada pessoa folga no máximo 1 vez por dia: com poucas pessoas não dá para concentrar tudo em poucos dias */
-    const porPessoa = x.mem.map((e) => (ausSemana(e) ? 0 : offLimit(e)));
     inf.dias.forEach((d) => {
       const n = (v[d[0]] || 0) - inf.ausDia[d[0]];
-      const cabe = porPessoa.filter((q) => q > 0).length;
+      const cabe = x.mem.filter((e) => !ausente(e, d[0]) && folgasDaPessoa(e, inf.dias) > 0).length;
       if (n > cabe) out.push(x.rot + ' em ' + d[0] + ': ' + (v[d[0]] || 0) + ' de folga não cabe (só ' + (cabe + inf.ausDia[d[0]]) + ' pessoa(s) podem folgar nesse dia).');
     });
   });
@@ -3763,14 +3779,16 @@ function rascAplicar() {
     const v = r.g[x.g].v,
       inf = rascInfo(x),
       dias = inf.dias.map((d) => d[0]);
-    const livres = x.mem.filter((e) => !ausSemana(e, wi));
+    /* todo mundo entra, inclusive quem tem férias/atestado em parte da semana (só nos dias fora do afastamento);
+       folga fixa e folga de dia que já veio do ponto não mudam */
+    const livres = x.mem;
     const need = {};
     dias.forEach((d) => (need[d] = (v[d] || 0) - inf.ausDia[d] - inf.fixoDia[d]));
     const P = livres.map((e) => {
-      const fixos = e.offDays.filter((d) => dias.includes(d) && travada(e, d));
-      return { e, fixos, q: Math.max(0, Math.min(offLimit(e), dias.length) - fixos.length), tem: new Set() };
+      const fixos = e.offDays.filter((d) => dias.includes(d) && !ausente(e, d, wi) && (travada(e, d) || inf.ponto.includes(d)));
+      return { e, fixos, q: Math.max(0, folgasDaPessoa(e, inf.dias, wi) - fixos.length), tem: new Set() };
     });
-    const pode = (p, d) => !p.fixos.includes(d) && !closedDay(d, wi);
+    const pode = (p, d) => !p.fixos.includes(d) && !closedDay(d, wi) && !ausente(p.e, d, wi) && !inf.ponto.includes(d);
     /* 1º: mantém as folgas atuais que cabem */
     P.forEach((p) =>
       p.e.offDays.forEach((d) => {
@@ -3850,7 +3868,8 @@ function renderOffAnalysis() {
     closed = (d) => closedDay(d[0], wi);
   const cls = (n) => (n <= 1 ? 'crit' : n === 2 ? 'warn' : 'ok');
   /* a célula mostra a QUANTIDADE DE FOLGAS do grupo naquele dia (e quantas trabalham); a cor segue quem trabalha */
-  const R = modoAjuste ? rascAtivo() : null;
+  const R = modoAjuste ? rascAtivo() : null,
+    pontoDias = diasDoPonto(wi);
   /* folgas do grupo no dia: do rascunho (se houver) ou da escala */
   const offDe = (mem, d, g) => {
     if (R && d[0] !== 'domingo') {
@@ -3866,7 +3885,7 @@ function renderOffAnalysis() {
       off = offDe(mem, d, g),
       trab = mem.length - off,
       mudou = R && off !== real;
-    return `<td class="oa-${trab <= 0 && R ? 'crit' : cls(trab)}${mudou ? ' oa-draft' : ''}"><b>${off}</b><small>${trab} trabalhando${mudou ? ' · era ' + real : ''}</small>${modoAjuste && attrs && d[0] !== 'domingo' ? ctlBtns(attrs, true) : ''}</td>`;
+    return `<td class="oa-${trab <= 0 && R ? 'crit' : cls(trab)}${mudou ? ' oa-draft' : ''}"><b>${off}</b><small>${trab} trabalhando${mudou ? ' · era ' + real : ''}</small>${modoAjuste && attrs && d[0] !== 'domingo' ? (pontoDias.includes(d[0]) ? '<small class="oa-ponto">já aconteceu (ponto)</small>' : ctlBtns(attrs, true)) : ''}</td>`;
   };
   const dayHead = '<th></th>' + DAYS.map((d) => `<th>${d[1]}<small>${short(date(d[0]))}</small></th>`).join('');
   const total = DAYS.map((d) => (closed(d) ? null : N - offDe(emps, d)));

@@ -1,0 +1,32 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// semana em andamento (ponto: domingo e segunda) + uma pessoa com atestado de segunda a quinta e folga na sexta
+const r=await A.evaluate(()=>{state.baseMonday='2026-11-29';setActive(12);replicate('team');const w=sector().weeks[0];
+ w.employees.forEach((e,k)=>{e.station='caixa';roster()[k].station='caixa';e.shift=k<6?0:1;e.sundayWork=k%3===0;e.offDays=e.sundayWork?['terça','quinta']:[['quarta'],['sexta'],['terça']][k%3]});
+ roster()[2].aus=[{de:'2026-11-30',ate:'2026-12-03',tipo:'Atestado'}];w.employees[2].offDays=['sexta'];
+ const pessoas={};w.employees.forEach((e,k)=>{pessoas[e.name]={'2026-11-29':e.sundayWork?[460,720]:[],'2026-11-30':k===2?[]:[460,1084]}});
+ sector().realizado={'2026-11-29':{cobertos:['2026-11-29','2026-11-30'],pessoas}};window.afdRealizado.aplicaTodos();
+ state.selectedWeek=0;render();rascIniciar();const gs=gruposFolga();
+ const semMexer=rascErros();let msg='';const t0=window.toast;window.toast=m=>{msg=m};rascAplicar();
+ // mexe: +1 no sábado e −1 na terça do 1º turno
+ rascIniciar();const g=gruposFolga().find(x=>/1º/.test(x.rot));const v=rascunho.g[g.g].v;let msg2='';
+ if(v['terça']>0){v['sábado']++;v['terça']--;}rascAplicar();msg2=msg;
+ rascIniciar();const v2=rascunho.g[g.g].v;v2['segunda']++;v2['quarta']=Math.max(0,v2['quarta']-1);const e2=rascErros();
+ window.toast=t0;rascunho=null;
+ return {semMexer,msg,msg2,e2,atestada:w.employees[2].offDays}});
+T('sem mexer em nada, não acusa erro',r.semMexer.length===0,r.semMexer.join(' | '));
+T('Aplicar funciona com atestado em parte da semana',/Folgas aplicadas/.test(r.msg),r.msg);
+T('mexendo nas quantidades também aplica',/Folgas aplicadas/.test(r.msg2),r.msg2);
+T('a pessoa de atestado mantém a folga de sexta',r.atestada.includes('sexta'),JSON.stringify(r.atestada));
+T('segunda (já veio do ponto) não pode mudar',r.e2.some(t=>/segunda: esse dia já aconteceu/.test(t)),r.e2.join(' | '));
+await A.evaluate(()=>{modoAjuste=true;rascIniciar();render()});await A.waitForTimeout(200);
+T('na tela, a segunda mostra "já aconteceu (ponto)" sem + e −',await A.evaluate(()=>document.querySelectorAll('#offAnalysis .oa-ponto').length>0));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

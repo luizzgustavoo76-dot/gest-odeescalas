@@ -803,3 +803,4 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .off-chip.travada input+span,.off-chip.travada input:disabled+span{background:#ba2025!important;border-color:#ba2025!important;color:#fff!important;font-weight:700;opacity:1!important}
 .off-chip.travada span::before{content:'🔒';font-size:9px;line-height:1;margin-right:2px}
 .cores-legenda .lg.fixa{background:#ba2025;border-color:#ba2025}
+.oa-ponto { display: block; margin-top: 4px; font-size: 11px; color: var(--muted, #667); font-style: italic; }

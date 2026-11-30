@@ -561,3 +561,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Avançar o ciclo**: as 4 semanas do ciclo novo nascem da última semana do ciclo anterior. Os turnos giram a partir dela (no rodízio mensal, a semana 1 do ciclo novo já vem trocada e as 4 ficam iguais; no quinzenal troca a cada 2; no semanal, toda semana), mantendo as quantidades por posto da aba Rodízio. Domingos continuam do último domingo realmente trabalhado (ponto), folgas conferidas (feriados, dias seguidos na virada, CCT). Depois corrige sozinho o que der e avisa só o que não tem jeito.
 - **Semana em andamento (ponto parcial)**: quem trabalhou num dia que estava de folga ganha a folga num dia da semana que ainda não aconteceu. Acabou o erro "sem 2 folgas / 46h20" na semana atual ao avançar e voltar de ciclo.
 - Novo teste `ciclo-ultima-semana.js`.
+
+## Build 167 — Folgas por dia: atestado em parte da semana e dias do ponto
+- **Aplicar** no ajuste de folgas por posto/turno/dia falhava ("não consegui montar as folgas…") quando alguém tinha férias/atestado em parte da semana e uma folga fora do afastamento: essa pessoa saía da conta, mas a folga dela continuava nas quantidades. Agora ela entra só nos dias fora do afastamento e a folga dela é mantida.
+- **Semana em andamento**: os dias que já vieram do ponto mostram "já aconteceu (ponto)" sem + e −, e as folgas desses dias não mudam no Aplicar.
+- Novo teste `folgas-rascunho-ponto.js`.
