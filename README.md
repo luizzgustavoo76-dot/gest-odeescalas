@@ -589,3 +589,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Agora o número é quantas estão na **maior parte da hora** (minuto a minuto). Quando muda dentro da hora por 5 min ou mais, aparece embaixo o outro número e o horário ("3 até 09:06", "3 das 07:40").
 - Os alertas de períodos críticos continuam usando o mínimo da faixa.
 - Novo teste `cobertura-hora.js`.
+
+## Build 172 — Completar semanas a partir de semana do ponto
+- **Completar as 4 semanas** com a Semana 1 vinda do ponto: as semanas 2 a 4 levavam a marca "veio do ponto" e o plano antigo da Semana 1; a tela restaurava esse plano nelas e os domingos sugeridos sumiam (todos os setores). Agora as semanas completadas são escala planejada normal e os domingos aparecem (quem trabalhou o domingo do ponto folga o seguinte).
+- Novo teste `completar-base-ponto.js`.

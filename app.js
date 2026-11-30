@@ -2883,6 +2883,11 @@ async function completarSemanas() {
   const antes = state.selectedWeek;
   state.selectedWeek = b;
   const base = clone(wb);
+  /* a base pode ter vindo do ponto: as semanas completadas são escala planejada, sem a marca "veio do ponto" nem o plano antigo
+     (senão a tela restaurava o plano antigo da base nelas e os domingos sugeridos sumiam) */
+  delete base.realizada;
+  delete base.planoAntes;
+  delete base.realizadaLiberada;
   depois.forEach((index) => {
     weeks[index] = clone(base);
     normalizeWeek(weeks[index]);
