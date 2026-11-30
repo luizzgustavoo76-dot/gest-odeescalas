@@ -577,3 +577,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - No ajuste de folgas por posto/turno/dia, o **Aplicar** escolhia quem mudava sem olhar a sequência de dias trabalhados (tirava a folga de quem já vinha em sequência longa e acusava mais dias seguidos que o permitido). Agora ele troca folgas entre as pessoas do grupo (sem mudar as quantidades por dia) até ninguém passar do limite (5 ou 6, conforme a regra da loja), contando o fim da semana anterior e o começo da seguinte. No empate, mexe em quem tem mais dias livres e muda o mínimo possível.
 - Se mesmo assim não der, o aviso diz quem ficou com dias seguidos demais.
 - Novo teste `folgas-rascunho-sequencia.js`.
+
+## Build 170 — PDV repetido no mesmo turno
+- Novo erro: duas operadoras do **mesmo turno** no **mesmo PDV** num dia em que as duas trabalham (ex.: "Ellen e Juliana no mesmo PDV 7 (2º turno, 09:06) em …"). Dividir PDV entre turnos diferentes (troca de operadora) continua permitido.
+- **Corrigir** (e Corrigir todos / Gerar / ponto): passa para um PDV livre só quem chegou (fica quem já estava no PDV na semana anterior; quem volta de férias/atestado muda). Prefere o PDV que a pessoa usa nas outras semanas. As outras operadoras não mudam.
+- A correção roda sozinha depois do pop-up de turno da volta, do Aplicar rodízio e do Copiar preenchimento.
+- Novo teste `pdv-repetido.js`.

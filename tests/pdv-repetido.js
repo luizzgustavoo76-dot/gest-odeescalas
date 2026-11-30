@@ -1,0 +1,24 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-28T12:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+const r=await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-11-29';setActive(12);replicate('team');const ws=sector().weeks;
+ ws.forEach(w=>{w.pdvCount=10;w.employees.forEach((e,k)=>{e.station=k<8?'caixa':'fiscal';roster()[k].station=e.station;e.shift=k<4?0:1;e.pdv=k<8?k+1:0;e.offDays=['quarta'];e.sundayWork=false})});
+ // a Colaboradora 8 volta para o 2º turno com o PDV da Colaboradora 6
+ ws.forEach(w=>{w.employees[7].pdv=6});ws[0].employees[7].pdv=8;
+ state.selectedWeek=1;render();const antes=issues();const outras=ws[1].employees.filter((_,k)=>k!==7).map(e=>e.pdv).join(',');
+ const btn=[...document.querySelectorAll('.fix-btn')].find(b=>FIXES[b.dataset.fix]&&FIXES[b.dataset.fix].k==='pdv');
+ if(btn)btn.click();
+ return {antes:antes.filter(t=>/PDV/.test(t)),tem:!!btn,depois:issues().filter(t=>/PDV/.test(t)),pdv:ws[1].employees[7].pdv,outrasIguais:ws[1].employees.filter((_,k)=>k!==7).map(e=>e.pdv).join(',')===outras,c6:ws[1].employees[5].pdv}});
+T('acusa duas operadoras do mesmo turno no mesmo PDV',r.antes.length===1&&/Colaboradora e Colaboradora no mesmo PDV 6 \(2º turno/.test(r.antes[0]),r.antes.join('|'));
+T('tem botão Corrigir',r.tem);
+T('depois de corrigir, sem PDV repetido',r.depois.length===0,r.depois.join('|'));
+T('quem já estava no PDV fica nele; quem chegou muda (e usa o PDV das outras semanas, se livre)',r.c6===6&&r.pdv===8,JSON.stringify(r));
+T('as outras operadoras não mudam de PDV',r.outrasIguais);
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

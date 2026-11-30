@@ -621,6 +621,54 @@ function assignPdvs(w, wi, fresh) {
   });
   return short;
 }
+/* duas operadoras do MESMO turno no mesmo PDV em algum dia em que as duas trabalham (troca de operadora entre turnos diferentes é permitida) */
+function pdvRepetidos(w, wi) {
+  if (!hasPdv()) return [];
+  const cx = w.employees.filter((e) => e.station === 'caixa' && e.pdv && !foraSemana(e, wi)),
+    out = [];
+  for (let a = 0; a < cx.length; a++)
+    for (let b = a + 1; b < cx.length; b++) {
+      const x = cx[a],
+        y = cx[b];
+      if (x.pdv !== y.pdv || x.shift !== y.shift) continue;
+      const dias = DAYS.filter((d) => worksOn(x, d[0], wi) && worksOn(y, d[0], wi)).map((d) => d[0]);
+      if (dias.length) out.push({ a: x, b: y, pdv: x.pdv, dias });
+    }
+  return out;
+}
+/* passa para um PDV livre só quem está em conflito (as outras não mudam). Fica no PDV quem já estava nele na semana anterior;
+   quem chegou (volta de férias, troca de turno) muda. Prefere o PDV que a pessoa usa nas outras semanas, se estiver livre. */
+function corrigePdvRepetido(w, wi) {
+  const weeks = sector().weeks,
+    act = activePdvs(w),
+    iv = (e) => [mins(w.shifts[e.shift].start), mins(w.shifts[e.shift].end)],
+    dias = (e) => DAYS.filter((d) => worksOn(e, d[0], wi)).map((d) => d[0]),
+    cruza = (e, o) => {
+      const x = iv(e),
+        y = iv(o);
+      return x[0] < y[1] && y[0] < x[1] && dias(o).some((d) => dias(e).includes(d));
+    };
+  let n = 0;
+  for (let volta = 0; volta < 20; volta++) {
+    const c = pdvRepetidos(w, wi)[0];
+    if (!c) break;
+    const i = (e) => w.employees.indexOf(e),
+      ant = wi > 0 ? weeks[wi - 1] : null,
+      tinha = (e) => !!(ant && ant.employees[i(e)] && ant.employees[i(e)].pdv === c.pdv && ant.employees[i(e)].shift === e.shift);
+    const sai = tinha(c.a) && !tinha(c.b) ? c.b : tinha(c.b) && !tinha(c.a) ? c.a : retornaNaSemana(w, c.a, wi) ? c.a : c.b;
+    const outros = w.employees.filter((o) => o !== sai && o.station === 'caixa' && o.pdv && !foraSemana(o, wi) && cruza(sai, o));
+    const livre = (k) => !outros.some((o) => o.pdv === k),
+      /* sem PDV totalmente livre: aceita dividir só com quem é de OUTRO turno (troca de operadora) */
+      divide = (k) => !outros.some((o) => o.pdv === k && o.shift === sai.shift),
+      preferidos = weeks.map((x) => x.employees[i(sai)]).filter((o) => o && o.shift === sai.shift && o.pdv && o.pdv !== c.pdv).map((o) => o.pdv);
+    const ord = [...new Set([...preferidos, ...act])];
+    const novo = ord.find((k) => act.includes(k) && livre(k)) || ord.find((k) => act.includes(k) && divide(k));
+    if (!novo) break;
+    sai.pdv = novo;
+    n++;
+  }
+  return n;
+}
 async function generateAll() {
   if (!baseOk()) {
     needBase();
@@ -1156,6 +1204,14 @@ function issues0(fixes) {
     count = sundayWorkers().length;
   if (!closedDay('domingo') && count < minimum)
     list.push('Domingo: mínimo de ' + minimum + ' colaboradoras; há ' + count + '.');
+  const nomeCurto = (e) => formataNome(e.name).split(' ')[0];
+  pdvRepetidos(week(), state.selectedWeek).forEach((c) => {
+    list.push(
+      nomeCurto(c.a) + ' e ' + nomeCurto(c.b) + ' no mesmo PDV ' + c.pdv + ' (' + week().shifts[c.a.shift].name + ', ' + week().shifts[c.a.shift].start + ') em ' +
+        c.dias.map((d) => DAYS.find((x) => x[0] === d)[1].toLowerCase() + ' ' + short(date(d)).slice(0, 5)).join(', ') + '.',
+    );
+    fixes[list.length - 1] = { k: 'pdv', wi: state.selectedWeek };
+  });
   compliance()
     .filter((x) => x.level === 'erro' && x.weeks.includes(state.selectedWeek))
     .forEach((x) => {
@@ -1699,7 +1755,7 @@ function fixBtn(f, text) {
   if (!f) return '';
   const id = 'f' + ++fixSeq;
   FIXES[id] = { ...f, text };
-  const dica = { restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
+  const dica = { pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
   return ` <button type="button" class="fix-btn" data-fix="${id}" title="${escape(dica)}">Corrigir</button>`;
 }
 /* art. 67: no máximo 6 dias seguidos de trabalho. Para quem passa disso (inclusive na virada de uma semana para a outra),
@@ -1831,6 +1887,12 @@ function aplicaCorrecao(id) {
     state.selectedWeek = keep;
   }
   else if (f.k === 'almoco') autoLunch(w, f.wi, 0);
+  else if (f.k === 'pdv') {
+    const keep = state.selectedWeek;
+    state.selectedWeek = f.wi;
+    corrigePdvRepetido(w, f.wi);
+    state.selectedWeek = keep;
+  }
   else if (f.k === 'domingo') {
     /* escala no domingo quem pode (ninguém repete domingo) até cada posto chegar ao mínimo */
     const keep = state.selectedWeek;
@@ -2225,6 +2287,7 @@ async function replicate(kind) {
     normalizeWeek(target);
     sortShifts(target);
   });
+  if (hasPdv()) sector().weeks.forEach((ww, k) => corrigePdvRepetido(ww, k));
   render();
 }
 /* Folgas equilibradas: escolhe os dias de folga de cada colaboradora para que cada turno (cedo, meio, tarde) fique com
@@ -3050,6 +3113,8 @@ async function perguntaRetornos() {
         if (o) o.shift = me.shift;
         me.shift = alvo;
       });
+      /* trocou de turno: quem ficou no mesmo PDV de alguém do novo turno passa para um livre */
+      if (hasPdv()) sector().weeks.forEach((ww, k) => corrigePdvRepetido(ww, k));
       render();
       toast(formataNome(r.e.name) + ' entra no ' + w.shifts[alvo].name + ' na volta.', true);
     }
@@ -3211,6 +3276,7 @@ function applyPostPlan(silent, ext) {
     });
   });
   if (!silent && hasPdv()) weeks.forEach((w, wi) => assignPdvs(w, wi, true));
+  else if (hasPdv()) weeks.forEach((w, wi) => corrigePdvRepetido(w, wi));
   if (!silent) {
     state.notice =
       'Rodízio de turnos aplicado nas 4 semanas: ' +
