@@ -571,8 +571,28 @@
       guardaRealizado(afd);
       sector().weeks.forEach(normalizeWeek);
       aplicaRealizado();
+      /* o ponto manda: quem trabalhou de verdade no domingo vale para o revezamento; os domingos e folgas das semanas
+         seguintes (planejadas) são acertados a partir do que aconteceu */
+      const ws = sector().weeks;
+      let ult = -1;
+      ws.forEach((w, wi) => {
+        if (w.realizada) ult = wi;
+      });
+      let acertos = 0;
+      if (ult >= 0 && ult < ws.length - 1 && typeof corrigirDomingos === 'function') {
+        const c = corrigirDomingos(ult);
+        acertos = c.trocas + corrigirSequencias(ult + 1);
+      }
       render();
-      toast('Ponto importado: ' + nMud + ' ajuste(s) na escala · histórico com ' + n + ' dia(s).', true);
+      toast(
+        'Ponto importado: ' +
+          nMud +
+          ' ajuste(s) na escala · histórico com ' +
+          n +
+          ' dia(s).' +
+          (acertos ? ' Domingos/folgas das próximas semanas acertados conforme quem trabalhou (' + acertos + ' troca' + (acertos === 1 ? '' : 's') + ').' : ''),
+        true,
+      );
     } catch (e) {
       toast('Não consegui ler o arquivo: ' + e.message);
     }

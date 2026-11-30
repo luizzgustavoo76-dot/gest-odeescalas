@@ -635,7 +635,7 @@ async function generateAll() {
         ' nas 4 semanas?\n\nSerá refeito: folgas' +
         (g.posts ? ', turnos dos postos' : '') +
         (hasPdv() && g.pdv ? ', números de PDV' : '') +
-        '. Serão mantidos: nomes e os domingos que você já definiu. Você pode desfazer depois.',
+        '. Serão mantidos: nomes e os domingos que você já definiu (só mudam os que estiverem errados: domingo repetido ou menos de 2 de folga). Você pode desfazer depois.',
     ))
   )
     return;
@@ -647,6 +647,8 @@ async function generateAll() {
     sortShifts(w);
   });
   const r = fillSundays();
+  /* domingos errados (repetidos, menos de 2 de folga) são acertados; semana realizada (ponto) não muda */
+  corrigirDomingos(0);
   let late = 0,
     shortPdv = 0,
     restr = 0,
@@ -658,7 +660,10 @@ async function generateAll() {
   weeks.forEach((w) => {
     restr += swapRestricted(w);
   });
-  weeks.forEach((w) => balanceOffs(w, true));
+  weeks.forEach((w) => {
+    if (!w.realizada) balanceOffs(w, true);
+  });
+  corrigirSequencias(0);
   if (hasPdv()) {
     if (g.pdv)
       weeks.forEach((w, wi) => {
@@ -1788,6 +1793,8 @@ function aplicaCorrecao(id) {
   }
   if (f.k === 'domingosCct') {
     const c = corrigirDomingos(0);
+    /* trocar domingo muda as folgas da semana: confere de novo os dias seguidos */
+    corrigirSequencias(0);
     render();
     if (c.restam.length) toast('Corrigi o que deu' + (c.trocas ? ' (' + c.trocas + ' troca' + (c.trocas === 1 ? '' : 's') + ')' : '') + ', mas não consegui garantir 2 domingos de folga para ' + c.restam.join(', ') + ': o mínimo de domingo está alto para a equipe, ou as trocas batem em folga fixa, férias ou posto. Ajuste à mão (ou use Desfazer).');
     else toast('Corrigido: ' + c.trocas + ' domingo' + (c.trocas === 1 ? '' : 's') + ' revezado' + (c.trocas === 1 ? '' : 's') + ' e folgas recalculadas. Se não gostou, use Desfazer.', true);
@@ -2551,6 +2558,31 @@ function corrigirDomingos(base = 0) {
         w.employees[cand[0]].sundayWork = true;
         mudou.add(wi);
         trocas++;
+        feito = true;
+        continue;
+      }
+      /* posto pequeno (ex.: Recepção com 2 pessoas): a colega também trabalha o domingo seguinte, então troca as DUAS semanas
+         (sim/não): p folga neste domingo e trabalha o próximo; a colega trabalha neste e folga o próximo */
+      const w2 = weeks[wi + 1];
+      if (!w2 || w2.realizada || works(wi + 1, p)) continue;
+      const livre = (q, k) => !ausente(weeks[k].employees[q], 'domingo', k) && !(weeks[k].employees[q].folgaFixa && weeks[k].employees[q].folgaFixa.includes('domingo')) && !closedDay('domingo', k);
+      const par = [];
+      for (let q = 0; q < n; q++) {
+        if (q === p || w.employees[q].station !== sp || works(wi, q) || !works(wi + 1, q)) continue;
+        if (wi > 0 && works(wi - 1, q)) continue; /* a colega não pode ter trabalhado o domingo anterior */
+        if (weeks[wi + 2] && works(wi + 2, p)) continue; /* p não pode trabalhar o domingo depois do próximo */
+        if (!livre(q, wi) || !livre(p, wi + 1)) continue;
+        par.push(q);
+      }
+      if (par.length) {
+        const q = par[0];
+        w.employees[p].sundayWork = false;
+        w.employees[q].sundayWork = true;
+        w2.employees[q].sundayWork = false;
+        w2.employees[p].sundayWork = true;
+        mudou.add(wi);
+        mudou.add(wi + 1);
+        trocas += 2;
         feito = true;
       }
     }

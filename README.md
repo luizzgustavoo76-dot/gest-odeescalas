@@ -541,3 +541,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 163 — Folga fixa em vermelho
 - A folga fixa aparece em vermelho, igual à folga normal, com um 🔒 no dia para diferenciar (antes era azul-escuro). Legenda atualizada.
+
+## Build 164 — Domingos conforme o ponto (revezamento sim/não)
+- **Gerar** agora corrige domingos já definidos que estejam errados (domingos seguidos), em vez de mantê-los; semanas do ponto não são mexidas.
+- Em postos com só 2 pessoas (ex.: Fiscal, Recepção), quando a troca simples não é possível, troca as duas semanas juntas (sim/não, não/sim).
+- **Corrigir** (domingos) e **Gerar** passam também pela correção de dias seguidos, para não sobrar 7 dias.
+- **Importar o ponto**: depois de aplicar o realizado, acerta os domingos e folgas das semanas seguintes conforme quem realmente trabalhou no domingo.
+- Testes com data fixa (28/11/2026) para não falharem com a mudança do dia; novo teste `domingos-posto-pequeno.js`.
