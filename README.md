@@ -583,3 +583,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Corrigir** (e Corrigir todos / Gerar / ponto): passa para um PDV livre só quem chegou (fica quem já estava no PDV na semana anterior; quem volta de férias/atestado muda). Prefere o PDV que a pessoa usa nas outras semanas. As outras operadoras não mudam.
 - A correção roda sozinha depois do pop-up de turno da volta, do Aplicar rodízio e do Copiar preenchimento.
 - Novo teste `pdv-repetido.js`.
+
+## Build 171 — Cobertura por hora conta quem entra no meio da hora
+- O quadro mostrava o **menor** número da hora olhando só :00 e :30; com o 2º turno entrando às 09:06, a faixa 09:00–10:00 aparecia com 3 em vez de 8 (e 07:00–08:00 com 0, mesmo o 1º turno entrando às 07:40).
+- Agora o número é quantas estão na **maior parte da hora** (minuto a minuto). Quando muda dentro da hora por 5 min ou mais, aparece embaixo o outro número e o horário ("3 até 09:06", "3 das 07:40").
+- Os alertas de períodos críticos continuam usando o mínimo da faixa.
+- Novo teste `cobertura-hora.js`.

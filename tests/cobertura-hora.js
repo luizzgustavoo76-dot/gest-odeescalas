@@ -1,0 +1,22 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-28T12:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// 3 no 1º turno (07:40) e 5 no 2º (09:06), ninguém de folga na segunda
+const r=await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-11-29';setActive(8);const w=week();
+ w.shifts=[{name:'1º turno',start:'07:40',lunchStart:'11:00',lunchEnd:'13:00',end:'18:04',color:'#d12d32'},{name:'2º turno',start:'09:06',lunchStart:'13:00',lunchEnd:'15:00',end:'19:30',color:'#245da8'}];
+ w.employees.forEach((e,k)=>{e.shift=k<3?0:1;e.offDays=['sábado'];e.sundayWork=false;e.fixo=k<3?0:1});w.autoSaida=false;w.autoAlmoco=false;boardPosto='';render();
+ const linha=(l)=>{const tr=[...document.querySelectorAll('#coverageBoardBody tr')].find(t=>t.children[0].textContent===l);return tr?tr.children[2].innerText.replace(/\n/g,' '):''};
+ return {h9:linha('09:00–10:00'),h7:linha('07:00–08:00'),h11:linha('11:00–12:00'),h13:linha('13:00–14:00'),h16:linha('16:00–17:00')}});
+T('09:00–10:00: conta o 2º turno que entra às 09:06 (8) e mostra "3 até 09:06"',r.h9==='8 3 até 09:06',r.h9);
+T('07:00–08:00: mostra que o 1º turno entra às 07:40',/3 das 07:40/.test(r.h7),r.h7);
+T('almoço do 1º turno (11h–13h): 5',r.h11==='5',r.h11);
+T('almoço do 2º turno (13h–15h): 3',r.h13==='3',r.h13);
+T('os dois turnos (16h): 8',r.h16==='8',r.h16);
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

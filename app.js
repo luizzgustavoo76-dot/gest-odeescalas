@@ -1636,6 +1636,30 @@ function cover(d, start, end, emps) {
   for (let n = mins(start); n < mins(end); n += 30) values.push(list.filter((e) => active(e, d, time(n))).length);
   return values.length ? Math.min(...values) : 0;
 }
+/* para o quadro: quantas estão na MAIOR PARTE da faixa (minuto a minuto) e, se o número muda dentro dela por 5 min ou mais
+   (entrada, almoço, saída), o outro número e o horário (ex.: "3 até 09:06", "4 das 07:40") */
+function coverDetalhe(d, start, end, emps) {
+  const list = emps || week().employees,
+    tempo = {},
+    seq = [];
+  for (let n = mins(start); n < mins(end); n++) {
+    const c = list.filter((e) => active(e, d, time(n))).length;
+    tempo[c] = (tempo[c] || 0) + 1;
+    seq.push([n, c]);
+  }
+  if (!seq.length) return { n: 0 };
+  const n = +Object.keys(tempo).sort((a, b) => tempo[b] - tempo[a] || b - a)[0];
+  /* trechos seguidos com outro número; fica o mais longo (5 min ou mais) */
+  const trechos = [];
+  seq.forEach(([m, c]) => {
+    const t = trechos[trechos.length - 1];
+    if (t && t.v === c && t.fim === m) t.fim = m + 1;
+    else trechos.push({ v: c, ini: m, fim: m + 1 });
+  });
+  const outro = trechos.filter((t) => t.v !== n && t.fim - t.ini >= 5).sort((a, b) => b.fim - b.ini - (a.fim - a.ini) || a.v - b.v)[0];
+  if (!outro) return { n };
+  return { n, min: outro.v, de: time(outro.ini), ate: time(outro.fim) };
+}
 let modoAjuste = false,
   boardPosto = '';
 /* a colaboradora cobre a faixa se o turno dela cobre todos os horários dela (fora do almoço), independente de folga */
@@ -1664,7 +1688,7 @@ function renderBoard() {
     state.settings.weekClose +
     '; domingo até ' +
     state.settings.sundayClose +
-    '. Verde indica maior cobertura e vermelho a menor.' +
+    '. O número é quantas estão na maior parte da hora; quando muda dentro da hora (entrada, almoço, saída), a linha pequena mostra o menor e o horário. Verde indica maior cobertura e vermelho a menor.' +
     (boardPosto ? ' Mostrando só: ' + POST_NAMES[boardPosto] + '.' : '');
   const table = document.getElementById('coverageBoard'),
     wrap = table.closest('.table-wrap');
@@ -1684,12 +1708,13 @@ function renderBoard() {
       label,
       start,
       end,
-      counts: DAYS.map((d) =>
+      det: DAYS.map((d) =>
         closedDay(d[0]) || (d[0] === 'domingo' && mins(start) >= sc())
           ? null
-          : cover(d, start, d[0] === 'domingo' && mins(end) > sc() ? state.settings.sundayClose : end, emps),
+          : coverDetalhe(d, start, d[0] === 'domingo' && mins(end) > sc() ? state.settings.sundayClose : end, emps),
       ),
     })),
+    _c = rows.forEach((r) => (r.counts = r.det.map((x) => (x ? x.n : null)))),
     all = rows.flatMap((r) => r.counts.filter(Number.isFinite)),
     low = Math.min(...all),
     high = Math.max(...all),
@@ -1711,7 +1736,9 @@ function renderBoard() {
         `<tr><td>${r.label}</td>${r.counts
           .map((n, i) => {
             const d = DAYS[i];
-            return `<td class="${cls(n)}">${n === null ? '—' : n}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
+            const x = r.det[i],
+              nota = x && x.min !== undefined ? `<small class="cov-nota" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
+            return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
           })
           .join('')}</tr>`,
     )
