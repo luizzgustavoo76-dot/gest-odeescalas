@@ -572,3 +572,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Pop-up de volta**: quando alguém volta de férias/atestado/afastamento no ciclo, aparece "Fulana volta de férias em sex. 04/12 (semana 1). Em qual turno ela entra?". Ela troca de lugar com alguém desse turno no mesmo posto, nas semanas do mesmo bloco do rodízio (mensal: até o fim do ciclo). A resposta fica guardada e o Aplicar rodízio/Gerar respeitam. Cancelar = segue o padrão (2º turno) e pergunta de novo depois.
 - Aviso do rodízio diz quando a troca acontece (semanal, a cada 2 semanas ou a cada ciclo).
 - Novo teste `volta-popup-e-copia.js`.
+
+## Build 169 — Folgas por dia: escolhe quem muda olhando os dias seguidos
+- No ajuste de folgas por posto/turno/dia, o **Aplicar** escolhia quem mudava sem olhar a sequência de dias trabalhados (tirava a folga de quem já vinha em sequência longa e acusava mais dias seguidos que o permitido). Agora ele troca folgas entre as pessoas do grupo (sem mudar as quantidades por dia) até ninguém passar do limite (5 ou 6, conforme a regra da loja), contando o fim da semana anterior e o começo da seguinte. No empate, mexe em quem tem mais dias livres e muda o mínimo possível.
+- Se mesmo assim não der, o aviso diz quem ficou com dias seguidos demais.
+- Novo teste `folgas-rascunho-sequencia.js`.

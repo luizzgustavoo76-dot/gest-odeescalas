@@ -3863,6 +3863,76 @@ function rascErros() {
   });
   return out;
 }
+/* maior sequência de dias trabalhados da pessoa i com estas folgas na semana wi, contando antes e depois da semana */
+function seqComFolgas(e, wi, folgas) {
+  const weeks = sector().weeks,
+    i = weeks[wi].employees.indexOf(e);
+  let antes = 0;
+  for (let k = wi - 1, para = false; k >= 0 && !para; k--) {
+    const o = weeks[k].employees[i];
+    for (let d = DAYS.length - 1; d >= 0; d--) {
+      if (o && worksOn(o, DAYS[d][0], k)) antes++;
+      else {
+        para = true;
+        break;
+      }
+    }
+  }
+  if (antes === 7 * wi) antes += diasAntesDoCiclo(i);
+  let depois = 0;
+  for (let k = wi + 1, para = false; k < weeks.length && !para; k++) {
+    const o = weeks[k].employees[i];
+    for (let d = 0; d < DAYS.length; d++) {
+      if (o && worksOn(o, DAYS[d][0], k)) depois++;
+      else {
+        para = true;
+        break;
+      }
+    }
+  }
+  const trab = DAYS.map((d) => !closedDay(d[0], wi) && !ausente(e, d[0], wi) && (d[0] === 'domingo' ? e.sundayWork : !folgas.has(d[0])));
+  let run = antes,
+    max = 0;
+  trab.forEach((t) => {
+    run = t ? run + 1 : 0;
+    max = Math.max(max, run);
+  });
+  return Math.max(max, run + depois);
+}
+function melhoraSequencias(P, dias, wi, pode) {
+  const lim = maxSeguidos(),
+    orig = P.map((p) => new Set(p.e.offDays.filter((d) => dias.includes(d)))),
+    todas = (p) => new Set([...p.fixos, ...p.tem]);
+  const custo = (k) => {
+    const sq = seqComFolgas(P[k].e, wi, todas(P[k]));
+    let mud = 0;
+    P[k].tem.forEach((d) => !orig[k].has(d) && mud++);
+    return Math.max(0, sq - lim) * 1000 + mud * 10 + sq * sq * 0.01;
+  };
+  for (let volta = 0, melhorou = true; melhorou && volta < 50; volta++) {
+    melhorou = false;
+    for (let a = 0; a < P.length; a++)
+      for (let b = 0; b < P.length; b++) {
+        if (a === b) continue;
+        for (const da of [...P[a].tem])
+          for (const db of [...P[b].tem]) {
+            if (da === db || P[a].tem.has(db) || P[b].tem.has(da) || !pode(P[a], db) || !pode(P[b], da)) continue;
+            const antes = custo(a) + custo(b);
+            P[a].tem.delete(da);
+            P[a].tem.add(db);
+            P[b].tem.delete(db);
+            P[b].tem.add(da);
+            if (custo(a) + custo(b) < antes - 1e-9) melhorou = true;
+            else {
+              P[a].tem.delete(db);
+              P[a].tem.add(da);
+              P[b].tem.delete(da);
+              P[b].tem.add(db);
+            }
+          }
+      }
+  }
+}
 /* distribui as folgas: mantém o que já está certo e completa por caminhos de aumento (fluxo), sem mexer em folga fixa nem em quem tem férias/atestado */
 function rascAplicar() {
   const r = rascAtivo();
@@ -3921,6 +3991,10 @@ function rascAplicar() {
     for (let pi = 0; pi < P.length; pi++) while (P[pi].tem.size < P[pi].q) if (!aumenta(pi, new Set())) break;
     if (P.some((p) => p.tem.size < p.q) || dias.some((d) => need[d] !== 0))
       return toast('Erro: não consegui montar as folgas de ' + x.rot + ' com essas quantidades (cada pessoa só folga 1 vez por dia). Mude os números e tente de novo.');
+    /* 3º: escolhe QUEM muda olhando os dias seguidos (com o fim da semana anterior e o começo da seguinte):
+       troca folgas entre duas pessoas do grupo (as quantidades por dia não mudam) enquanto diminuir a sequência acima do limite;
+       no empate, mexe em quem tem mais folga de dias (sequência menor) e muda o mínimo possível */
+    melhoraSequencias(P, dias, wi, pode);
     planos.push(P);
   }
   snapDesfazer();
@@ -3935,7 +4009,9 @@ function rascAplicar() {
   rascunho = null;
   render();
   atualizaDesfazer();
-  toast('Folgas aplicadas na Semana ' + (wi + 1) + ' conforme as quantidades. Se não gostou, use Desfazer.', true);
+  const seqs = compliance().filter((x) => /dias seguidos/.test(x.text) && (x.weeks || []).includes(wi));
+  if (seqs.length) toast('Folgas aplicadas na Semana ' + (wi + 1) + ', mas com essas quantidades não deu para evitar dias seguidos acima do limite: ' + seqs[0].text.split(';')[0] + '. Mude os números ou use Desfazer.');
+  else toast('Folgas aplicadas na Semana ' + (wi + 1) + ' conforme as quantidades (escolhi quem muda para ninguém passar do limite de dias seguidos). Se não gostou, use Desfazer.', true);
 }
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest && ev.target.closest('#rascAplicar,#rascDescartar');
