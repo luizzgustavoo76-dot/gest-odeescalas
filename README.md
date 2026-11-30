@@ -538,3 +538,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Regras:** "PDVs no domingo" na largura toda, números numa linha e um selo com quantos estão marcados.
 - **Equipe:** "Completar", "Copiar" e "Sugerir folgas" numa linha só (grupo "Preencher e sugerir").
 - **Gerar:** opções junto do botão Gerar; "Movimento esperado por dia" compacto (4 por linha); "Ciclo de 4 semanas" na 3ª coluna.
+
+## Build 163 — Folga fixa em vermelho
+- A folga fixa aparece em vermelho, igual à folga normal, com um 🔒 no dia para diferenciar (antes era azul-escuro). Legenda atualizada.

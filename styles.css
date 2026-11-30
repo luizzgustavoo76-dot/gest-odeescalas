@@ -798,3 +798,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pp-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .pp-acoes .button{width:100%;margin:0;min-height:44px}
 @media(max-width:620px){.pp-acoes{grid-template-columns:1fr}}
+
+/* build 163 — folga fixa em vermelho (igual à folga), com 🔒 para diferenciar */
+.off-chip.travada input+span,.off-chip.travada input:disabled+span{background:#ba2025!important;border-color:#ba2025!important;color:#fff!important;font-weight:700;opacity:1!important}
+.off-chip.travada span::before{content:'🔒';font-size:9px;line-height:1;margin-right:2px}
+.cores-legenda .lg.fixa{background:#ba2025;border-color:#ba2025}
