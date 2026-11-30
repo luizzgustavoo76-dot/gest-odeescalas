@@ -32,8 +32,10 @@ T('todo mundo com as folgas certas em todas as semanas',r.folgasOk,r.folgasRuins
 T('quem trabalhou o último domingo (13/12) folga o primeiro (20/12)',info.ultDomTrab.every((t,k)=>!t||!r.prim[k]));
 T('ninguém passa de 6 dias seguidos, nem na virada do ciclo',r.seq.length===0,r.seq.join(' | '));
 T('ciclo novo sem erros',r.erros===0,r.lista.join(' | '));
-T('a mensagem fala da continuidade e dos erros',/continuando do anterior/.test(r.toast)&&/Sem erros|Confira os erros/.test(r.toast),r.toast);
-T('turnos e postos continuam do ciclo anterior',await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.shift,e.station]))))===ant);
+T('a mensagem fala que partiu da última semana e dos erros',/a partir da última semana do anterior/.test(r.toast)&&/Sem erros|não tem como arrumar/.test(r.toast),r.toast);
+T('postos continuam os mesmos',await A.evaluate((ant)=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>e.station)))===JSON.stringify(JSON.parse(ant).map(w=>w.map(x=>x[1]))),ant));
+{const q=await A.evaluate((ant)=>{const a=JSON.parse(ant)[3],w=sector().weeks[0].employees;const cnt=(l)=>{const o={};l.forEach(([sh,st])=>{o[st]=o[st]||[0,0,0,0];o[st][sh]++});return JSON.stringify(o)};return {a:cnt(a),n:cnt(w.map(e=>[e.shift,e.station])),ps:JSON.stringify(sector().postShifts),rod:sector().rodizio,mesmas:cnt(a)===cnt(w.map(e=>[e.shift,e.station])),girou:w.some((e,i)=>e.shift!==a[i][0])}},ant);
+T('semana 1 do ciclo novo gira a partir da última semana do anterior',q.girou,JSON.stringify(q))}
 // a regra dos 6 dias enxerga o fim do ciclo anterior
 const v=await A.evaluate(i=>{const w=sector().weeks[0],e=w.employees[i];const antes=diasAntesDoCiclo(i);e.sundayWork=true;e.offDays=['sexta','sábado'];render();const t=compliance().find(x=>/dias seguidos/.test(x.text)&&x.text.startsWith(roster()[i].name+':'));return {antes,t:t&&t.text}},info.i);
 T('fim do ciclo anterior conta na sequência (aviso "contando o fim do ciclo anterior")',v.antes===5&&/contando o fim do ciclo anterior/.test(v.t||''),JSON.stringify(v));

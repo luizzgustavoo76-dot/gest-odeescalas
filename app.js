@@ -825,6 +825,12 @@ async function cicloVai(dir) {
   render();
 }
 function avancaCiclo() {
+  /* a última semana como aconteceu (ponto aplicado), para o rodízio de turnos continuar dela */
+  const ultimaReal = {};
+  Object.keys(state.sectors).forEach((sk) => {
+    const sec = state.sectors[sk];
+    if (sec && sec.weeks && sec.weeks.length) ultimaReal[sk] = JSON.parse(JSON.stringify(sec.weeks[sec.weeks.length - 1]));
+  });
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
   const velho = state.baseMonday,
     sel = state.selectedSector,
@@ -836,8 +842,15 @@ function avancaCiclo() {
     sec.weeks.forEach(normalizeWeek);
     const velhas = JSON.parse(JSON.stringify(sec.weeks));
     sec.ciclos = [{ inicio: velho, guardado: new Date().toISOString(), semanas: velhas }, ...(sec.ciclos || [])].slice(0, 6);
-    const novas = JSON.parse(JSON.stringify(sec.weeks));
-    /* domingos realmente trabalhados (ponto/AFD) valem mais que o plano para continuar o rodízio */
+    /* o ciclo novo nasce da ÚLTIMA semana do ciclo anterior: as 4 semanas partem dela (turnos, folgas, PDV) */
+    const ult = velhas[velhas.length - 1],
+      novas = velhas.map(() => JSON.parse(JSON.stringify(ult)));
+    novas.forEach((w) => {
+      delete w.realizada;
+      delete w.planoAntes;
+      delete w.realizadaLiberada;
+    });
+    /* domingos realmente trabalhados (ponto/AFD) valem mais que o plano para continuar o revezamento */
     const reais = JSON.parse(JSON.stringify(velhas));
     reais.forEach((rw, rwi) => {
       const S = addDias(velho, 7 * rwi),
@@ -849,57 +862,63 @@ function avancaCiclo() {
       });
     });
     const curtas = avancaDomingos(velhas, novas, reais);
-    /* rodízio mensal/quinzenal: ao virar o ciclo, a equipe gira para o(s) turno(s) seguinte(s) (sem mexer em turno fixo) */
-    const per = RODIZIO[sec.rodizio] || 1;
-    if (per > 1)
-      novas.forEach((w) => {
-        const S = w.shifts.length,
-          passo = per === 4 ? 1 : 2;
-        w.employees.forEach((e) => {
-          if (e.fixo === undefined && S > 1) e.shift = (e.shift + passo) % S;
-        });
-      });
-    novas.forEach((w, wi) =>
-      w.employees.forEach((e, i) => {
-        const antes = (velhas[wi].employees[i] || {}).sundayWork;
-        if (!!antes !== !!e.sundayWork) e.offDays = offForEmp(w, e, i);
-      }),
-    );
     sec.weeks = novas;
     if (curtas.length) avisos.push(SECTORS[sk] + ' (semanas ' + curtas.join(', ') + ')');
   });
   state.selectedSector = sel;
   state.baseMonday = addDias(velho, 28);
   if (window.afdRealizado) window.afdRealizado.aplicaTodos();
-  /* continuidade já acertada: folgas fora dos feriados com a loja fechada, sequência de dias seguidos contando o fim do ciclo anterior,
-     2 domingos de folga (CCT). Mexe só no que precisa; o resto continua igual ao ciclo anterior. */
-  const erros = [];
+  /* turnos girando da última semana, folgas conforme o domingo, feriados, dias seguidos na virada, 2 domingos de folga (CCT);
+     depois corrige sozinho o que der e guarda só o que não teve jeito */
+  const sobras = [];
   Object.keys(state.sectors).forEach((sk) => {
     const sec = state.sectors[sk];
     if (!sec || !sec.weeks) return;
     state.selectedSector = sk;
-    sec.weeks.forEach((w, wi) => {
+    const weeks = sec.weeks,
+      ancora = ultimaReal[sk];
+    const comPostos = hasPosts() && (state.gen || {}).posts !== false && postKeys().some((k) => postShiftsCustom(k) || postCfg()[k].cedo + postCfg()[k].tarde > 0);
+    if (comPostos) applyPostPlan(true, { semana: ancora });
+    else {
+      const per = RODIZIO[sec.rodizio] || 1;
+      weeks.forEach((w, wi) => {
+        if (w.realizada) return;
+        const passo = Math.floor((wi + 4) / per) - Math.floor(3 / per),
+          S = w.shifts.length;
+        w.employees.forEach((e, i) => {
+          const a = ancora && ancora.employees[i];
+          if (a && e.fixo === undefined && S > 1) e.shift = (a.shift + passo) % S;
+        });
+      });
+    }
+    weeks.forEach((w, wi) => {
+      if (w.realizada) return;
       state.selectedWeek = wi;
-      if (!w.realizada) acertaFolgasSemana(w, wi);
+      w.employees.forEach((e, i) => {
+        const a = ancora && ancora.employees[i];
+        if (a && !!a.sundayWork !== !!e.sundayWork) e.offDays = offForEmp(w, e, i);
+      });
+      acertaFolgasSemana(w, wi);
     });
     state.selectedWeek = 0;
     corrigirDomingos(0);
     corrigirSequencias(0);
-    let n = 0;
-    for (let wi = 0; wi < 4; wi++) {
-      state.selectedWeek = wi;
-      n += issues().length;
-    }
-    if (n) erros.push(SECTORS[sk] + ' (' + n + ')');
+    if (hasPdv() && (state.gen || {}).pdv !== false) weeks.forEach((w, wi) => !w.realizada && assignPdvs(w, wi, true));
+    corrigeTudo();
+    errosQueSobraram().forEach((t) => sobras.push(SECTORS[sk] + ' — ' + t));
   });
   state.selectedSector = sel;
   state.selectedWeek = 0;
-  state.notice = 'Novo ciclo: ' + cicloTxt(state.baseMonday) + '. O ciclo anterior ficou guardado em Gerar → Ciclo de 4 semanas.';
+  state.notice =
+    'Novo ciclo: ' +
+    cicloTxt(state.baseMonday) +
+    ', montado a partir da última semana do ciclo anterior (turnos girando dela, domingos continuando do último domingo trabalhado, folgas conferidas). O ciclo anterior ficou guardado.' +
+    (sobras.length ? ' Não consegui arrumar sozinho: ' + sobras.join(' | ') + '.' : ' Sem erros.');
   render();
-  const msg = ['Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado, continuando do anterior (domingos, folgas e turnos).'];
+  const msg = ['Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado a partir da última semana do anterior.'];
   if (avisos.length) msg.push('Faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '.');
-  msg.push(erros.length ? 'Confira os erros que sobraram (caixinha vermelha): ' + erros.join(', ') + '.' : 'Sem erros.');
-  toast(msg.join(' '), !avisos.length && !erros.length);
+  msg.push(sobras.length ? 'Sobrou ' + sobras.length + ' que não tem como arrumar sozinho (veja o aviso).' : 'Sem erros.');
+  toast(msg.join(' '), !avisos.length && !sobras.length);
 }
 /* acerta as folgas de uma semana com o mínimo de mudança: tira a folga de feriado com a loja fechada e completa/ajusta a quantidade
    escolhendo o dia em que menos gente do mesmo posto/turno já folga */
@@ -2943,7 +2962,8 @@ function voltaNoSegundo(w, wi, lista, ehSegundo, poeSegundo, tiraSegundo) {
     poeSegundo(a);
   });
 }
-function applyPostPlan(silent) {
+/* ext = { semana }: âncora de fora (a última semana do ciclo anterior, ao avançar o ciclo); as 4 semanas giram a partir dela */
+function applyPostPlan(silent, ext) {
   const cfg = postCfg(),
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
@@ -2970,7 +2990,9 @@ function applyPostPlan(silent) {
   /* âncora: a 1ª semana (ou a última semana do ponto, se as primeiras vieram do ponto) não muda; as seguintes giram a partir dela */
   let anc = 0;
   while (anc + 1 < weeks.length && weeks[anc + 1].realizada && weeks[anc].realizada) anc++;
-  const W0 = weeks[anc],
+  const fora = !!(ext && ext.semana && !weeks[0].realizada);
+  if (fora) anc = -1;
+  const W0 = fora ? ext.semana : weeks[anc],
     ixA = periodIdx(W0),
     /* ordem do rodízio = turno de cada uma na semana-âncora (quem não estava nela vai para o fim) */
     ordAnc = (lista, chave) => {
@@ -2983,7 +3005,7 @@ function applyPostPlan(silent) {
     },
     /* a semana-âncora fica como está se veio do ponto ou se já segue a regra; senão (1ª vez) recebe a regra também */
     mantemAnc = (k) => {
-      if (W0.realizada || anc > 0) return true;
+      if (fora || W0.realizada || anc > 0) return true;
       const pessoas = W0.employees.filter((e) => e.station === k && !foraSemana(e, 0));
       if (!pessoas.length) return true;
       const atual = W0.shifts.map((_, i) => pessoas.filter((e) => e.shift === i).length);
@@ -2994,7 +3016,8 @@ function applyPostPlan(silent) {
         alvo = c.tarde === 0 ? M : c.cedo === 0 ? 0 : Math.min(M - 1, Math.max(1, Math.round((M * c.cedo) / (c.cedo + c.tarde))));
       return M === 1 || cedo === alvo;
     },
-    passo = (wi) => passoRod(wi) - passoRod(anc);
+    /* com âncora de fora, a semana wi do ciclo novo é a semana 4+wi contando do ciclo anterior (a âncora é a 3) */
+    passo = (wi) => (fora ? passoRod(wi + 4) - passoRod(3) : passoRod(wi) - passoRod(anc));
   const ancMantida = {};
   postKeys().forEach((k) => (ancMantida[k] = mantemAnc(k)));
   weeks.forEach((w, wi) => {

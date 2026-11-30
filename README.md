@@ -556,3 +556,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Domingos: se não há com quem trocar mas o domingo tem gente além do mínimo, a pessoa só folga; se as trocas não resolvem, refaz o revezamento do posto a partir da semana-base (só fica se melhorar).
 - Correções automáticas nunca mexem nas semanas do ponto e não apagam mais o Desfazer do Gerar/importação.
 - Novo teste `rodizio-base-semana1.js`.
+
+## Build 166 — Ciclo novo a partir da última semana; semana em andamento
+- **Avançar o ciclo**: as 4 semanas do ciclo novo nascem da última semana do ciclo anterior. Os turnos giram a partir dela (no rodízio mensal, a semana 1 do ciclo novo já vem trocada e as 4 ficam iguais; no quinzenal troca a cada 2; no semanal, toda semana), mantendo as quantidades por posto da aba Rodízio. Domingos continuam do último domingo realmente trabalhado (ponto), folgas conferidas (feriados, dias seguidos na virada, CCT). Depois corrige sozinho o que der e avisa só o que não tem jeito.
+- **Semana em andamento (ponto parcial)**: quem trabalhou num dia que estava de folga ganha a folga num dia da semana que ainda não aconteceu. Acabou o erro "sem 2 folgas / 46h20" na semana atual ao avançar e voltar de ciclo.
+- Novo teste `ciclo-ultima-semana.js`.

@@ -746,6 +746,19 @@
           });
           const lim = offLimit(e, w.model);
           e.offDays = [...new Set([...offs, ...e.offDays.filter((x) => !cov.includes(x))])].slice(0, Math.max(lim, 0));
+          /* semana em andamento: a folga planejada para um dia que já passou e foi trabalhado vai para um dia que ainda não aconteceu */
+          const ordem = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+          while (e.offDays.length < lim) {
+            const livres = ordem.filter((k) => !cov.includes(k) && !e.offDays.includes(k) && !closedDay(k, wi) && !ausente(e, k, wi));
+            if (!livres.length) break;
+            const custo = (k) =>
+              w.employees.filter((o) => o !== e && o.station === e.station && o.shift === e.shift && o.offDays.includes(k)).length * 10 +
+              w.employees.filter((o) => o !== e && o.station === e.station && o.offDays.includes(k)).length * 3 +
+              (typeof evitaDia === 'function' && evitaDia(e.station, k) ? 5 : 0);
+            livres.sort((x, y) => custo(x) - custo(y) || ordem.indexOf(x) - ordem.indexOf(y));
+            e.offDays.push(livres[0]);
+          }
+          e.offDays.sort((x, y) => ordem.indexOf(x) - ordem.indexOf(y));
         }
       });
     });

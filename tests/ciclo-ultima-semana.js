@@ -1,0 +1,30 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// semana em andamento: o ponto tem só domingo 29/11 e segunda 30/11; a Colaboradora 1 tinha folga na segunda, mas trabalhou
+const r=await A.evaluate(()=>{state.baseMonday='2026-11-29';setActive(12);replicate('team');const w=sector().weeks[0];
+ w.employees.forEach((e,k)=>{e.sundayWork=k%2===0;e.offDays=e.sundayWork?['segunda','quarta']:['segunda']});
+ const pessoas={};w.employees.forEach(e=>{pessoas[e.name]={'2026-11-29':e.sundayWork?[460,720]:[],'2026-11-30':[460,1084]}});
+ sector().realizado={'2026-11-29':{cobertos:['2026-11-29','2026-11-30'],pessoas}};
+ window.afdRealizado.aplicaTodos();render();const e0=w.employees[0],e1=w.employees[1];
+ return {real:!!w.realizada,o0:e0.offDays,o1:e1.offDays,lim0:offLimit(e0,w.model),lim1:offLimit(e1,w.model)}});
+T('semana em andamento virou realizada',r.real);
+T('quem trabalhou na folga de segunda ganha a folga num dia que ainda não passou',!r.o0.includes('segunda')&&r.o0.length===r.lim0&&!r.o1.includes('segunda')&&r.o1.length===r.lim1,JSON.stringify(r));
+T('sem "sem 2 folgas" na semana em andamento',await A.evaluate(()=>{state.selectedWeek=0;const l=issues().filter(t=>/folgas obrigatórias|acima do limite/.test(t));return l.length===0}));
+// rodízio mensal: ao avançar, a semana 1 do ciclo novo já vem com os turnos trocados
+const t=await A.evaluate(()=>{const s=sector();s.rodizio='mensal';s.postShifts={caixa:[4,4,0],fiscal:[1,1,0],recepcao:[1,1,0],pacote:[0,0,0]};
+ const st=[...Array(8).fill('caixa'),'fiscal','fiscal','recepcao','recepcao'];s.weeks.forEach(w=>w.employees.forEach((e,k)=>{e.station=st[k];roster()[k].station=st[k]}));
+ delete s.realizado;window.afdRealizado.aplicaTodos();applyPostPlan(true);const ult=s.weeks[3].employees.map(e=>e.shift).join('');
+ avancaCiclo();return {ult,novas:sector().weeks.map(w=>w.employees.map(e=>e.shift).join('')),base:state.baseMonday}});
+T('avançou para o ciclo seguinte',t.base==='2026-12-27',t.base);
+T('rodízio mensal: as 4 semanas do ciclo novo iguais entre si',t.novas.every(x=>x===t.novas[0]),t.novas.join(' '));
+T('e com os turnos trocados em relação à última semana do ciclo anterior',[...t.ult].every((c,k)=>c==='0'?t.novas[0][k]==='1':t.novas[0][k]==='0'),t.ult+' → '+t.novas[0]);
+T('aviso diz que o ciclo partiu da última semana',await A.evaluate(()=>/a partir da última semana do ciclo anterior/.test(state.notice)));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();
