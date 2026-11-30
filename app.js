@@ -1227,6 +1227,8 @@ function semanaReal(wi = state.selectedWeek) {
 }
 function render() {
   normalize();
+  /* alguém volta de férias/atestado neste ciclo e ainda não foi perguntado o turno: pergunta (uma vez) */
+  if (!perguntandoRetorno && !window.SEM_POPUP_RETORNO) setTimeout(() => perguntaRetornos(), 400);
   {
     const sec = sector();
     if (sec.weeks) sec.weeks.forEach((x, k) => x.realizada && !semanaReal(k) && window.afdRealizado && window.afdRealizado.restauraPlano(x));
@@ -2195,6 +2197,11 @@ async function replicate(kind) {
     normalizeWeek(target);
     if (kind === 'all') {
       sector().weeks[index] = clone(source);
+      /* a cópia é escala planejada: não leva a marca de "veio do ponto" nem o plano antigo da semana de origem
+         (senão, ao reaplicar o ponto, as semanas copiadas voltavam para o plano antigo e ficavam travadas) */
+      delete sector().weeks[index].realizada;
+      delete sector().weeks[index].planoAntes;
+      delete sector().weeks[index].realizadaLiberada;
       normalizeWeek(sector().weeks[index]);
       sortShifts(sector().weeks[index]);
       fixSundays(sector().weeks[index], source, index);
@@ -2946,21 +2953,109 @@ function retornaNaSemana(w, e, wi) {
     return v >= de && v <= ate;
   });
 }
-/* pré-ajuste: quem volta de férias/atestado entra no 2º turno nessa semana (troca de lugar com alguém do 2º turno; dá para mudar depois) */
-function voltaNoSegundo(w, wi, lista, ehSegundo, poeSegundo, tiraSegundo) {
+/* a volta de férias/atestado que cai nesta semana: { chave, ate, tipo, dia } (ou null) */
+function retornoDaSemana(w, e, wi) {
+  if (foraSemana(e, wi)) return null;
+  const rs = state.roster && state.roster[state.selectedSector],
+    i = w.employees.indexOf(e),
+    aus = i >= 0 && rs && rs[i] && rs[i].aus;
+  if (!aus || !aus.length) return null;
+  const de = ymd(date('domingo', wi)),
+    ate = ymd(date('sábado', wi));
+  for (const x of aus) {
+    const v = new Date(new Date(x.ate + 'T12:00:00').getTime() + 864e5);
+    if (ymd(v) >= de && ymd(v) <= ate) return { chave: e.name + '|' + x.ate, ate: x.ate, tipo: x.tipo || 'férias', dia: v };
+  }
+  return null;
+}
+/* turno escolhido para a volta (pergunta do pop-up); sem resposta, o padrão é o 2º turno */
+const turnoDaVolta = (w, e, wi) => {
+  const r = retornoDaSemana(w, e, wi),
+    t = r && sector().retornoTurno && sector().retornoTurno[r.chave];
+  return typeof t === 'number' && t < w.shifts.length ? t : 1;
+};
+/* pré-ajuste: quem volta de férias/atestado entra no turno escolhido (ou no 2º) nessa semana, trocando de lugar com alguém desse turno */
+function voltaNoTurno(w, wi, lista, get, set) {
   lista.forEach((a) => {
-    if (a.e.restricted || ehSegundo(a) || !retornaNaSemana(w, a.e, wi)) return;
+    if (a.e.restricted || !retornaNaSemana(w, a.e, wi)) return;
+    const alvo = turnoDaVolta(w, a.e, wi);
+    if (alvo >= w.shifts.length || get(a) === alvo) return;
     const prev = sector().weeks[wi - 1],
-      foiTarde = (b) => {
+      foi = (b) => {
         const pe = prev && prev.employees[w.employees.indexOf(b.e)];
-        return !!(pe && pe.shift === 1);
+        return !!(pe && pe.shift === alvo);
       };
-    const cand = lista.filter((b) => b !== a && ehSegundo(b) && !retornaNaSemana(w, b.e, wi));
-    const o = cand.find(foiTarde) || cand[0];
+    const cand = lista.filter((b) => b !== a && get(b) === alvo && !retornaNaSemana(w, b.e, wi));
+    const o = cand.find(foi) || cand[0];
     if (!o) return;
-    tiraSegundo(o, a);
-    poeSegundo(a);
+    set(o, get(a));
+    set(a, alvo);
   });
+}
+const voltaNoSegundo = (w, wi, lista, ehSegundo, poeSegundo, tiraSegundo) => voltaNoTurno(w, wi, lista, (b) => (b.sh !== undefined ? b.sh : b.e.shift), (b, v) => (b.sh !== undefined ? (b.sh = v) : (b.e.shift = v)));
+/* pop-up: quem volta de férias/atestado neste ciclo — em qual turno entra? (pergunta uma vez por volta; a resposta fica guardada) */
+const retornoPerguntado = new Set();
+let perguntandoRetorno = false;
+function retornosPendentes() {
+  const sec = sector();
+  if (!sec || !sec.weeks) return [];
+  const out = [];
+  sec.weeks.forEach((w, wi) =>
+    w.employees.forEach((e) => {
+      const r = retornoDaSemana(w, e, wi);
+      if (!r || (sec.retornoTurno && sec.retornoTurno[r.chave] !== undefined) || retornoPerguntado.has(state.selectedSector + '/' + r.chave)) return;
+      out.push({ ...r, e, wi, i: w.employees.indexOf(e) });
+    }),
+  );
+  return out;
+}
+async function perguntaRetornos() {
+  if (perguntandoRetorno || document.querySelector('.ask-overlay')) return;
+  const lista = retornosPendentes();
+  if (!lista.length) return;
+  perguntandoRetorno = true;
+  try {
+    for (const r of lista) {
+      retornoPerguntado.add(state.selectedSector + '/' + r.chave);
+      const w = sector().weeks[r.wi],
+        tipo = /atest/i.test(r.tipo) ? 'atestado' : /afast/i.test(r.tipo) ? 'afastamento' : 'férias',
+        atual = w.employees[r.i].shift;
+      const esc = await askEscolha(
+        formataNome(r.e.name) +
+          ' volta de ' +
+          tipo +
+          ' em ' +
+          DAYS[r.dia.getDay()][1].toLowerCase() +
+          ' ' +
+          short(r.dia) +
+          ' (semana ' +
+          (r.wi + 1) +
+          ').\n\nEm qual turno ela entra? Ela troca de lugar com alguém desse turno no mesmo posto. Vale para as semanas seguintes até a próxima troca do rodízio.',
+        w.shifts.map((s, k) => [String(k), s.name + ' (' + s.start + ')' + (k === atual ? ' — atual' : '')]),
+      );
+      if (esc === null) continue;
+      const alvo = Number(esc);
+      sector().retornoTurno = { ...(sector().retornoTurno || {}), [r.chave]: alvo };
+      snapDesfazer();
+      /* aplica na semana da volta e nas seguintes do mesmo bloco do rodízio (mensal: até o fim do ciclo) */
+      sector().weeks.forEach((ww, k) => {
+        if (k < r.wi || passoRod(k) !== passoRod(r.wi)) return;
+        if (k > r.wi && ww.realizada) return;
+        const me = ww.employees[r.i];
+        if (!me || me.shift === alvo) return;
+        const mesmo = (b) => (hasPosts() ? b.station === me.station : true) && b !== me && b.fixo === undefined && !retornaNaSemana(ww, b, k);
+        const ant = k > 0 ? sector().weeks[k - 1] : null,
+          cand = ww.employees.filter((b) => mesmo(b) && b.shift === alvo),
+          o = cand.find((b) => ant && ant.employees[ww.employees.indexOf(b)] && ant.employees[ww.employees.indexOf(b)].shift !== alvo) || cand[0];
+        if (o) o.shift = me.shift;
+        me.shift = alvo;
+      });
+      render();
+      toast(formataNome(r.e.name) + ' entra no ' + w.shifts[alvo].name + ' na volta.', true);
+    }
+  } finally {
+    perguntandoRetorno = false;
+  }
 }
 /* ext = { semana }: âncora de fora (a última semana do ciclo anterior, ao avançar o ciclo); as 4 semanas giram a partir dela */
 function applyPostPlan(silent, ext) {
@@ -3132,7 +3227,9 @@ function applyPostPlan(silent, ext) {
             : POST_NAMES[k] + ' ' + cfg[k].cedo + ' cedo / ' + cfg[k].tarde + ' tarde',
         )
         .join('; ') +
-      '. O posto de cada colaboradora não muda: ela passa para outro turno a cada semana.' +
+      '. O posto de cada colaboradora não muda: ela passa para outro turno ' +
+      ({ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana') +
+      '.' +
       (postKeys().some((k) => ancMantida[k]) ? ' A semana ' + (anc + 1) + ' ficou como estava' + (W0.realizada ? ' (veio do ponto)' : '') + ': as seguintes giram a partir dela.' : '') +
       (notes.length ? ' Atenção: ' + notes.join('; ') + '.' : '');
     render();

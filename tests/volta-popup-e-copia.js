@@ -1,0 +1,41 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+// 8 no caixa (4 no 1º, 4 no 2º), rodízio mensal; a Colaboradora 3 (2º turno) volta de férias na sexta 04/12
+await A.evaluate(()=>{state.baseMonday='2026-11-29';setActive(12);replicate('team');const s=sector();s.rodizio='mensal';
+ const st=[...Array(8).fill('caixa'),'fiscal','fiscal','recepcao','recepcao'];s.weeks.forEach(w=>w.employees.forEach((e,k)=>{e.station=st[k];roster()[k].station=st[k];e.shift=k<8?(k<4?0:1):k%2}));
+ s.weeks.forEach(w=>{w.employees[2].shift=1;w.employees[5].shift=0});
+ roster()[2].aus=[{de:'2026-11-04',ate:'2026-12-03',tipo:'ferias'}];render()});
+await A.waitForTimeout(900);
+const txt=await A.evaluate(()=>{const p=document.querySelector('.ask-box p');return p?p.textContent:''});
+T('aparece o pop-up de quem volta de férias',/Colaboradora 3 volta de férias em sex\. 04\/12\/26 \(semana 1\)/.test(txt)&&/Em qual turno ela entra/.test(txt),txt.slice(0,160));
+const btns=await A.evaluate(()=>[...document.querySelectorAll('.ask-escolha [data-e]')].map(b=>b.textContent));
+T('opções com os turnos',btns.some(t=>/1º turno/.test(t))&&btns.some(t=>/2º turno.*atual/.test(t)),btns.join(' | '));
+await A.click('.ask-escolha [data-e="0"]');await A.waitForTimeout(400);
+const r=await A.evaluate(()=>({t:sector().weeks.map(w=>w.employees.slice(0,8).map(e=>e.shift).join('')),g:sector().retornoTurno}));
+T('ela entra no 1º turno em todas as semanas do bloco mensal',r.t.every(x=>x[2]==='0'),r.t.join(' '));
+T('alguém do 1º do caixa troca de lugar com ela (continua 4 e 4)',r.t.every(x=>(x.match(/0/g)||[]).length===4),r.t.join(' '));
+T('resposta guardada',r.g&&Object.values(r.g)[0]===0,JSON.stringify(r.g));
+await A.evaluate(()=>render());await A.waitForTimeout(900);
+T('não pergunta de novo',!(await A.$('.ask-overlay')));
+// Aplicar rodízio respeita a escolha
+await A.evaluate(()=>{sector().postShifts={caixa:[4,4,0],fiscal:[1,1,0],recepcao:[1,1,0],pacote:[0,0,0]};applyPostPlan(true)});
+T('Aplicar rodízio mantém ela no 1º na volta',await A.evaluate(()=>sector().weeks[0].employees[2].shift===0));
+// copiar preenchimento completo de uma semana que veio do ponto
+const c=await A.evaluate(async()=>{const s=sector(),w=s.weeks[0];w.employees.forEach((e,k)=>{e.offDays=[['segunda'],['terça'],['quarta'],['quinta']][k%4];e.sundayWork=false});
+ const t0=w.employees.slice(0,8).map(e=>e.shift).join(''),f0=w.employees[1].offDays.join('/');w.realizada=true;w.planoAntes=w.employees.map(e=>({shift:1,sundayWork:false,offDays:['sábado']}));state.selectedWeek=0;
+ const p=replicate('all');await new Promise(r=>setTimeout(r,200));document.querySelector('.ask-actions [data-a="1"]').click();await p;
+ const ok1=s.weeks.slice(1).every(x=>!x.realizada&&!x.planoAntes);
+ s.weeks.slice(1).forEach(x=>x.realizada&&window.afdRealizado.restauraPlano(x));
+ return {ok1,t0,f0,t:s.weeks.map(x=>x.employees.slice(0,8).map(e=>e.shift).join('')),f:s.weeks.map(x=>x.employees[1].offDays.join('/'))}});
+T('cópia não leva a marca "veio do ponto"',c.ok1);
+T('cópia leva os turnos da semana 1',c.t.slice(1).every(x=>x===c.t0),c.t.join(' '));
+T('cópia leva as folgas da semana 1',c.f.slice(1).every(x=>x===c.f0),c.f.join(' '));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

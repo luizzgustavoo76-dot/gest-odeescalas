@@ -566,3 +566,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Aplicar** no ajuste de folgas por posto/turno/dia falhava ("não consegui montar as folgas…") quando alguém tinha férias/atestado em parte da semana e uma folga fora do afastamento: essa pessoa saía da conta, mas a folga dela continuava nas quantidades. Agora ela entra só nos dias fora do afastamento e a folga dela é mantida.
 - **Semana em andamento**: os dias que já vieram do ponto mostram "já aconteceu (ponto)" sem + e −, e as folgas desses dias não mudam no Aplicar.
 - Novo teste `folgas-rascunho-ponto.js`.
+
+## Build 168 — Copiar semana do ponto, pop-up de volta de férias/atestado
+- **Copiar preenchimento completo**: copiando de uma semana que veio do ponto, as semanas copiadas levavam a marca "veio do ponto" e o plano antigo; ao reaplicar o ponto voltavam para o plano antigo (parecia que não copiava turnos nem folgas). Agora a cópia é escala planejada normal.
+- **Pop-up de volta**: quando alguém volta de férias/atestado/afastamento no ciclo, aparece "Fulana volta de férias em sex. 04/12 (semana 1). Em qual turno ela entra?". Ela troca de lugar com alguém desse turno no mesmo posto, nas semanas do mesmo bloco do rodízio (mensal: até o fim do ciclo). A resposta fica guardada e o Aplicar rodízio/Gerar respeitam. Cancelar = segue o padrão (2º turno) e pergunta de novo depois.
+- Aviso do rodízio diz quando a troca acontece (semanal, a cada 2 semanas ou a cada ciclo).
+- Novo teste `volta-popup-e-copia.js`.
