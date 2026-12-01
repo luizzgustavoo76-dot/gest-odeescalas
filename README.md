@@ -612,3 +612,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Natal, Ano-Novo, 1º de Maio e Páscoa continuam fechados por padrão (CCT); se mudar para aberto, aparece o lembrete da CCT.
 - Os feriados que estavam no campo de texto passam sozinhos para a lista (os que já eram nacionais ficam como estavam).
 - Novo teste `feriados-horario.js`.
+
+## Build 176 — Importar do ponto: setor, posto novo e "Não definido"
+- Em "Conferir nomes do ponto" → "Bateram ponto e não estão na escala": cada pessoa tem **setor** (pode ir direto para outro setor) e **posto**. O posto começa em **"Não definido (ajusto depois)"** (antes vinha marcado Operadora Caixa, e quem era crediarista entrava como operadora). **"+ Criar posto…"** cria o posto no setor (ex.: Crediarista).
+- Lista de erros avisa quem está com posto "Não definido" até escolher o posto na aba Equipe.
+- A importação por planilha já perguntava (setor que não existe → em qual colocar; posto que não existe → criar, colocar em outro ou "Não definido").
+- Novo teste `afd-novos-posto-setor.js`.

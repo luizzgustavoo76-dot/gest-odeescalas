@@ -414,7 +414,11 @@
       sobras.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
       const lista = [...new Set(Object.values(afd.names))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
       const postos = hasPosts() ? postKeys() : [];
-      const marcados = new Map(); /* norm -> {nome, posto} */
+      const marcados = new Map(); /* norm -> {nome, posto, setor} */
+      /* setor e posto escolhidos por pessoa (mesmo antes de marcar). Posto: chave, '__indef' (Não definido) ou 'novo:<nome>' */
+      const escolhas = new Map(),
+        esc0 = (k) => escolhas.get(k) || { setor: sel, posto: '__indef' },
+        postosDe = (sk) => (typeof postosDoSetor === 'function' && (sk !== sel || hasPosts()) ? postosDoSetor(sk) : []);
       const similares = (nome) => {
         const t = norm(nome).split(' ');
         return sobras.filter((s) => { const u = s.k.split(' '); return u[0] === t[0] || (t.length > 1 && u.length > 1 && u[u.length - 1] === t[t.length - 1]); }).slice(0, 5);
@@ -464,9 +468,18 @@
         o.querySelector('#nmSobras').innerHTML =
           (mostra
             .map((s) => {
-              const m = marcados.get(s.k);
-              return `<div class="nm-item"><label><input type="checkbox" data-nm-add="${esc(s.k)}" ${m ? 'checked' : ''} /> ${esc(s.nome)} <small>${s.dias} dia(s)</small></label>${
-                postos.length ? `<select data-nm-post="${esc(s.k)}" aria-label="Posto de ${esc(s.nome)}">${postos.map((k) => `<option value="${k}" ${(m ? m.posto : postos[0]) === k ? 'selected' : ''}>${esc(POST_NAMES[k] || k)}</option>`).join('')}</select>` : ''
+              const m = marcados.get(s.k),
+                ch = esc0(s.k),
+                ps = postosDe(ch.setor),
+                novo = /^novo:/.test(ch.posto) ? ch.posto.slice(5) : '';
+              return `<div class="nm-item"><label><input type="checkbox" data-nm-add="${esc(s.k)}" ${m ? 'checked' : ''} /> ${esc(s.nome)} <small>${s.dias} dia(s)</small></label><select data-nm-setor="${esc(s.k)}" aria-label="Setor de ${esc(s.nome)}">${Object.keys(SECTORS)
+                .map((k) => `<option value="${k}" ${ch.setor === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`)
+                .join('')}</select>${
+                ps.length
+                  ? `<select data-nm-post="${esc(s.k)}" aria-label="Posto de ${esc(s.nome)}"><option value="__indef" ${ch.posto === '__indef' ? 'selected' : ''}>Não definido (ajusto depois)</option>${ps
+                      .map((k) => `<option value="${k}" ${ch.posto === k ? 'selected' : ''}>${esc(POST_NAMES[k] || k)}</option>`)
+                      .join('')}${novo ? `<option value="novo:${esc(novo)}" selected>Novo posto: ${esc(novo)}</option>` : ''}<option value="__novo">+ Criar posto…</option></select>`
+                  : ''
               }</div>`;
             })
             .join('') || '<p class="adm-vazio">Ninguém encontrado.</p>') + (fil.length > mostra.length ? `<p class="helper">Mostrando ${mostra.length} de ${fil.length}; use a busca para achar o resto.</p>` : '');
@@ -486,10 +499,26 @@
         const t = ev.target;
         if (t.dataset.nmAdd !== undefined) {
           const s = sobras.find((x) => x.k === t.dataset.nmAdd),
-            sp = box.querySelector(`[data-nm-post="${CSS.escape(t.dataset.nmAdd)}"]`);
-          t.checked ? marcados.set(s.k, { nome: s.nome, posto: sp ? sp.value : postos[0] }) : marcados.delete(s.k);
+            ch = esc0(s.k);
+          t.checked ? marcados.set(s.k, { nome: s.nome, posto: ch.posto, setor: ch.setor }) : marcados.delete(s.k);
           o.querySelector('#nmResumo').textContent = marcados.size ? marcados.size + ' para adicionar' : '';
-        } else if (t.dataset.nmPost !== undefined && marcados.has(t.dataset.nmPost)) marcados.get(t.dataset.nmPost).posto = t.value;
+        } else if (t.dataset.nmSetor !== undefined) {
+          const k = t.dataset.nmSetor;
+          escolhas.set(k, { setor: t.value, posto: '__indef' });
+          if (marcados.has(k)) Object.assign(marcados.get(k), { setor: t.value, posto: '__indef' });
+          desenhaSobras();
+        } else if (t.dataset.nmPost !== undefined) {
+          const k = t.dataset.nmPost,
+            ch = esc0(k);
+          let v = t.value;
+          if (v === '__novo') {
+            const nome = (window.prompt('Nome do novo posto em ' + SECTORS[ch.setor] + ' (ex.: Crediarista):') || '').trim();
+            v = nome ? 'novo:' + nome : ch.posto;
+          }
+          escolhas.set(k, { ...ch, posto: v });
+          if (marcados.has(k)) marcados.get(k).posto = v;
+          desenhaSobras();
+        }
       });
       box.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-nm-sug]');
@@ -525,17 +554,31 @@
           r[i].afdNome = [...new Set([...(r[i].afdNome || []), norm(nome)])];
         });
         normalize();
+        const snapsOutros = {};
         marcados.forEach((m) => {
+          const sk = m.setor || sel;
+          if (sk !== sel && !snapsOutros[sk]) snapsOutros[sk] = { at: new Date().toISOString(), weeks: clone(state.sectors[sk].weeks), roster: clone((state.roster && state.roster[sk]) || []) };
+          state.selectedSector = sk;
+          let posto = m.posto;
+          if (postosDe(sk).length) {
+            if (posto === '__indef' || !posto) posto = criaPosto(sk, 'Não definido');
+            else if (/^novo:/.test(posto)) posto = criaPosto(sk, posto.slice(5));
+          } else posto = undefined;
           const antes = sector().weeks[0].employees.length;
-          addEmployee(m.posto, m.nome);
+          addEmployee(posto, m.nome);
           const n = sector().weeks[0].employees.length - 1;
           if (n >= antes) {
             roster()[n].name = nomeBonito(m.nome);
             roster()[n].afdNome = [norm(m.nome)];
           }
+          normalize();
+          state.selectedSector = sel;
         });
+        if (typeof registraPostos === 'function') registraPostos();
         normalize();
-        state.undo = { ...(state.undo || {}), [sel]: snap };
+        state.undo = { ...(state.undo || {}), ...snapsOutros, [sel]: snap };
+        const foram = [...marcados.values()].filter((m) => m.setor && m.setor !== sel);
+        if (foram.length) toast(foram.length + ' pessoa(s) adicionada(s) em outro setor: ' + [...new Set(foram.map((m) => SECTORS[m.setor]))].join(', ') + '.', true);
         fim('mudou');
       };
     });

@@ -1286,6 +1286,13 @@ function issues0(fixes) {
   if (!closedDay('domingo') && count < minimum)
     list.push('Domingo: mínimo de ' + minimum + ' colaboradoras; há ' + count + '.');
   const nomeCurto = (e) => formataNome(e.name).split(' ')[0];
+  if (hasPosts()) {
+    const indef = week().employees.filter((e) => e.station && normTxt(POST_NAMES[e.station] || '') === 'nao definido');
+    if (indef.length)
+      list.push(
+        indef.map((e) => formataNome(e.name)).join(', ') + (indef.length === 1 ? ' está' : ' estão') + ' com posto "Não definido": escolha o posto na aba Equipe (ou crie o posto na aba Regras).',
+      );
+  }
   postoVazioNoDia(state.selectedWeek).forEach((c) => {
     list.push(
       DAYS.find((x) => x[0] === c.dia)[1].replace('.', '') + ' ' + short(date(c.dia)).slice(0, 5) + ' sem ' + POST_NAMES[c.posto] + ' o dia inteiro: ' +
@@ -3746,6 +3753,7 @@ function nomeBonito(n) {
 function planilhaParaLista(sheets) {
   const bySector = {},
     warn = [],
+    semSetor = [],
     cur = state.selectedSector;
   sheets.forEach((sh) => {
     let rows = sh.rows.filter((r) => r.some((c) => String(c).trim()));
@@ -3779,22 +3787,93 @@ function planilhaParaLista(sheets) {
         if (dep.post && postosDoSetor(sec).includes(dep.post)) post = { station: dep.post };
       } else if (secTxt) {
         sec = mapSector(secTxt);
+        /* setor que não existe: pergunta na hora de importar em qual setor colocar (ou não importar) */
         if (!sec) {
-          warn.push(name + ': setor "' + secTxt + '" não reconhecido (ignorada)');
+          const rs0 = ci.restr >= 0 ? /^(s|sim|x|1|estudante|mae|true)/.test(normTxt(r[ci.restr])) : false;
+          semSetor.push({ name, secTxt, postTxt, restricted: rs0 });
           return;
         }
       } else sec = fallback;
+      let postoNovo = '';
       if (postTxt) {
         const m = mapPost(sec, postTxt);
         if (m) post = m;
-        else warn.push(name + ': posto "' + postTxt + '" não existe em ' + SECTORS[sec] + ' (usei o padrão)');
+        else {
+          post = null;
+          postoNovo = postTxt; /* posto que não existe no setor: pergunta antes de importar */
+        }
       } else if (!post && sec === 'frente-caixa') post = { station: 'caixa', pdv: 0 };
       const rs = ci.restr >= 0 ? /^(s|sim|x|1|estudante|mae|true)/.test(normTxt(r[ci.restr])) : false;
       if (!secTxt && ci.sector >= 0) warn.push(name + ': sem departamento (colocada em ' + SECTORS[sec] + ')');
-      (bySector[sec] = bySector[sec] || []).push({ name, post, restricted: rs });
+      (bySector[sec] = bySector[sec] || []).push({ name, post, restricted: rs, postoNovo });
     });
   });
-  return { bySector, warn };
+  return { bySector, warn, semSetor };
+}
+/* cria (ou acha) um posto no setor; devolve a chave */
+function criaPosto(sec, nome) {
+  const ja = todosPostos(sec).find((k) => normTxt(POST_NAMES[k] || k) === normTxt(nome));
+  if (ja) {
+    const r = regraDoSetor(sec);
+    if (Array.isArray(r.posts) && !r.posts.includes(ja)) r.posts = [...r.posts, ja];
+    return ja;
+  }
+  const r = regraDoSetor(sec),
+    ativos = postosDoSetor(sec),
+    k = 'x_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  r.custom = [...(r.custom || []), { k, name: nome }];
+  r.posts = [...ativos, k];
+  POST_NAMES[k] = nome;
+  return k;
+}
+/* antes de importar: o que fazer com setor e posto que não existem (pergunta uma vez por nome) */
+async function resolvePendencias(res) {
+  const nomes = (l) => l.slice(0, 4).map((x) => x.name).join(', ') + (l.length > 4 ? ' e mais ' + (l.length - 4) : '');
+  /* 1º setores desconhecidos */
+  const porSetor = {};
+  res.semSetor.forEach((x) => (porSetor[x.secTxt] = porSetor[x.secTxt] || []).push(x));
+  for (const txt of Object.keys(porSetor)) {
+    const l = porSetor[txt];
+    const esc = await askEscolha(
+      'Setor "' + txt + '" não existe no sistema (' + l.length + ' pessoa' + (l.length === 1 ? '' : 's') + ': ' + nomes(l) + ').\n\nEm qual setor colocar?',
+      [...Object.keys(SECTORS).map((k) => [k, SECTORS[k]]), ['__nao', 'Não importar essas pessoas']],
+    );
+    if (esc === null) return false;
+    if (esc === '__nao') {
+      res.warn.push(l.length + ' pessoa(s) do setor "' + txt + '" não importada(s)');
+      continue;
+    }
+    l.forEach((x) => {
+      let post = null,
+        postoNovo = '';
+      if (x.postTxt) {
+        const m = mapPost(esc, x.postTxt);
+        if (m) post = m;
+        else postoNovo = x.postTxt;
+      } else if (esc === 'frente-caixa') post = { station: 'caixa', pdv: 0 };
+      (res.bySector[esc] = res.bySector[esc] || []).push({ name: x.name, post, restricted: x.restricted, postoNovo });
+    });
+  }
+  /* 2º postos desconhecidos, por setor */
+  for (const sec of Object.keys(res.bySector)) {
+    const pend = {};
+    res.bySector[sec].forEach((x) => x.postoNovo && (pend[x.postoNovo] = pend[x.postoNovo] || []).push(x));
+    for (const txt of Object.keys(pend)) {
+      const l = pend[txt],
+        nome = nomeBonito(txt);
+      const esc = await askEscolha(
+        'Posto "' + nome + '" não existe em ' + SECTORS[sec] + ' (' + l.length + ' pessoa' + (l.length === 1 ? '' : 's') + ': ' + nomes(l) + ').\n\nO que fazer?',
+        [['__novo', 'Criar o posto "' + nome + '"'], ...postosDoSetor(sec).map((k) => [k, 'Colocar em ' + (POST_NAMES[k] || k)]), ['__indef', 'Deixar como "Não definido" (ajusto depois)']],
+      );
+      if (esc === null) return false;
+      const k = esc === '__novo' ? criaPosto(sec, nome) : esc === '__indef' ? criaPosto(sec, 'Não definido') : esc;
+      l.forEach((x) => {
+        x.post = { station: k };
+        delete x.postoNovo;
+      });
+    }
+  }
+  return true;
 }
 function aplicarPlanilha(res) {
   const orig = state.selectedSector,
@@ -3866,7 +3945,14 @@ async function importarPlanilha(file) {
       return;
     }
     const res = planilhaParaLista(sheets),
-      secs = Object.keys(res.bySector);
+      regrasAntes = clone((state.settings && state.settings.rules) || {}),
+      volta = () => {
+        state.settings.rules = regrasAntes;
+        registraPostos();
+        render();
+      };
+    if (!(await resolvePendencias(res))) return volta();
+    const secs = Object.keys(res.bySector);
     if (!secs.length) {
       toast('Não encontrei colaboradoras na planilha. Use as colunas Nome, Setor e Posto.');
       return;
@@ -3879,7 +3965,7 @@ async function importarPlanilha(file) {
           (res.warn.length ? '\n\nAvisos:\n- ' + res.warn.slice(0, 6).join('\n- ') : ''),
       ))
     )
-      return;
+      return volta();
     aplicarPlanilha(res);
   } catch (err) {
     console.error(err);
@@ -6285,9 +6371,8 @@ function renderSeguidos() {
 function maxSeguidos() {
   return state.settings && state.settings.maxSeguidos === 5 ? 5 : 6;
 }
-function regraDoSetor() {
+function regraDoSetor(s = state.selectedSector) {
   state.settings.rules = state.settings.rules || {};
-  const s = state.selectedSector;
   return (state.settings.rules[s] = state.settings.rules[s] || {});
 }
 document.addEventListener(
