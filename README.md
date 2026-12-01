@@ -605,3 +605,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Rodízio de turnos dos postos, PDVs de cada turno (Regras), Pessoas por posto e turno e o pop-up de volta de férias mostram o horário completo do turno: entrada · almoço · saída. PDVs no domingo mostra entrada e saída do domingo.
 - Aviso "X colaboradoras · Y vagas" diz quantas faltam/sobram e que, ao aplicar, as pessoas são repartidas na mesma proporção.
 - Texto do rodízio diz quando a troca acontece (semanal, a cada 2 semanas ou a cada ciclo no mensal).
+
+## Build 175 — Feriados e horários especiais
+- Aba Regras: o campo de texto de feriados virou o quadro **Feriados e horários especiais**. Lista os feriados dos próximos meses (nacionais, Paraná e os cadastrados) e, em cada um, **Loja fechada**, **Horário normal** ou **Horário especial** (abre/fecha, ex.: até 18:00 ou 08:00–12:00). "Adicionar data" cadastra feriado municipal ou só horário especial para datas que não são feriado (24/12, 31/12 — desmarque "é feriado").
+- Horário especial vale na cobertura por hora (ninguém antes da abertura nem depois do fechamento), no cabeçalho do dia, no aviso da semana (quem sai no fechamento antes do fim do turno e quem entraria depois do fechamento) e na legenda da impressão.
+- Natal, Ano-Novo, 1º de Maio e Páscoa continuam fechados por padrão (CCT); se mudar para aberto, aparece o lembrete da CCT.
+- Os feriados que estavam no campo de texto passam sozinhos para a lista (os que já eram nacionais ficam como estavam).
+- Novo teste `feriados-horario.js`.

@@ -23,7 +23,7 @@ await A.waitForTimeout(1800);
 T('o desfeito foi salvo na nuvem',await A.evaluate(()=>__db.escalas.find(e=>e.setor==='frente-caixa').dados.weeks[0].activeCount===5));
 // Ctrl+Z dentro de campo de texto não mexe na escala
 await A.evaluate(()=>setActive(6));await A.waitForTimeout(1800);
-await A.evaluate(()=>{const t=document.getElementById('extraHolidays');document.querySelector('.tab[data-tab=rules]').click();t.focus()});
+await A.evaluate(()=>{const t=document.getElementById('ferNovoNome');document.querySelector('.tab[data-tab=rules]').click();t.focus()});
 await A.keyboard.press('Control+z');await A.waitForTimeout(200);T('Ctrl+Z em campo de texto é do campo',await n()===6);
 await A.evaluate(()=>document.activeElement.blur());
 // histórico
