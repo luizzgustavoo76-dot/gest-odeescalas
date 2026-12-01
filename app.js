@@ -335,6 +335,9 @@ function stationOk(s, id) {
   if (s === 'pdv' && k.includes('caixa')) return 'caixa';
   return hasPdv() ? 'caixa' : k[(id - 1) % k.length];
 }
+/* número do PDV como a loja usa: algumas lojas começam no 21 (PDV 1 = 21, PDV 2 = 22…); por dentro continua 1, 2, 3 */
+const pdvInicio = () => Math.max(1, Math.min(999, Math.floor(+((state && state.settings && state.settings.pdvInicio) || 1)) || 1));
+const pdvN = (n) => (+n ? +n + pdvInicio() - 1 : n);
 function normalizeWeek(w) {
   w.model = w.model === '6x1' ? '6x1' : '5x2';
   w.activeCount = Math.min(50, Math.max(1, +w.activeCount || 12));
@@ -1260,7 +1263,7 @@ function chipsPrint(e, compacto) {
   );
 }
 function stationText(e) {
-  return e.station === 'caixa' ? 'Operadora Caixa · PDV ' + e.pdv : POST_NAMES[e.station] || 'PDV ' + e.pdv;
+  return e.station === 'caixa' ? 'Operadora Caixa · PDV ' + pdvN(e.pdv) : POST_NAMES[e.station] || 'PDV ' + pdvN(e.pdv);
 }
 function sundayWorkers() {
   return week().employees.filter((e) => !closedDay('domingo') && e.sundayWork && !ausente(e, 'domingo'));
@@ -1320,7 +1323,7 @@ function issues0(fixes) {
   });
   pdvRepetidos(week(), state.selectedWeek).forEach((c) => {
     list.push(
-      nomeCurto(c.a) + ' e ' + nomeCurto(c.b) + ' no mesmo PDV ' + c.pdv + ' (' + week().shifts[c.a.shift].name + ', ' + week().shifts[c.a.shift].start + ') em ' +
+      nomeCurto(c.a) + ' e ' + nomeCurto(c.b) + ' no mesmo PDV ' + pdvN(c.pdv) + ' (' + week().shifts[c.a.shift].name + ', ' + week().shifts[c.a.shift].start + ') em ' +
         c.dias.map((d) => DAYS.find((x) => x[0] === d)[1].toLowerCase() + ' ' + short(date(d)).slice(0, 5)).join(', ') + '.',
     );
     fixes[list.length - 1] = { k: 'pdv', wi: state.selectedWeek };
@@ -1420,6 +1423,10 @@ function render() {
   document.getElementById('weekTitle').textContent = range() + ' · Semana ' + (state.selectedWeek + 1) + (semanaReal() ? ' · 🔒 realizada (conforme o ponto)' : '');
   document.getElementById('activeEmployees').value = w.activeCount;
   document.getElementById('pdvCount').value = w.pdvCount;
+  {
+    const pi = document.getElementById('pdvInicio');
+    if (pi && document.activeElement !== pi) pi.value = pdvInicio();
+  }
   document.getElementById('shiftCount').value = w.shifts.length;
   document.getElementById('weekClose').value = state.settings.weekClose;
   document.getElementById('sundayClose').value = state.settings.sundayClose;
@@ -1583,7 +1590,7 @@ function row(e) {
     : '';
   const pdvSel =
     hasPdv() && e.station === 'caixa'
-      ? `<select class="tbl-sel tbl-pdv" data-employee="${i}" data-field="pdv" aria-label="PDV de ${ae(e.name)}">${Array.from({ length: w.pdvCount }, (_, k) => `<option value="${k + 1}" ${k + 1 === e.pdv ? 'selected' : ''}>PDV ${k + 1}</option>`).join('')}</select>`
+      ? `<select class="tbl-sel tbl-pdv" data-employee="${i}" data-field="pdv" aria-label="PDV de ${ae(e.name)}">${Array.from({ length: w.pdvCount }, (_, k) => `<option value="${k + 1}" ${k + 1 === e.pdv ? 'selected' : ''}>PDV ${pdvN(k + 1)}</option>`).join('')}</select>`
       : '';
   const dd = (k) => short(date(k)).slice(0, 5),
     ausChip = (k, rot, cls) => {
@@ -1710,7 +1717,7 @@ document.addEventListener(
 function renderOperators() {
   const w = week(),
     options = w.shifts.map((s, i) => `<option value="${i}">${escape(s.name)} · ${s.start}–${s.end}</option>`).join(''),
-    pdv = Array.from({ length: w.pdvCount }, (_, i) => `<option value="${i + 1}">PDV ${i + 1}</option>`).join(''),
+    pdv = Array.from({ length: w.pdvCount }, (_, i) => `<option value="${i + 1}">PDV ${pdvN(i + 1)}</option>`).join(''),
     stations = postKeys()
       .map((k) => `<option value="${k}">${POST_NAMES[k]}</option>`)
       .join(''),
@@ -5088,6 +5095,12 @@ document.addEventListener('change', async (event) => {
       toast('Fechamento às ' + state.settings.weekClose + ': entrada antecipada em ' + mudou.join(', ') + ' para ninguém ficar devendo horas. Você pode alterar.', true);
     return;
   }
+  if (t.id === 'pdvInicio') {
+    state.settings.pdvInicio = Math.max(1, Math.min(999, Math.floor(+t.value) || 1));
+    render();
+    toast('PDVs numerados a partir do ' + pdvInicio() + ' (PDV 1 = ' + pdvN(1) + ', PDV 2 = ' + pdvN(2) + '…).', true);
+    return;
+  }
   if (t.id === 'extraHolidays') {
     state.settings.extraText = t.value;
     render();
@@ -5566,7 +5579,7 @@ function pdvPlanPanel() {
       const chips = activePdvs(w)
         .map(
           (p) =>
-            `<label class="pdv-chip"><input type="checkbox" data-pdvshift="${i}" value="${p}" ${sel.includes(p) ? 'checked' : ''} /><span>${p}</span></label>`,
+            `<label class="pdv-chip"><input type="checkbox" data-pdvshift="${i}" value="${p}" ${sel.includes(p) ? 'checked' : ''} /><span>${pdvN(p)}</span></label>`,
         )
         .join('');
       return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
@@ -5588,7 +5601,7 @@ document.addEventListener('change', (e) => {
     const nome = (week().shifts[sh] || {}).name || 'Este turno';
     toast(
       lim
-        ? 'Erro: o ' + nome + ' tem só ' + lim + ' operadora' + (lim === 1 ? '' : 's') + ' e você tentou marcar o PDV ' + v + '. Desmarque um PDV antes ou aumente as operadoras do turno.'
+        ? 'Erro: o ' + nome + ' tem só ' + lim + ' operadora' + (lim === 1 ? '' : 's') + ' e você tentou marcar o PDV ' + pdvN(v) + '. Desmarque um PDV antes ou aumente as operadoras do turno.'
         : 'Erro: o ' + nome + ' não tem nenhuma operadora da Frente de Caixa, então não dá para marcar PDVs nele.',
     );
     return;
@@ -5629,7 +5642,7 @@ function pdvSwaps() {
         .filter((e) => w.shifts[e.shift])
         .sort((a, b) => mins(w.shifts[a.shift].end) - mins(w.shifts[b.shift].end));
       if (g.length < 2 || new Set(g.map((e) => e.shift)).size < 2) return '';
-      return `<li><b>PDV ${p}</b>: ${g
+      return `<li><b>PDV ${pdvN(p)}</b>: ${g
         .map((e, i) => {
           const f = w.shifts[e.shift];
           return (
@@ -5847,7 +5860,7 @@ function pdvActivePanel() {
     chips = Array.from({ length: w.pdvCount }, (_, k) => k + 1)
       .map(
         (p) =>
-          `<label class="pdv-chip"><input type="checkbox" data-pdvactive value="${p}" ${act.includes(p) ? 'checked' : ''} /><span>${p}</span></label>`,
+          `<label class="pdv-chip"><input type="checkbox" data-pdvactive value="${p}" ${act.includes(p) ? 'checked' : ''} /><span>${pdvN(p)}</span></label>`,
       )
       .join('');
   return `<div class="setting-block pdv-plan"><label>PDVs em funcionamento (Frente de Caixa)</label><p class="helper">Marque quais PDVs vão funcionar. Só eles recebem operadoras (hoje: ${act.length} de ${w.pdvCount}). Sem nenhum marcado, todos funcionam. Depois de mudar, clique em aplicar para redistribuir nas 4 semanas.</p><div class="pdv-chips">${chips}</div><button class="button outline full" id="applyPdvActive" type="button">Aplicar PDVs nas 4 semanas</button></div>`;
@@ -5902,7 +5915,7 @@ function pdvsDomingo() {
 function sundayStationText(e) {
   if (e.station !== 'caixa') return stationText(e);
   const p = pdvsDomingo().get(e);
-  return p ? 'Operadora Caixa · PDV ' + p : stationText(e);
+  return p ? 'Operadora Caixa · PDV ' + pdvN(p) : stationText(e);
 }
 function pdvSundayPanel() {
   if (!hasPdv()) return '';
@@ -5913,7 +5926,7 @@ function pdvSundayPanel() {
   const chips = act
     .map(
       (p) =>
-        `<label class="pdv-chip"><input type="checkbox" data-pdvsunday value="${p}" ${sel.includes(p) ? 'checked' : ''} ${!sel.includes(p) && sel.length >= n ? 'disabled' : ''} /><span>${p}</span></label>`,
+        `<label class="pdv-chip"><input type="checkbox" data-pdvsunday value="${p}" ${sel.includes(p) ? 'checked' : ''} ${!sel.includes(p) && sel.length >= n ? 'disabled' : ''} /><span>${pdvN(p)}</span></label>`,
     )
     .join('');
   return `<div class="pdv-dom"><div class="pdv-dom-head"><label>PDVs no domingo <small>${(() => {

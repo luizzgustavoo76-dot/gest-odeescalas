@@ -815,3 +815,5 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-row select, .fer-row input[type=time] { padding: 4px 6px; }
 .fer-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fer-add input[type=text] { flex: 1 1 220px; }
+.pdv-inicio { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
+.pdv-inicio input { width: 80px; }

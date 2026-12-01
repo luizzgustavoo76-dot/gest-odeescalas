@@ -625,3 +625,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 178 — E-mail de usuário: limpa e diz o que está errado
 - Ao criar ou editar usuário (painel do administrador), o e-mail é limpo (espaços nas pontas e caracteres invisíveis que vêm ao copiar do WhatsApp/Word, letras minúsculas) e, se ainda estiver errado, aparece o motivo exato: espaço no meio, vírgula no lugar do ponto, falta o @, mais de um @, acento/cedilha, falta o ".com" depois do @, ponto no começo/fim. Antes aparecia só "E-mail inválido".
+
+## Build 179 — Número do 1º PDV (lojas que começam no 21)
+- Aba Equipe (Frente de Caixa), ao lado de "PDVs disponíveis": **Número do 1º PDV**. Em São Pedro do Ivaí e Engenheiro Beltrão é 21: o PDV 1 aparece como 21, o 2 como 22… Por dentro continua 1, 2, 3, então rodízio, PDVs por turno, domingo e avisos funcionam igual. Vale para a conta toda (fica na configuração da conta).
+- Aparece com o número da loja na tabela, na lista de PDV, em PDVs de cada turno, PDVs no domingo, trocas de operadora, avisos de PDV repetido e na impressão.
+- Novo teste `pdv-numeracao.js`.
