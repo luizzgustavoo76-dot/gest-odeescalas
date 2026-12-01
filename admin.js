@@ -172,7 +172,9 @@
       try{
         const dados=await chama({acao:'backup'});
         const d=new Date(),p=n=>String(n).padStart(2,'0');
-        const nome='backup-bom-dia-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+'h'+p(d.getMinutes())+'.json';
+        const inis=dados.escalas.filter(e=>e&&e.setor==='_config'&&e.dados&&/^\d{4}-\d{2}-\d{2}$/.test(e.dados.baseMonday||'')).map(e=>e.dados.baseMonday).sort();if(!inis.length&&window.state&&state.baseMonday)inis.push(state.baseMonday);
+        const per=inis.length&&window.periodoArquivo?window.periodoArquivo(inis[0],inis.length>1?(()=>{const f=new Date(inis[inis.length-1]+'T12:00:00');f.setDate(f.getDate()+27);return f.getFullYear()+'-'+p(f.getMonth()+1)+'-'+p(f.getDate())})():undefined):'sem-periodo';
+        const nome='backup-bom-dia_'+per+'_salvo-'+p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+'_'+p(d.getHours())+'h'+p(d.getMinutes())+'.json';
         const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dados)],{type:'application/json'}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
         ultimoBackup=new Date().toISOString();
         aviso('Backup gerado: '+nome+' ('+dados.escalas.length+' linhas de '+dados.perfis.length+' conta(s)). Guarde o arquivo em local seguro.',true);

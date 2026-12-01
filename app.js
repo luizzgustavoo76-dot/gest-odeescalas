@@ -882,6 +882,13 @@ const addDias = (isoStr, n) => {
   return iso(d);
 };
 const brData = (isoStr) => short(new Date(isoStr + 'T12:00:00'));
+/* período do ciclo para o nome de arquivo: 06-12-2026-a-02-01-2027 */
+function periodoArquivo(ini, fim) {
+  if (!ini) return 'sem-periodo';
+  const br = (x) => x.split('-').reverse().join('-');
+  return br(ini) + '-a-' + br(fim || addDias(ini, 27));
+}
+window.periodoArquivo = periodoArquivo;
 const cicloTxt = (ini) => brData(ini) + ' a ' + brData(addDias(ini, 27));
 function ciclosPanel() {
   const cs = sector().ciclos || [];
@@ -1152,7 +1159,7 @@ function exportBackup() {
     blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
     a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'bom-dia-escalas-backup-' + iso(new Date()) + '.json';
+  a.download = 'escala-bom-dia_' + periodoArquivo(state.baseMonday) + '_salvo-' + iso(new Date()).split('-').reverse().join('-') + '.json';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1440,10 +1447,13 @@ function restauraTravadas() {
     setTimeout(() => toast('Semana ' + mexeu.join(', ') + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.'), 50);
   }
 }
-function alternaTrava(wi = state.selectedWeek) {
+async function alternaTrava(wi = state.selectedWeek, semPerguntar = false) {
   const w = sector().weeks[wi];
   if (!w) return;
   if (w.travada) {
+    /* destravar pede confirmação: um toque sem querer no cadeado não pode liberar a semana */
+    if (!semPerguntar && (await askEscolha('A semana ' + (wi + 1) + ' está travada 🔒. Destravar? Depois disso ela volta a poder ser mudada (à mão, pelo Gerar, Corrigir, rodízio e ponto).', [['manter', 'Manter travada'], ['destravar', 'Destravar']])) !== 'destravar') return;
+    if (!w.travada) return;
     delete w.travada;
     render();
     toast('Semana ' + (wi + 1) + ' destravada: o Gerar, o Corrigir e você voltam a poder mudar essa semana.', true);
@@ -1559,7 +1569,27 @@ function render() {
   renderResumo();
   renderGen();
   renderBackupStatus();
+  marcaTravada();
   save();
+}
+/* semana travada: os campos da escala ficam bloqueados na tela (não dá nem para tentar mudar) */
+function marcaTravada() {
+  const tr = !!(week() && week().travada);
+  document.body.classList.toggle('semana-travada', tr);
+  document.querySelectorAll('#scheduleTable,.operator-card,#shiftsEditor,#sundaySchedule').forEach((box) =>
+    box.querySelectorAll('select,input,textarea').forEach((el) => {
+      if (el.dataset.field === 'name') return;
+      if (tr) {
+        if (!el.disabled) {
+          el.disabled = true;
+          el.dataset.travaDis = '1';
+        }
+      } else if (el.dataset.travaDis) {
+        el.disabled = false;
+        delete el.dataset.travaDis;
+      }
+    })
+  );
 }
 /* etiqueta de cada semana: realizada (tem ponto), passada sem ponto, em andamento ou planejada */
 function estadoSemana(i) {

@@ -647,6 +647,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 185 — Período da escala no nome do backup e cadeado com confirmação
+- **Backup desta conta**: o arquivo sai como `escala-bom-dia_06-12-2026-a-02-01-2027_salvo-01-12-2026.json` (ciclo de 4 semanas + dia em que foi salvo).
+- **Backup completo (Painel ADM)**: `backup-bom-dia_06-12-2026-a-02-01-2027_salvo-01-12-2026_18h00.json`. Se as contas estiverem em ciclos diferentes, o nome vai do início do ciclo mais antigo ao fim do mais novo.
+- O conteúdo do arquivo e a restauração não mudaram; arquivos antigos continuam sendo aceitos.
+- **Cadeado mais firme**: numa semana travada, os campos da escala (turno, folgas, domingo, PDV, posto, horários) ficam bloqueados na tela. Para destravar, o app pergunta antes ("Manter travada" / "Destravar"): um toque sem querer no cadeado não libera mais a semana.
+
 ## Build 184 — Cadeado da semana
 - Botão **🔓 Travar esta semana** ao lado do título da semana. Semana travada: nada muda nela — Gerar, Completar, Copiar preenchimento, Corrigir (um ou todos), Aplicar rodízio, pop-up de volta de férias, ajuste de folgas por dia, importação do ponto e edição à mão (aparece aviso para destravar). As outras semanas são montadas respeitando o que está nela (domingos, dias seguidos, rodízio).
 - A aba mostra "Semana N 🔒" e a etiqueta "Travada"; o botão vira **🔒 Semana travada · destravar**.

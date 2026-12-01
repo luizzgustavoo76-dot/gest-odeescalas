@@ -32,10 +32,18 @@ await A.evaluate(()=>{corrigirTodos();sector().postShifts={acougue:[4,4],frios:[
 T('Corrigir todos e Aplicar rodízio não mudam a semana travada',await igual());
 // edição à mão
 await A.evaluate(()=>{state.selectedWeek=1;render()});
-const sel=await A.$('#scheduleTable select[data-field="shift"]');const v0=await sel.inputValue();await sel.selectOption(v0==='0'?'1':'0');await A.waitForTimeout(300);
+T('campos da escala ficam bloqueados na semana travada',await A.evaluate(()=>{const c=[...document.querySelectorAll('#scheduleTable select,#scheduleTable input')].filter(e=>e.dataset.field!=='name');return c.length>0&&c.every(e=>e.disabled)}));
+await A.evaluate(()=>{const sel=document.querySelector('#scheduleTable select[data-field="shift"]');sel.disabled=false;sel.value=sel.value==='0'?'1':'0';sel.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(300);
 T('edição à mão não muda (e avisa)',await igual());
-// destravar libera
+await A.evaluate(()=>{state.selectedWeek=0;render()});
+T('semana destravada: campos liberados',await A.evaluate(()=>[...document.querySelectorAll('#scheduleTable select')].some(e=>!e.disabled)));
+await A.evaluate(()=>{state.selectedWeek=1;render()});
 await A.click('#lockWeekBtn');await A.waitForTimeout(200);
+T('destravar pede confirmação',!!(await A.$('.ask-escolha [data-e="destravar"]')));
+await A.click('.ask-escolha [data-e="manter"]');await A.waitForTimeout(200);
+T('"Manter travada" não destrava',await A.evaluate(()=>!!sector().weeks[1].travada));
+// destravar libera
+await A.click('#lockWeekBtn');await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="destravar"]');await A.waitForTimeout(200);
 await A.evaluate(()=>{week().employees[0].shift=week().employees[0].shift?0:1;render()});
 T('depois de destravar, a semana pode mudar',!(await igual()));
 T('sem erros de página',errs.length===0,errs.join(';'));
