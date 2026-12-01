@@ -633,3 +633,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 180 — Excluir feriado
 - Quadro Feriados e horários especiais: botão **Excluir** em todas as datas. Data cadastrada: apaga da lista. Feriado nacional/estadual que a cidade não segue: deixa de ser feriado (dia normal de trabalho), fica na lista riscado com **Desfazer**. Ao excluir Natal, Ano-Novo, 1º de Maio ou Páscoa aparece o lembrete da CCT (comércio fechado).
+
+## Build 181 — Excluir posto
+- Aba Regras: cada posto tem **Excluir**. Se houver gente no posto, pergunta para qual posto ela vai (ou "Não definido") e muda em todas as semanas e na ficha. Posto criado por você some de vez; posto padrão do sistema fica escondido, com **Restaurar postos excluídos**. Digitar o nome de um posto padrão excluído em "Adicionar posto" também traz de volta. Dá para desfazer.
+- Novo teste `excluir-posto.js`.

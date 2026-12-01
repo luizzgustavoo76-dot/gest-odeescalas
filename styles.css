@@ -819,3 +819,4 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pdv-inicio input { width: 80px; }
 .fer-row.fer-excl { opacity: .65; }
 .fer-row .fer-excluir { color: #b3261e; }
+.posto-top .posto-excluir { color: #b3261e; margin-left: 8px; font-size: 13px; }

@@ -48,8 +48,9 @@ function todosPostos(s = state.selectedSector) {
   return [...(SECTOR_POSTS[s] || []), ...(regras(s).custom || []).map((c) => c.k)];
 }
 function postosDoSetor(s = state.selectedSector) {
-  const todos = todosPostos(s),
-    r = regras(s),
+  const r = regras(s),
+    oc = r.ocultos || [],
+    todos = todosPostos(s).filter((k) => !oc.includes(k)),
     ativos = Array.isArray(r.posts) ? todos.filter((k) => r.posts.includes(k)) : todos;
   return ativos.length ? ativos : todos;
 }
@@ -6390,11 +6391,13 @@ function renderRegras() {
     custom = (regras().custom || []).map((c) => c.k),
     todos = todosPostos(),
     dias = DAYS.filter((d) => d[0] !== 'domingo');
+  const ocultos = regras().ocultos || [];
   const cards = todos
+    .filter((k) => !ocultos.includes(k))
     .map((k) => {
       const on = ativos.includes(k),
         nome = escape(POST_NAMES[k] || k);
-      return `<div class="posto-card ${on ? '' : 'off'}"><div class="posto-top"><h4 class="posto-nome">${nome}${custom.includes(k) ? ' <small>(criado por você)</small>' : ''}</h4><label class="posto-uso"><input type="checkbox" data-rule-post="${k}" ${on ? 'checked' : ''} aria-label="Posto ${nome} em uso" /> Em uso</label></div>${
+      return `<div class="posto-card ${on ? '' : 'off'}"><div class="posto-top"><h4 class="posto-nome">${nome}${custom.includes(k) ? ' <small>(criado por você)</small>' : ''}</h4><label class="posto-uso"><input type="checkbox" data-rule-post="${k}" ${on ? 'checked' : ''} aria-label="Posto ${nome} em uso" /> Em uso</label><button type="button" class="link-btn posto-excluir" data-rule-del="${k}" title="Excluir o posto ${nome}">Excluir</button></div>${
         on
           ? `<div class="posto-grid"><div class="posto-bloco"><span class="posto-rot">Mínimo no domingo</span>${postoMinimo(k)}</div><div class="posto-bloco"><span class="posto-rot">Folgas do posto</span><label class="posto-nso"><input type="checkbox" data-rule-nso="${k}" ${nso.includes(k) ? 'checked' : ''} aria-label="${nome} não folgam no mesmo dia" /> Não folgam no mesmo dia</label><span class="posto-rot sub">Evitar folga em</span><div class="rule-days">${dias
               .map((d) => `<label class="rule-day"><input type="checkbox" data-rule-avoid="${k}|${d[0]}" ${evitaDia(k, d[0]) ? 'checked' : ''} aria-label="${nome} evitar folga em ${d[0]}" />${d[1].replace('.', '')}</label>`)
@@ -6405,7 +6408,7 @@ function renderRegras() {
     .join('');
   el.innerHTML = `<h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
     <div class="postos-grid">${cards}</div>
-    <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button></div>
+    <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button>${ocultos.length ? `<button type="button" class="link-btn" id="rulePostRestaura">Restaurar postos excluídos (${ocultos.map((k) => escape(POST_NAMES[k] || k)).join(', ')})</button>` : ''}</div>
     <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
     <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
 }
@@ -6468,7 +6471,16 @@ function adicionaPosto() {
     toast('Digite o nome do novo posto.');
     return;
   }
-  if (todosPostos().some((k) => normTxt(POST_NAMES[k] || k) === normTxt(nome))) {
+  const igual = todosPostos().find((k) => normTxt(POST_NAMES[k] || k) === normTxt(nome));
+  if (igual) {
+    const r0 = regraDoSetor();
+    if ((r0.ocultos || []).includes(igual)) {
+      r0.ocultos = r0.ocultos.filter((k) => k !== igual);
+      r0.posts = [...postKeys(), igual];
+      render();
+      toast('Posto "' + (POST_NAMES[igual] || nome) + '" voltou para a lista.', true);
+      return;
+    }
     toast('Já existe um posto com esse nome neste setor.');
     return;
   }
@@ -6481,7 +6493,61 @@ function adicionaPosto() {
   render();
   toast('Posto "' + nome + '" criado. Escolha quem trabalha nele na tabela ou na ficha da colaboradora.', true);
 }
+/* excluir posto: quem está nele vai para o posto escolhido; posto criado some de vez, posto padrão fica escondido (dá para restaurar) */
+async function excluiPosto(k) {
+  const sel = state.selectedSector,
+    nome = POST_NAMES[k] || k,
+    r = regraDoSetor(),
+    criado = (r.custom || []).some((c) => c.k === k),
+    weeks = sector().weeks,
+    ro = roster(),
+    n0 = weeks[0].employees.length,
+    quem = ro.slice(0, n0).map((x, i) => (x && x.station === k) || weeks.some((w) => w.employees[i] && w.employees[i].station === k)),
+    nomes = ro.slice(0, n0).filter((_, i) => quem[i]).map((x) => formataNome(x.name)),
+    outros = postKeys().filter((x) => x !== k);
+  if (!outros.length && !nomes.length && todosPostos().filter((x) => x !== k && !(r.ocultos || []).includes(x)).length === 0) return toast('O setor precisa ter pelo menos um posto.');
+  let destino = null;
+  if (nomes.length) {
+    const esc = await askEscolha(
+      nomes.length + ' pessoa' + (nomes.length === 1 ? ' está' : 's estão') + ' no posto "' + nome + '" (' + nomes.slice(0, 6).join(', ') + (nomes.length > 6 ? '…' : '') + ').\n\nPara qual posto ' + (nomes.length === 1 ? 'ela vai' : 'elas vão') + '?',
+      [...outros.map((x) => [x, POST_NAMES[x] || x]), ['__indef', 'Não definido (ajusto depois)']],
+    );
+    if (esc === null) return;
+    destino = esc;
+  } else if (!(await askConfirm('Excluir o posto "' + nome + '" de ' + SECTORS[sel] + '?' + (criado ? '' : '\n\nÉ um posto padrão do sistema: ele some da lista, e dá para trazer de volta em "Restaurar postos excluídos".')))) return;
+  state.undo = { ...(state.undo || {}), [sel]: { at: new Date().toISOString(), weeks: clone(weeks), roster: clone(ro) } };
+  if (destino === '__indef') destino = criaPosto(sel, 'Não definido');
+  if (destino) {
+    ro.forEach((x, i) => x && quem[i] && (x.station = destino));
+    weeks.forEach((w) => w.employees.forEach((e, i) => quem[i] && e.station === k && (e.station = destino)));
+  }
+  const r2 = regraDoSetor();
+  if (criado) r2.custom = (r2.custom || []).filter((c) => c.k !== k);
+  else r2.ocultos = [...new Set([...(r2.ocultos || []), k])];
+  r2.posts = postKeys().filter((x) => x !== k);
+  if (destino && !r2.posts.includes(destino)) r2.posts.push(destino);
+  if (r2.noSameOff) r2.noSameOff = r2.noSameOff.filter((x) => x !== k);
+  if (r2.avoidDays) delete r2.avoidDays[k];
+  const sec = sector();
+  if (sec.sundayPostMin) delete sec.sundayPostMin[k];
+  if (sec.postShifts) delete sec.postShifts[k];
+  if (sec.posts) delete sec.posts[k];
+  normalize();
+  render();
+  toast('Posto "' + nome + '" excluído' + (destino ? '; ' + nomes.length + ' pessoa(s) foram para ' + (POST_NAMES[destino] || destino) : '') + '. Dá para desfazer.', true);
+}
 document.addEventListener('click', (e) => {
+  const del = e.target.closest && e.target.closest('[data-rule-del]');
+  if (del) return void excluiPosto(del.dataset.ruleDel);
+  if (e.target.closest && e.target.closest('#rulePostRestaura')) {
+    const r = regraDoSetor(),
+      volta = r.ocultos || [];
+    r.ocultos = [];
+    r.posts = [...postKeys(), ...volta.filter((k) => !postKeys().includes(k))];
+    render();
+    toast('Postos restaurados: ' + volta.map((k) => POST_NAMES[k] || k).join(', ') + '.', true);
+    return;
+  }
   if (e.target.closest && e.target.closest('#rulePostAdd')) adicionaPosto();
   if (e.target.closest && e.target.closest('#reordenarBtn')) {
     soltaOrdem();
