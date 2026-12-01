@@ -637,3 +637,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 181 — Excluir posto
 - Aba Regras: cada posto tem **Excluir**. Se houver gente no posto, pergunta para qual posto ela vai (ou "Não definido") e muda em todas as semanas e na ficha. Posto criado por você some de vez; posto padrão do sistema fica escondido, com **Restaurar postos excluídos**. Digitar o nome de um posto padrão excluído em "Adicionar posto" também traz de volta. Dá para desfazer.
 - Novo teste `excluir-posto.js`.
+
+## Build 182 — Domingo fixo como folga
+- A "Folga fixa" travava só segunda a sábado, mas o domingo aparecia como "folga (fixa)" com cadeado para qualquer pessoa com folga fixa — e o Gerar/Completar/ciclo novo continuavam escalando a pessoa no domingo.
+- Agora, ao marcar "Folga fixa" numa semana em que a pessoa está de folga no domingo, o sistema pergunta se o **domingo também fica fixo** (não trabalha aos domingos). Com domingo fixo: sai dos domingos já escalados, o chip mostra "folga fixa" travado, ninguém consegue escalá-la no domingo (avisa o motivo) e Gerar, Completar, Corrigir e avançar ciclo escolhem outra pessoa do posto.
+- Sem domingo fixo, o domingo continua revezando normalmente (o chip não aparece mais travado à toa).
+- Novo teste `domingo-fixo.js`.

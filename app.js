@@ -404,7 +404,8 @@ function normalize() {
       /* folga fixa: os dias marcados ficam travados em todas as semanas (o gerador só completa o que faltar) */
       if (Array.isArray(r[i].folgaFixa) && r[i].folgaFixa.length) {
         e.folgaFixa = r[i].folgaFixa.slice();
-        const travados = e.folgaFixa.filter((d) => !diaFeriado(d, wk)).slice(0, offLimit(e, w.model, wk));
+        if (e.folgaFixa.includes('domingo')) e.sundayWork = false;
+        const travados = e.folgaFixa.filter((d) => d !== 'domingo' && !diaFeriado(d, wk)).slice(0, offLimit(e, w.model, wk));
         e.offDays = [...travados, ...e.offDays.filter((d) => !travados.includes(d) && !diaFeriado(d, wk))]
           .slice(0, offLimit(e, w.model, wk))
           .sort((a, b) => DAYS.findIndex((x) => x[0] === a) - DAYS.findIndex((x) => x[0] === b));
@@ -900,7 +901,7 @@ function avancaDomingos(velhas, novas, reais = velhas) {
     w.employees.forEach((e) => (e.sundayWork = false));
     const cand = w.employees
         .map((e, i) => i)
-        .filter((i) => !works(ant, i))
+        .filter((i) => !works(ant, i) && !semDomingo(w.employees[i]) && !semDomingo((roster()[i] || {})))
         .sort((a, b) => count(a) - count(b) || a - b),
       pick = [],
       take = (i) => {
@@ -1615,7 +1616,7 @@ function row(e) {
       ? ferChip('domingo', 'Dom')
       : e.sundayWork
       ? `<label class="off-chip dom works" title="Trabalha no domingo: desmarque a caixa para ele virar folga"><input type="checkbox" data-sun-toggle="${i}" /><span>Dom <i>${dd('domingo')}</i><b>trabalha</b></span></label>`
-      : `<label class="off-chip dom${e.folgaFixa ? ' travada' : ''}" title="${e.folgaFixa ? 'Domingo é folga (fixa)' : 'Domingo é folga: desmarque a caixa para ele trabalhar'}"><input type="checkbox" checked ${e.folgaFixa ? 'disabled' : `data-sun-toggle="${i}"`} /><span>Dom <i>${dd('domingo')}</i><b>folga</b></span></label>`,
+      : `<label class="off-chip dom${semDomingo(e) ? ' travada' : ''}" title="${semDomingo(e) ? 'Domingo é folga fixa: não trabalha aos domingos (desmarque Folga fixa para liberar)' : 'Domingo é folga: desmarque a caixa para ele trabalhar'}"><input type="checkbox" checked ${semDomingo(e) ? 'disabled' : `data-sun-toggle="${i}"`} /><span>Dom <i>${dd('domingo')}</i><b>${semDomingo(e) ? 'folga fixa' : 'folga'}</b></span></label>`,
     chips =
       domChip +
       DAYS.filter((d) => d[0] !== 'domingo')
@@ -2743,7 +2744,7 @@ function fillSundays(base = 0) {
     /* o posto é da colaboradora: nas semanas vazias, quem estiver no PDV herda o posto Pacote/Fiscal/Recepção da Semana 1 */
     const cand = w.employees
       .map((e, i) => i)
-      .filter((i) => !works(weeks[wi - 1], i) && !works(weeks[wi + 1], i) && !ausente(w.employees[i], 'domingo', wi))
+      .filter((i) => !works(weeks[wi - 1], i) && !works(weeks[wi + 1], i) && !ausente(w.employees[i], 'domingo', wi) && !semDomingo(w.employees[i]))
       .sort((a, b) => worked(a) - worked(b) || a - b);
     const pick = [],
       take = (i) => {
@@ -5382,12 +5383,34 @@ document.addEventListener('change', async (event) => {
         toast('Erro: marque primeiro os dias de folga de ' + e.name + '; depois ative "Folga fixa" para travá-los em todas as semanas.');
         return;
       }
-      if (t.checked) rr.folgaFixa = dias.slice();
+      let comDom = false;
+      if (t.checked && !e.sundayWork) {
+        const esc = await askEscolha(
+          formataNome(e.name) + ' está de folga no domingo nesta semana.\n\nO domingo também fica fixo como folga? (aí ela não trabalha em nenhum domingo e o gerador não coloca no domingo)',
+          [['nao', 'Não: só ' + dias.join(', ') + ' (domingo continua revezando)'], ['sim', 'Sim: domingo também (não trabalha aos domingos)']],
+        );
+        if (esc === null) {
+          t.checked = false;
+          return;
+        }
+        comDom = esc === 'sim';
+      }
+      if (t.checked) rr.folgaFixa = comDom ? ['domingo', ...dias] : dias.slice();
       else delete rr.folgaFixa;
+      let tirados = 0;
+      if (comDom)
+        sector().weeks.forEach((w, k) => {
+          const x = w.employees[+t.dataset.employee];
+          if (x && x.sundayWork && !(w.realizada && semanaReal(k))) {
+            x.sundayWork = false;
+            tirados++;
+          }
+        });
       render();
       toast(
         t.checked
-          ? 'Folga de ' + e.name + ' fixada (' + dias.join(', ') + ') em todas as semanas. O gerador não mexe nela; para trocar, desmarque "Folga fixa".'
+          ? 'Folga de ' + e.name + ' fixada (' + (comDom ? 'domingo, ' : '') + dias.join(', ') + ') em todas as semanas. O gerador não mexe nela; para trocar, desmarque "Folga fixa".' +
+              (tirados ? ' Saiu de ' + tirados + ' domingo(s) em que estava escalada: confira se o domingo ficou com o mínimo do posto.' : '')
           : 'Folga de ' + e.name + ' liberada: o gerador pode trocar os dias se for preciso.',
         true,
       );
@@ -6070,12 +6093,17 @@ function addBars() {
   }
 }
 /* regras de domingo: nunca dois domingos seguidos, no máximo 2 domingos trabalhados no mês (2 de folga), restrita não vai além das 18h */
+/* domingo fixo como folga (não trabalha aos domingos): faz parte da folga fixa */
+function semDomingo(e) {
+  return !!(e && Array.isArray(e.folgaFixa) && e.folgaFixa.includes('domingo'));
+}
 function sundayEligible(i) {
   const weeks = sector().weeks,
     wi = state.selectedWeek,
     w = weeks[wi],
     e = w.employees[i];
   if (closedDay('domingo')) return 'domingo fechado (feriado)';
+  if (semDomingo(e)) return 'tem o domingo como folga fixa (não trabalha aos domingos)';
   const au = ausente(e, 'domingo', wi);
   if (au) return 'de ' + (AUS_TIPOS[au.tipo] || 'afastamento').toLowerCase();
   const works = (x) => !!(weeks[x] && weeks[x].employees[i] && weeks[x].employees[i].sundayWork);
