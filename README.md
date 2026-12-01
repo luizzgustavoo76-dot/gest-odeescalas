@@ -593,3 +593,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 172 — Completar semanas a partir de semana do ponto
 - **Completar as 4 semanas** com a Semana 1 vinda do ponto: as semanas 2 a 4 levavam a marca "veio do ponto" e o plano antigo da Semana 1; a tela restaurava esse plano nelas e os domingos sugeridos sumiam (todos os setores). Agora as semanas completadas são escala planejada normal e os domingos aparecem (quem trabalhou o domingo do ponto folga o seguinte).
 - Novo teste `completar-base-ponto.js`.
+
+## Build 173 — PDV no domingo, posto vazio no dia, descanso de 11h sábado→domingo
+- **PDV no domingo**: sem PDVs de domingo marcados, cada operadora usava o PDV da semana; quem divide PDV na semana (uma sai, a outra entra) ficava no mesmo PDV no domingo. Agora o domingo distribui sozinho: a segunda vai para um PDV livre (vale na tela e na impressão).
+- **Posto sem ninguém o dia inteiro** (ex.: Recepção com as duas de folga na terça): novo erro com a solução e **Corrigir** — muda a folga de uma delas para outro dia em que o posto continua coberto, sem passar do limite de dias seguidos.
+- **Descanso menor que 11h entre sábado e domingo** (art. 66 da CLT, ex.: turno da noite no sábado e domingo às 07:40): novo erro dizendo quanto descansa e os horários que resolveriam (entrar mais tarde no domingo ou sair mais cedo no sábado). **Corrigir** troca o domingo com uma colega do mesmo posto que pode trabalhar.
+- Corrigir todos/Gerar/ponto também aplicam (nunca nas semanas do ponto).
+- Novo teste `domingo-pdv-recepcao-interjornada.js`.

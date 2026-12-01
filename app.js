@@ -621,6 +621,87 @@ function assignPdvs(w, wi, fresh) {
   });
   return short;
 }
+/* posto com 2 ou mais pessoas e ninguém trabalhando num dia útil aberto (todas de folga/ausentes) */
+function postoVazioNoDia(wi) {
+  if (!hasPosts()) return [];
+  const w = sector().weeks[wi],
+    out = [];
+  postKeys().forEach((k) => {
+    const mem = w.employees.filter((e) => e.station === k && !foraSemana(e, wi));
+    if (mem.length < 2) return;
+    DAYS.forEach((d) => {
+      if (d[0] === 'domingo' || closedDay(d[0], wi)) return;
+      if (mem.some((e) => worksOn(e, d[0], wi))) return;
+      const quem = mem.filter((e) => !ausente(e, d[0], wi));
+      if (quem.length >= 2) out.push({ posto: k, dia: d[0], quem });
+    });
+  });
+  return out;
+}
+/* muda a folga de uma das pessoas para outro dia em que o posto continua coberto, sem passar do limite de dias seguidos */
+function corrigePostoVazio(wi, posto, dia) {
+  const w = sector().weeks[wi],
+    mem = w.employees.filter((e) => e.station === posto && !foraSemana(e, wi)),
+    lim = maxSeguidos();
+  let melhor = null;
+  mem.forEach((e) => {
+    if (!e.offDays.includes(dia) || travada(e, dia)) return;
+    DAYS.forEach((d) => {
+      const k = d[0];
+      if (k === 'domingo' || k === dia || e.offDays.includes(k) || closedDay(k, wi) || ausente(e, k, wi)) return;
+      if (!mem.some((o) => o !== e && worksOn(o, k, wi))) return; // o outro dia não pode ficar vazio
+      const nova = new Set([...e.offDays.filter((x) => x !== dia), k]),
+        sq = seqComFolgas(e, wi, nova),
+        custo = Math.max(0, sq - lim) * 1000 + w.employees.filter((o) => o.station === posto && o.offDays.includes(k)).length * 10 + Math.abs(DAYS.findIndex((x) => x[0] === k) - DAYS.findIndex((x) => x[0] === dia));
+      if (!melhor || custo < melhor.custo) melhor = { e, k, custo };
+    });
+  });
+  if (!melhor) return false;
+  melhor.e.offDays = [...melhor.e.offDays.filter((x) => x !== dia), melhor.k];
+  return true;
+}
+/* descanso entre a saída de sábado (semana anterior) e a entrada de domingo (esta semana): mínimo 11h (art. 66 da CLT) */
+function interjornadaDomingo(wi) {
+  const weeks = sector().weeks,
+    w = weeks[wi],
+    ant = weeks[wi - 1];
+  if (!w || !ant || closedDay('domingo', wi) || closedDay('sábado', wi - 1)) return [];
+  const sd = w.sunday || normSunday(null, w.model, wi),
+    entra = mins(sd.start),
+    out = [];
+  w.employees.forEach((e, i) => {
+    const a = ant.employees[i];
+    if (!e.sundayWork || ausente(e, 'domingo', wi) || !a || !worksOn(a, 'sábado', wi - 1) || !ant.shifts[a.shift]) return;
+    const sai = mins(ant.shifts[a.shift].end),
+      descanso = 1440 - sai + entra;
+    if (descanso < 660) out.push({ e, i, wi, sai, entra, descanso });
+  });
+  return out;
+}
+/* troca o domingo com uma colega do mesmo posto que pode trabalhar (descanso ok, sem domingo seguido, sem afastamento) */
+function corrigeInterjornada(wi, i) {
+  const weeks = sector().weeks,
+    w = weeks[wi],
+    ant = weeks[wi - 1],
+    e = w.employees[i],
+    entra = mins((w.sunday || normSunday(null, w.model, wi)).start),
+    trab = (k, q) => !!(weeks[k] && weeks[k].employees[q] && weeks[k].employees[q].sundayWork);
+  const cand = w.employees
+    .map((o, q) => ({ o, q }))
+    .filter(({ o, q }) => {
+      if (q === i || o.sundayWork || (hasPosts() && o.station !== e.station) || ausente(o, 'domingo', wi) || (o.folgaFixa && o.folgaFixa.includes('domingo'))) return false;
+      if (trab(wi - 1, q) || trab(wi + 1, q)) return false;
+      const a = ant.employees[q];
+      return !(a && worksOn(a, 'sábado', wi - 1) && 1440 - mins(ant.shifts[a.shift].end) + entra < 660);
+    });
+  if (!cand.length) return false;
+  const { o, q } = cand[0];
+  e.sundayWork = false;
+  e.offDays = offForEmp(w, e, i);
+  o.sundayWork = true;
+  o.offDays = offForEmp(w, o, q);
+  return true;
+}
 /* duas operadoras do MESMO turno no mesmo PDV em algum dia em que as duas trabalham (troca de operadora entre turnos diferentes é permitida) */
 function pdvRepetidos(w, wi) {
   if (!hasPdv()) return [];
@@ -1205,6 +1286,21 @@ function issues0(fixes) {
   if (!closedDay('domingo') && count < minimum)
     list.push('Domingo: mínimo de ' + minimum + ' colaboradoras; há ' + count + '.');
   const nomeCurto = (e) => formataNome(e.name).split(' ')[0];
+  postoVazioNoDia(state.selectedWeek).forEach((c) => {
+    list.push(
+      DAYS.find((x) => x[0] === c.dia)[1].replace('.', '') + ' ' + short(date(c.dia)).slice(0, 5) + ' sem ' + POST_NAMES[c.posto] + ' o dia inteiro: ' +
+        c.quem.map(nomeCurto).join(' e ') + ' folgam no mesmo dia. Uma delas precisa mudar a folga.',
+    );
+    fixes[list.length - 1] = { k: 'postoVazio', wi: state.selectedWeek, posto: c.posto, dia: c.dia };
+  });
+  interjornadaDomingo(state.selectedWeek).forEach((c) => {
+    list.push(
+      nomeCurto(c.e) + ': sai sábado ' + short(date('sábado', c.wi - 1)).slice(0, 5) + ' às ' + time(c.sai) + ' e entra domingo ' + short(date('domingo', c.wi)).slice(0, 5) + ' às ' + time(c.entra) +
+        ' — só ' + Math.floor(c.descanso / 60) + 'h' + String(c.descanso % 60).padStart(2, '0') + ' de descanso (mínimo 11h, art. 66 da CLT). Para resolver: entrar às ' + time(c.sai + 660 - 1440) +
+        ' no domingo, sair às ' + time(c.entra + 1440 - 660) + ' no sábado, ou trocar o domingo com uma colega do turno da manhã.',
+    );
+    fixes[list.length - 1] = { k: 'interjornada', wi: c.wi, i: c.i };
+  });
   pdvRepetidos(week(), state.selectedWeek).forEach((c) => {
     list.push(
       nomeCurto(c.a) + ' e ' + nomeCurto(c.b) + ' no mesmo PDV ' + c.pdv + ' (' + week().shifts[c.a.shift].name + ', ' + week().shifts[c.a.shift].start + ') em ' +
@@ -1782,7 +1878,7 @@ function fixBtn(f, text) {
   if (!f) return '';
   const id = 'f' + ++fixSeq;
   FIXES[id] = { ...f, text };
-  const dica = { pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
+  const dica = { postoVazio: 'Muda a folga de uma delas para outro dia, sem deixar o posto vazio e sem passar do limite de dias seguidos', interjornada: 'Troca o domingo com uma colega do mesmo posto que pode trabalhar (descanso de 11h, sem domingo seguido)', pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
   return ` <button type="button" class="fix-btn" data-fix="${id}" title="${escape(dica)}">Corrigir</button>`;
 }
 /* art. 67: no máximo 6 dias seguidos de trabalho. Para quem passa disso (inclusive na virada de uma semana para a outra),
@@ -1914,7 +2010,13 @@ function aplicaCorrecao(id) {
     state.selectedWeek = keep;
   }
   else if (f.k === 'almoco') autoLunch(w, f.wi, 0);
-  else if (f.k === 'pdv') {
+  else if (f.k === 'postoVazio' || f.k === 'interjornada') {
+    const keep = state.selectedWeek;
+    state.selectedWeek = f.wi;
+    const ok = f.k === 'postoVazio' ? corrigePostoVazio(f.wi, f.posto, f.dia) : corrigeInterjornada(f.wi, f.i);
+    state.selectedWeek = keep;
+    if (!ok) toast(f.k === 'postoVazio' ? 'Não achei outro dia de folga sem deixar o posto vazio ou passar do limite de dias seguidos: ajuste à mão.' : 'Não achei colega do mesmo posto que possa trocar esse domingo: ajuste o horário de sábado ou do domingo.');
+  } else if (f.k === 'pdv') {
     const keep = state.selectedWeek;
     state.selectedWeek = f.wi;
     corrigePdvRepetido(w, f.wi);
@@ -2062,7 +2164,7 @@ function corrigeTudo() {
       ps
         .flatMap((l, k) => l.map((x) => ({ ...x, k })))
         /* semana que veio do ponto não é mexida: o que aconteceu, aconteceu */
-        .filter((x) => x.fix && !(sector().weeks[x.k].realizada && (x.fix.k === 'folgas' || x.fix.k === 'domingo' || x.fix.k === 'restritas')))
+        .filter((x) => x.fix && !(sector().weeks[x.k].realizada && (x.fix.k === 'folgas' || x.fix.k === 'domingo' || x.fix.k === 'restritas' || x.fix.k === 'postoVazio' || x.fix.k === 'interjornada')))
         .sort((x, y) => prio(x.fix.k) - prio(y.fix.k) || x.k - y.k)
         .forEach((x) => {
           const k = x.k;
@@ -5529,11 +5631,34 @@ function sundayPdvList() {
     act = activePdvs(w);
   return (sector().pdvSunday || []).filter((n) => act.includes(n)).sort((a, b) => a - b);
 }
+/* PDV de cada operadora no domingo: primeiro os PDVs marcados para o domingo, na ordem; sem marcação, o PDV da semana.
+   No domingo todas trabalham juntas: quem divide PDV na semana (uma sai, a outra entra) não pode ficar no mesmo PDV,
+   então a segunda vai para um PDV livre (de preferência um dos marcados que sobrou, depois o menor livre). */
+function pdvsDomingo() {
+  const cx = sundayCaixa(),
+    list = sundayPdvList(),
+    act = activePdvs(week()),
+    m = new Map(),
+    usados = new Set();
+  cx.forEach((e, i) => {
+    if (i < list.length) {
+      m.set(e, list[i]);
+      usados.add(list[i]);
+    }
+  });
+  cx.forEach((e) => {
+    if (m.has(e)) return;
+    let p = act.includes(e.pdv) && !usados.has(e.pdv) ? e.pdv : 0;
+    if (!p) p = list.find((k) => !usados.has(k)) || act.find((k) => !usados.has(k)) || e.pdv;
+    m.set(e, p);
+    usados.add(p);
+  });
+  return m;
+}
 function sundayStationText(e) {
   if (e.station !== 'caixa') return stationText(e);
-  const list = sundayPdvList(),
-    i = sundayCaixa().indexOf(e);
-  return list.length && i >= 0 && i < list.length ? 'Operadora Caixa · PDV ' + list[i] : stationText(e);
+  const p = pdvsDomingo().get(e);
+  return p ? 'Operadora Caixa · PDV ' + p : stationText(e);
 }
 function pdvSundayPanel() {
   if (!hasPdv()) return '';
