@@ -600,3 +600,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - **Descanso menor que 11h entre sábado e domingo** (art. 66 da CLT, ex.: turno da noite no sábado e domingo às 07:40): novo erro dizendo quanto descansa e os horários que resolveriam (entrar mais tarde no domingo ou sair mais cedo no sábado). **Corrigir** troca o domingo com uma colega do mesmo posto que pode trabalhar.
 - Corrigir todos/Gerar/ponto também aplicam (nunca nas semanas do ponto).
 - Novo teste `domingo-pdv-recepcao-interjornada.js`.
+
+## Build 174 — Horário completo dos turnos no Rodízio e nas Regras
+- Rodízio de turnos dos postos, PDVs de cada turno (Regras), Pessoas por posto e turno e o pop-up de volta de férias mostram o horário completo do turno: entrada · almoço · saída. PDVs no domingo mostra entrada e saída do domingo.
+- Aviso "X colaboradoras · Y vagas" diz quantas faltam/sobram e que, ao aplicar, as pessoas são repartidas na mesma proporção.
+- Texto do rodízio diz quando a troca acontece (semanal, a cada 2 semanas ou a cada ciclo no mensal).

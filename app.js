@@ -3228,7 +3228,7 @@ async function perguntaRetornos() {
           ' (semana ' +
           (r.wi + 1) +
           ').\n\nEm qual turno ela entra? Ela troca de lugar com alguém desse turno no mesmo posto. Vale para as semanas seguintes até a próxima troca do rodízio.',
-        w.shifts.map((s, k) => [String(k), s.name + ' (' + s.start + ')' + (k === atual ? ' — atual' : '')]),
+        w.shifts.map((s, k) => [String(k), s.name + ' (' + horarioTurno(s) + ')' + (k === atual ? ' — atual' : '')]),
       );
       if (esc === null) continue;
       const alvo = Number(esc);
@@ -3437,6 +3437,8 @@ function applyPostPlan(silent, ext) {
   }
   return { ok: true, notes };
 }
+/* horário completo do turno: entrada, almoço e saída (ex.: "07:40 · almoço 11:00–13:00 · saída 18:04") */
+const horarioTurno = (sh) => (sh ? sh.start + (sh.lunchStart && sh.lunchEnd ? ' · almoço ' + sh.lunchStart + '–' + sh.lunchEnd : '') + (sh.end ? ' · saída ' + sh.end : '') : '');
 function postsPanel() {
   if (!hasPosts()) return '';
   const w = week(),
@@ -3456,15 +3458,17 @@ function postsPanel() {
           fora = w.employees.filter((e) => e.station === k && foraSemana(e)).length,
           s = cnt[k].reduce((x, y) => x + y, 0),
           vazio = !n;
-        return `<div class="pp-card${vazio ? ' vazio' : ''}"><div class="pp-head"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${n !== s && s ? ' · ' + s + ' vaga' + (s === 1 ? '' : 's') : ''}${fora ? ' · ' + fora + ' de férias/atestado' : ''}</small></div>${w.shifts
+        const dif = n - s,
+          aviso = n !== s && s ? ' · ' + s + ' vaga' + (s === 1 ? '' : 's') + ' (' + (dif > 0 ? 'falta' + (dif === 1 ? '' : 'm') + ' ' + dif : 'sobra' + (-dif === 1 ? '' : 'm') + ' ' + -dif) + '; ao aplicar, reparto as ' + n + ' na mesma proporção)' : '';
+        return `<div class="pp-card${vazio ? ' vazio' : ''}"><div class="pp-head"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${aviso}${fora ? ' · ' + fora + ' de férias/atestado' : ''}</small></div>${w.shifts
           .map(
             (sh, i) =>
-              `<label class="pp-row"><span>${escape(sh.name)} <small>${sh.start}</small></span><input type="number" min="0" max="30" data-pshift="${i}" data-ppost="${k}" value="${cnt[k][i]}" ${vazio ? 'disabled title="Nenhuma colaboradora neste posto"' : ''} aria-label="${POST_NAMES[k]} no ${escape(sh.name)}" /></label>`,
+              `<label class="pp-row"><span>${escape(sh.name)} <small>${horarioTurno(sh)}</small></span><input type="number" min="0" max="30" data-pshift="${i}" data-ppost="${k}" value="${cnt[k][i]}" ${vazio ? 'disabled title="Nenhuma colaboradora neste posto"' : ''} aria-label="${POST_NAMES[k]} no ${escape(sh.name)}" /></label>`,
           )
           .join('')}</div>`;
       })
       .join('');
-  return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno a cada semana. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
+  return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno ${{ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana'}. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
   <div class="pp-grid">${cards}</div>
   <p class="helper">Dica: a soma de cada quadro deve ser igual ao número de colaboradoras daquele posto nesta semana. Quem tem restrição de horário fica nos turnos cedo.</p>
   <div class="pp-acoes"><button class="button secondary" id="applyPosts" type="button">Aplicar rodízio nas 4 semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
@@ -4372,7 +4376,7 @@ function renderOffAnalysis() {
   ${modoAjuste ? '<p class="oa-dica">Modo ajuste: em "Folgas por dia, posto e turno" o <b>+</b> e o <b>−</b> mudam livremente quantas pessoas folgam em cada dia (ex.: 2 na segunda no 1º turno e 4 no 2º). Nada muda na escala até você clicar em <b>Aplicar</b>; enquanto isso, os erros aparecem em vermelho logo acima da tabela. Em "Pessoas por posto e turno" o + e − continuam aplicando na hora e refazem o rodízio das 4 semanas.</p>' : ''}
   <div class="oa-obs"><h3>Pontos de atenção</h3><ul>${obs.map((o) => '<li>' + o + '</li>').join('')}</ul></div>
   <h3 class="oa-title">Folgas por dia, posto e turno</h3>${modoAjuste ? rascPainel() : ''}<div class="table-wrap"><table class="oa-table oa-unif"><thead><tr>${dayHead}</tr></thead><tbody>${movRow}${unified}${totalRow}</tbody></table></div>
-  ${posts.length ? `<h3 class="oa-title">Pessoas por posto e turno</h3><div class="table-wrap"><table class="oa-table oa-turnos"><thead><tr><th></th>${w.shifts.map((s) => `<th>${escape(s.name)}<small>${s.start}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>${posts.map((q) => `<tr><th class="oa-row">${POST_NAMES[q.k]}<small>${q.mem.length} colab.</small></th>${w.shifts.map((s, i) => { const n = q.mem.filter((e) => e.shift === i).length; const rg = postShiftsCustom(q.k); return `<td class="oa-${n ? 'ok' : 'warn'}"><b>${n}</b>${rg ? `<small>regra do rodízio: ${Math.floor(+rg[i]) || 0}</small>` : ''}${q.k === 'caixa' && hasPdv() ? `<small>máx. ${activePdvs(w).length} (PDVs)</small>` : ''}${modoAjuste ? ctlBtns(`data-oa="turno" data-post="${q.k}" data-turno="${i}"`) : ''}</td>`; }).join('')}<td><b>${q.mem.length}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${posts.length ? `<h3 class="oa-title">Pessoas por posto e turno</h3><div class="table-wrap"><table class="oa-table oa-turnos"><thead><tr><th></th>${w.shifts.map((s) => `<th>${escape(s.name)}<small>${horarioTurno(s)}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>${posts.map((q) => `<tr><th class="oa-row">${POST_NAMES[q.k]}<small>${q.mem.length} colab.</small></th>${w.shifts.map((s, i) => { const n = q.mem.filter((e) => e.shift === i).length; const rg = postShiftsCustom(q.k); return `<td class="oa-${n ? 'ok' : 'warn'}"><b>${n}</b>${rg ? `<small>regra do rodízio: ${Math.floor(+rg[i]) || 0}</small>` : ''}${q.k === 'caixa' && hasPdv() ? `<small>máx. ${activePdvs(w).length} (PDVs)</small>` : ''}${modoAjuste ? ctlBtns(`data-oa="turno" data-post="${q.k}" data-turno="${i}"`) : ''}</td>`; }).join('')}<td><b>${q.mem.length}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
   <h3 class="oa-title">Quem está de folga em cada dia</h3><div class="table-wrap"><table class="oa-table oa-who"><tbody>${whoRows}</tbody></table></div>`;
 }
 function loadInfo() {
@@ -5328,7 +5332,7 @@ function pdvPlanPanel() {
             `<label class="pdv-chip"><input type="checkbox" data-pdvshift="${i}" value="${p}" ${sel.includes(p) ? 'checked' : ''} /><span>${p}</span></label>`,
         )
         .join('');
-      return `<div class="pdv-shift"><b>${escape(sh.name)} · ${sh.start}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
+      return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
     })
     .join('');
   return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). Vale ao aplicar o rodízio, ao gerar a escala e no botão abaixo. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}<button class="button outline full" id="applyPdvPlan" type="button">Aplicar PDVs nas 4 semanas</button><button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
@@ -5672,7 +5676,10 @@ function pdvSundayPanel() {
         `<label class="pdv-chip"><input type="checkbox" data-pdvsunday value="${p}" ${sel.includes(p) ? 'checked' : ''} ${!sel.includes(p) && sel.length >= n ? 'disabled' : ''} /><span>${p}</span></label>`,
     )
     .join('');
-  return `<div class="pdv-dom"><div class="pdv-dom-head"><label>PDVs no domingo</label><span class="pdv-dom-badge${n && sel.length === n ? ' ok' : ''}">${n} operadora${n === 1 ? '' : 's'} de caixa no domingo · ${sel.length} de ${n} PDV${n === 1 ? '' : 's'} marcado${sel.length === 1 ? '' : 's'}</span></div><div class="pdv-chips">${chips}</div><p class="helper">Marque quais PDVs abrem no domingo (até ${n}); cada operadora escalada assume um deles, na ordem da numeração. Sem marcar, cada uma usa o PDV da semana.</p>${sel.length ? '<button class="link-btn" id="clearPdvSunday" type="button">Limpar escolha (automático)</button>' : ''}</div>`;
+  return `<div class="pdv-dom"><div class="pdv-dom-head"><label>PDVs no domingo <small>${(() => {
+    const sd = w.sunday || {};
+    return sd.start ? 'entrada ' + sd.start + (sd.mode === 'dia' && sd.lunchStart ? ' · almoço ' + sd.lunchStart : '') + ' · saída ' + (sd.end || state.settings.sundayClose) : '';
+  })()}</small></label><span class="pdv-dom-badge${n && sel.length === n ? ' ok' : ''}">${n} operadora${n === 1 ? '' : 's'} de caixa no domingo · ${sel.length} de ${n} PDV${n === 1 ? '' : 's'} marcado${sel.length === 1 ? '' : 's'}</span></div><div class="pdv-chips">${chips}</div><p class="helper">Marque quais PDVs abrem no domingo (até ${n}); cada operadora escalada assume um deles, na ordem da numeração. Sem marcar, cada uma usa o PDV da semana.</p>${sel.length ? '<button class="link-btn" id="clearPdvSunday" type="button">Limpar escolha (automático)</button>' : ''}</div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
