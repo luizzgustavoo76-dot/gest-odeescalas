@@ -802,10 +802,10 @@ async function generateAll() {
     if (rp && rp.notes.length) postNotes = rp.notes;
   }
   weeks.forEach((w) => {
-    if (!w.realizada) restr += swapRestricted(w);
+    if (!(w.realizada || w.travada)) restr += swapRestricted(w);
   });
   weeks.forEach((w) => {
-    if (!w.realizada) balanceOffs(w, true);
+    if (!(w.realizada || w.travada)) balanceOffs(w, true);
   });
   corrigirSequencias(0);
   if (hasPdv()) {
@@ -1026,7 +1026,7 @@ function avancaCiclo() {
     else {
       const per = RODIZIO[sec.rodizio] || 1;
       weeks.forEach((w, wi) => {
-        if (w.realizada) return;
+        if (w.realizada || w.travada) return;
         const passo = Math.floor((wi + 4) / per) - Math.floor(3 / per),
           S = w.shifts.length;
         w.employees.forEach((e, i) => {
@@ -1036,7 +1036,7 @@ function avancaCiclo() {
       });
     }
     weeks.forEach((w, wi) => {
-      if (w.realizada) return;
+      if (w.realizada || w.travada) return;
       state.selectedWeek = wi;
       w.employees.forEach((e, i) => {
         const a = ancora && ancora.employees[i];
@@ -1047,7 +1047,7 @@ function avancaCiclo() {
     state.selectedWeek = 0;
     corrigirDomingos(0);
     corrigirSequencias(0);
-    if (hasPdv() && (state.gen || {}).pdv !== false) weeks.forEach((w, wi) => !w.realizada && assignPdvs(w, wi, true));
+    if (hasPdv() && (state.gen || {}).pdv !== false) weeks.forEach((w, wi) => !(w.realizada || w.travada) && assignPdvs(w, wi, true));
     corrigeTudo();
     errosQueSobraram().forEach((t) => sobras.push(SECTORS[sk] + ' — ' + t));
   });
@@ -1399,8 +1399,66 @@ function semanaReal(wi = state.selectedWeek) {
     r = sec.realizado && sec.realizado[iso(date('domingo', wi))];
   return !!(r && r.cobertos && r.cobertos.length);
 }
+/* ===== cadeado da semana: semana travada não muda (nem Gerar, Completar, Corrigir, rodízio, ponto, nem edição à mão) ===== */
+function fotoSemana(w) {
+  return {
+    model: w.model,
+    shifts: clone(w.shifts),
+    sunday: clone(w.sunday),
+    pdvCount: w.pdvCount,
+    emp: w.employees.map((e) => ({ shift: e.shift, sundayWork: !!e.sundayWork, offDays: [...e.offDays], pdv: e.pdv, station: e.station })),
+  };
+}
+let avisoTravaEm = 0;
+/* volta cada semana travada exatamente como estava; avisa se alguma rotina tentou mudar */
+function restauraTravadas() {
+  const sec = sector();
+  if (!sec || !sec.weeks) return;
+  let mexeu = [];
+  sec.weeks.forEach((w, wi) => {
+    const t = w.travada;
+    if (!t || !t.foto) return;
+    const f = t.foto,
+      antes = JSON.stringify(fotoSemana(w));
+    w.model = f.model;
+    w.shifts = clone(f.shifts);
+    w.sunday = clone(f.sunday);
+    w.pdvCount = f.pdvCount;
+    f.emp.forEach((x, i) => {
+      const e = w.employees[i];
+      if (!e) return;
+      e.shift = x.shift;
+      e.sundayWork = x.sundayWork;
+      e.offDays = [...x.offDays];
+      e.pdv = x.pdv;
+      if (x.station && roster()[i] && roster()[i].station === x.station) e.station = x.station;
+    });
+    if (JSON.stringify(fotoSemana(w)) !== antes) mexeu.push(wi + 1);
+  });
+  if (mexeu.length && Date.now() - avisoTravaEm > 1500) {
+    avisoTravaEm = Date.now();
+    setTimeout(() => toast('Semana ' + mexeu.join(', ') + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.'), 50);
+  }
+}
+function alternaTrava(wi = state.selectedWeek) {
+  const w = sector().weeks[wi];
+  if (!w) return;
+  if (w.travada) {
+    delete w.travada;
+    render();
+    toast('Semana ' + (wi + 1) + ' destravada: o Gerar, o Corrigir e você voltam a poder mudar essa semana.', true);
+  } else {
+    w.travada = { em: new Date().toISOString(), foto: fotoSemana(w) };
+    render();
+    toast('Semana ' + (wi + 1) + ' travada 🔒: nada muda nela (Gerar, Completar, Corrigir, rodízio, ponto, nem edição à mão). As outras semanas respeitam o que está nela.', true);
+  }
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest && ev.target.closest('#lockWeekBtn')) alternaTrava();
+});
 function render() {
   normalize();
+  restauraTravadas();
   migraFeriadosTexto();
   /* alguém volta de férias/atestado neste ciclo e ainda não foi perguntado o turno: pergunta (uma vez) */
   if (!perguntandoRetorno && !window.SEM_POPUP_RETORNO) setTimeout(() => perguntaRetornos(), 400);
@@ -1422,7 +1480,22 @@ function render() {
   document.getElementById('sectorLabel').textContent = 'PAINEL GERENCIAL · ' + name.toUpperCase();
   document.getElementById('mainTitle').textContent = 'Escala semanal · ' + name;
   document.getElementById('settingsTitle').textContent = 'Semana ' + (state.selectedWeek + 1);
-  document.getElementById('weekTitle').textContent = range() + ' · Semana ' + (state.selectedWeek + 1) + (semanaReal() ? ' · 🔒 realizada (conforme o ponto)' : '');
+  document.getElementById('weekTitle').textContent = range() + ' · Semana ' + (state.selectedWeek + 1) + (semanaReal() ? ' · 🔒 realizada (conforme o ponto)' : '') + (w.travada ? ' · 🔒 travada' : '');
+  {
+    let lb = document.getElementById('lockWeekBtn');
+    const h = document.getElementById('weekTitle');
+    if (!lb && h) {
+      lb = document.createElement('button');
+      lb.id = 'lockWeekBtn';
+      lb.type = 'button';
+      h.insertAdjacentElement('afterend', lb);
+    }
+    if (lb) {
+      lb.className = 'lock-week' + (w.travada ? ' on' : '');
+      lb.textContent = w.travada ? '🔒 Semana travada · destravar' : '🔓 Travar esta semana';
+      lb.title = w.travada ? 'Destravar: volta a poder mudar esta semana' : 'Travar: nada muda nesta semana (nem Gerar, Corrigir, rodízio ou ponto)';
+    }
+  }
   document.getElementById('activeEmployees').value = w.activeCount;
   document.getElementById('pdvCount').value = w.pdvCount;
   {
@@ -1502,7 +1575,7 @@ function renderWeekTabs() {
   document.getElementById('periodTabs').innerHTML = [0, 1, 2, 3]
     .map(
       (i) =>
-        `<button class="period-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button">Semana ${i + 1}${semanaReal(i) ? ' 🔒' : ''}<small>${range(i)}</small>${estadoSemana(i)}</button>`,
+        `<button class="period-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button">Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}<small>${range(i)}</small>${sector().weeks[i] && sector().weeks[i].travada ? '<em class="st st-trav">Travada</em>' : estadoSemana(i)}</button>`,
     )
     .join('');
   renderWeekSticky();
@@ -1527,7 +1600,7 @@ function renderWeekSticky() {
   bar.innerHTML =
     `<span class="ws-setor">${escape(SECTORS[state.selectedSector] || '')}</span><div class="ws-tabs">` +
     [0, 1, 2, 3]
-      .map((i) => `<button class="ws-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button"><b>Semana ${i + 1}${semanaReal(i) ? ' 🔒' : ''}</b><small>${range(i)}</small></button>`)
+      .map((i) => `<button class="ws-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button"><b>Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}</b><small>${range(i)}</small></button>`)
       .join('') +
     '</div>';
   if (bar.confere) bar.confere();
@@ -1946,7 +2019,7 @@ function corrigirSequencia(i, minWeek = 0) {
         w = weeks[wi],
         e = w && w.employees[i],
         dk = DAYS[t % 7][0];
-      if (!e || wi < minWeek || dk === 'domingo' || diaFeriado(dk, wi) || ausente(e, dk, wi) || w.realizada) continue;
+      if (!e || wi < minWeek || dk === 'domingo' || diaFeriado(dk, wi) || ausente(e, dk, wi) || w.realizada || w.travada) continue;
       state.selectedWeek = wi;
       const mov = e.offDays.filter((k) => ord(k) > t % 7 && !travada(e, k)).sort((x, y) => ord(y) - ord(x))[0];
       if (!mov) continue;
@@ -1976,7 +2049,7 @@ function corrigirSequencia(i, minWeek = 0) {
       wis.forEach((wi) => {
         const w = weeks[wi],
           e = w && w.employees[i];
-        if (!e || wi < minWeek || w.realizada) return;
+        if (!e || wi < minWeek || w.realizada || w.travada) return;
         state.selectedWeek = wi;
         e.offDays
           .filter((k) => !travada(e, k))
@@ -2197,7 +2270,8 @@ function corrigeTudo() {
       ps
         .flatMap((l, k) => l.map((x) => ({ ...x, k })))
         /* semana que veio do ponto não é mexida: o que aconteceu, aconteceu */
-        .filter((x) => x.fix && !(sector().weeks[x.k].realizada && (x.fix.k === 'folgas' || x.fix.k === 'domingo' || x.fix.k === 'restritas' || x.fix.k === 'postoVazio' || x.fix.k === 'interjornada')))
+        /* semana travada (cadeado) não recebe nenhuma correção */
+        .filter((x) => x.fix && !sector().weeks[x.k].travada && !(sector().weeks[x.k].realizada && (x.fix.k === 'folgas' || x.fix.k === 'domingo' || x.fix.k === 'restritas' || x.fix.k === 'postoVazio' || x.fix.k === 'interjornada')))
         .sort((x, y) => prio(x.fix.k) - prio(y.fix.k) || x.k - y.k)
         .forEach((x) => {
           const k = x.k;
@@ -2418,12 +2492,14 @@ async function replicate(kind) {
   sector().weeks.forEach((target, index) => {
     if (index === state.selectedWeek) return;
     if (soSeguintes && index < origem) return;
+    if (target.travada) return; /* semana travada (cadeado) não recebe cópia */
     normalizeWeek(target);
     if (kind === 'all') {
       sector().weeks[index] = clone(source);
       /* a cópia é escala planejada: não leva a marca de "veio do ponto" nem o plano antigo da semana de origem
          (senão, ao reaplicar o ponto, as semanas copiadas voltavam para o plano antigo e ficavam travadas) */
       delete sector().weeks[index].realizada;
+      delete sector().weeks[index].travada;
       delete sector().weeks[index].planoAntes;
       delete sector().weeks[index].realizadaLiberada;
       normalizeWeek(sector().weeks[index]);
@@ -2811,7 +2887,7 @@ function corrigirDomingos(base = 0) {
     let feito = false;
     for (let wi = weeks.length - 1; wi > base && !feito; wi--) {
       const w = weeks[wi];
-      if (!works(wi, p) || w.realizada) continue;
+      if (!works(wi, p) || w.realizada || w.travada) continue;
       if (!muito && !(works(wi - 1, p) || works(wi + 1, p))) continue;
       state.selectedWeek = wi;
       const sp = w.employees[p].station;
@@ -2843,7 +2919,7 @@ function corrigirDomingos(base = 0) {
       /* posto pequeno (ex.: Recepção com 2 pessoas): a colega também trabalha o domingo seguinte, então troca as DUAS semanas
          (sim/não): p folga neste domingo e trabalha o próximo; a colega trabalha neste e folga o próximo */
       const w2 = weeks[wi + 1];
-      if (!w2 || w2.realizada || works(wi + 1, p)) continue;
+      if (!w2 || w2.realizada || w2.travada || works(wi + 1, p)) continue;
       const livre = (q, k) => !ausente(weeks[k].employees[q], 'domingo', k) && !(weeks[k].employees[q].folgaFixa && weeks[k].employees[q].folgaFixa.includes('domingo')) && !closedDay('domingo', k);
       const par = [];
       for (let q = 0; q < n; q++) {
@@ -2883,7 +2959,7 @@ function corrigirDomingos(base = 0) {
         mexidas = [];
       for (let wi = base + 1; wi < weeks.length; wi++) {
         const w = weeks[wi];
-        if (w.realizada || closedDay('domingo', wi)) continue;
+        if (w.realizada || w.travada || closedDay('domingo', wi)) continue;
         const pode = (i) => {
           const e = w.employees[i];
           return e && doGrupo(i) && !ausente(e, 'domingo', wi) && !(e.folgaFixa && e.folgaFixa.includes('domingo')) && !(sp === null && hasPosts());
@@ -3021,9 +3097,11 @@ async function completarSemanas() {
   /* a base pode ter vindo do ponto: as semanas completadas são escala planejada, sem a marca "veio do ponto" nem o plano antigo
      (senão a tela restaurava o plano antigo da base nelas e os domingos sugeridos sumiam) */
   delete base.realizada;
+  delete base.travada;
   delete base.planoAntes;
   delete base.realizadaLiberada;
   depois.forEach((index) => {
+    if (weeks[index].travada) return; /* semana travada (cadeado) fica como está */
     weeks[index] = clone(base);
     normalizeWeek(weeks[index]);
     sortShifts(weeks[index]);
@@ -3270,7 +3348,7 @@ async function perguntaRetornos() {
       /* aplica na semana da volta e nas seguintes do mesmo bloco do rodízio (mensal: até o fim do ciclo) */
       sector().weeks.forEach((ww, k) => {
         if (k < r.wi || passoRod(k) !== passoRod(r.wi)) return;
-        if (k > r.wi && ww.realizada) return;
+        if (k > r.wi && (ww.realizada || ww.travada)) return;
         const me = ww.employees[r.i];
         if (!me || me.shift === alvo) return;
         const mesmo = (b) => (hasPosts() ? b.station === me.station : true) && b !== me && b.fixo === undefined && !retornaNaSemana(ww, b, k);
@@ -3316,8 +3394,8 @@ function applyPostPlan(silent, ext) {
   const notes = [];
   /* âncora: a 1ª semana (ou a última semana do ponto, se as primeiras vieram do ponto) não muda; as seguintes giram a partir dela */
   let anc = 0;
-  while (anc + 1 < weeks.length && weeks[anc + 1].realizada && weeks[anc].realizada) anc++;
-  const fora = !!(ext && ext.semana && !weeks[0].realizada);
+  while (anc + 1 < weeks.length && (weeks[anc + 1].realizada || weeks[anc + 1].travada) && (weeks[anc].realizada || weeks[anc].travada)) anc++;
+  const fora = !!(ext && ext.semana && !(weeks[0].realizada || weeks[0].travada));
   if (fora) anc = -1;
   const W0 = fora ? ext.semana : weeks[anc],
     ixA = periodIdx(W0),
@@ -3332,7 +3410,7 @@ function applyPostPlan(silent, ext) {
     },
     /* a semana-âncora fica como está se veio do ponto ou se já segue a regra; senão (1ª vez) recebe a regra também */
     mantemAnc = (k) => {
-      if (fora || W0.realizada || anc > 0) return true;
+      if (fora || W0.realizada || W0.travada || anc > 0) return true;
       const pessoas = W0.employees.filter((e) => e.station === k && !foraSemana(e, 0));
       if (!pessoas.length) return true;
       const atual = W0.shifts.map((_, i) => pessoas.filter((e) => e.shift === i).length);
@@ -3348,7 +3426,7 @@ function applyPostPlan(silent, ext) {
   const ancMantida = {};
   postKeys().forEach((k) => (ancMantida[k] = mantemAnc(k)));
   weeks.forEach((w, wi) => {
-    if (w.realizada) return;
+    if (w.realizada || w.travada) return;
     const ix = periodIdx(w),
       cnt = { cedo: 0, tarde: 0 };
     postKeys().forEach((k) => {
@@ -4253,6 +4331,7 @@ function melhoraSequencias(P, dias, wi, pode) {
 function rascAplicar() {
   const r = rascAtivo();
   if (!r) return toast('Nada para aplicar.', true);
+  if (week().travada) return toast('Semana ' + (state.selectedWeek + 1) + ' está travada 🔒: destrave para aplicar as folgas.');
   const err = rascErros();
   if (err.length) return toast('Erro: corrija antes de aplicar — ' + err[0]);
   const w = week(),
@@ -5087,6 +5166,12 @@ function renderCompliance() {
 document.addEventListener('change', async (event) => {
   const t = event.target,
     w = week();
+  /* semana travada (cadeado): não aceita edição da escala */
+  if (w.travada && t.closest && t.closest('#scheduleTable,.operator-card,#shiftsEditor,#sundaySchedule') && t.dataset.field !== 'name') {
+    toast('Semana ' + (state.selectedWeek + 1) + ' está travada 🔒. Para mudar, clique em "Semana travada · destravar".');
+    render();
+    return;
+  }
   /* semana já realizada (conforme o ponto): só altera com confirmação */
   if (w.realizada && semanaReal() && !w.realizadaLiberada && t.closest && t.closest('#scheduleTable,.operator-card,#shiftsEditor') && (t.dataset.employee !== undefined || t.dataset.shift !== undefined || t.dataset.sunday !== undefined || t.dataset.sunToggle !== undefined) && t.dataset.field !== 'name') {
     if (!(await askConfirm('Esta semana já aconteceu (conforme o ponto do relógio). Alterar mesmo assim? O que foi realizado deixa de valer nesta semana.'))) {

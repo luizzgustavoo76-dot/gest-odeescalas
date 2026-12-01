@@ -752,6 +752,7 @@
   function aplicaRealizado() {
     const sec = sector();
     sec.weeks.forEach((w, wi) => {
+      if (w.travada) return; /* semana travada (cadeado): o ponto fica guardado, mas a escala dela não muda */
       const S = iso(date('domingo', wi)),
         r = sec.realizado && sec.realizado[S];
       if (!r) {

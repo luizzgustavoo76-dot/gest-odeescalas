@@ -646,3 +646,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
+
+## Build 184 — Cadeado da semana
+- Botão **🔓 Travar esta semana** ao lado do título da semana. Semana travada: nada muda nela — Gerar, Completar, Copiar preenchimento, Corrigir (um ou todos), Aplicar rodízio, pop-up de volta de férias, ajuste de folgas por dia, importação do ponto e edição à mão (aparece aviso para destravar). As outras semanas são montadas respeitando o que está nela (domingos, dias seguidos, rodízio).
+- A aba mostra "Semana N 🔒" e a etiqueta "Travada"; o botão vira **🔒 Semana travada · destravar**.
+- Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
+- Novo teste `semana-travada.js`.

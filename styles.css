@@ -821,3 +821,6 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-row .fer-excluir { color: #b3261e; }
 .posto-top .posto-excluir { color: #b3261e; margin-left: 8px; font-size: 13px; }
 .dom-fixos { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fff4e5; color: #6b3d00; font-size: 14px; }
+.lock-week { margin: 6px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #c9d2e3; background: #fff; color: #173766; font-weight: 600; font-size: 14px; cursor: pointer; }
+.lock-week.on { background: #173766; color: #fff; border-color: #173766; }
+.st.st-trav { background: #173766; color: #fff; }
