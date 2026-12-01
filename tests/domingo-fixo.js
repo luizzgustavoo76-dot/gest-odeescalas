@@ -22,6 +22,9 @@ T('o domingo aparece como "folga fixa" travado',/folga fixa/.test(r.chip),r.chip
 // tentar colocar no domingo da semana 2
 const add=await A.evaluate(()=>{state.selectedWeek=1;render();let m='';const t0=window.toast;window.toast=x=>m=x;addSundayWorker(3);window.toast=t0;return {m,dom:sector().weeks[1].employees[3].sundayWork}});
 T('não deixa escalar no domingo (avisa o motivo)',!add.dom&&/folga fixa/.test(add.m),add.m);
+const pa=await A.evaluate(()=>{state.selectedWeek=1;render();return {opts:[...document.querySelectorAll('#addSunSel option')].map(o=>o.textContent).join('|'),nota:(document.querySelector('.dom-fixos')||{}).textContent||''}});
+T('no painel de adicionar ao domingo ela não aparece',!/Colaboradora 4/.test(pa.opts),pa.opts);
+T('embaixo aparece que o domingo dela é folga fixa',/Domingo é folga fixa.*Colaboradora 4/.test(pa.nota),pa.nota);
 // Gerar: ninguém coloca ela em domingo nenhum, e o mínimo do açougue continua com outras
 await A.evaluate(()=>{state.selectedWeek=0;render()});await A.click('.tab[data-tab="gen"]');await A.waitForTimeout(200);await A.click('#genRun');await A.waitForTimeout(300);
 if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(1500)}

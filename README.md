@@ -643,3 +643,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Agora, ao marcar "Folga fixa" numa semana em que a pessoa está de folga no domingo, o sistema pergunta se o **domingo também fica fixo** (não trabalha aos domingos). Com domingo fixo: sai dos domingos já escalados, o chip mostra "folga fixa" travado, ninguém consegue escalá-la no domingo (avisa o motivo) e Gerar, Completar, Corrigir e avançar ciclo escolhem outra pessoa do posto.
 - Sem domingo fixo, o domingo continua revezando normalmente (o chip não aparece mais travado à toa).
 - Novo teste `domingo-fixo.js`.
+
+## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
+- Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".

@@ -820,3 +820,4 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-row.fer-excl { opacity: .65; }
 .fer-row .fer-excluir { color: #b3261e; }
 .posto-top .posto-excluir { color: #b3261e; margin-left: 8px; font-size: 13px; }
+.dom-fixos { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fff4e5; color: #6b3d00; font-size: 14px; }
