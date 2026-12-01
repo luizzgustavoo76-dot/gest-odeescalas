@@ -4596,6 +4596,7 @@ const holiday = (d) => {
   const base = holidays(d.getFullYear())[iso(d)] || extraHoliday(d),
     ov = feriadoCfg(d);
   if (!ov) return base;
+  if (ov.tipo === 'excluido') return null; /* feriado nacional/estadual que a cidade não segue */
   if (ov.naoFeriado) return base;
   return { name: ov.nome || (base && base.name) || 'Feriado cadastrado', closed: ov.tipo === 'fechado' };
 };
@@ -4641,10 +4642,13 @@ function feriadosPanel() {
     linhas = feriadosDoPeriodo()
       .map(([k, { d, base }]) => {
         const ov = cfg[k] || {},
+          excl = ov.tipo === 'excluido',
           tipo = ov.tipo || (base && base.closed ? 'fechado' : 'normal'),
           nome = ov.nome || (base ? base.name : 'Horário especial'),
           dia = DAYS[d.getDay()][1].replace('.', '') + ' ' + short(d);
-        return `<div class="fer-row" data-fer-dia="${k}"><span class="fer-data"><b>${dia}</b> ${escape(nome)}${base ? '' : ov.naoFeriado ? ' <small>(não é feriado)</small>' : ' <small>(cadastrado)</small>'}</span><select data-fer-tipo="${k}" aria-label="Como a loja funciona em ${dia}"><option value="fechado" ${tipo === 'fechado' ? 'selected' : ''}>Loja fechada</option><option value="normal" ${tipo === 'normal' ? 'selected' : ''}>Horário normal</option><option value="especial" ${tipo === 'especial' ? 'selected' : ''}>Horário especial</option></select>${tipo === 'especial' ? `<label>abre <input type="time" data-fer-abre="${k}" value="${ov.abre || ''}" /></label><label>fecha <input type="time" data-fer-fecha="${k}" value="${ov.fecha || ''}" /></label>` : ''}${!base || cfg[k] ? `<button type="button" class="link-btn" data-fer-del="${k}" title="${base ? 'Voltar ao padrão' : 'Remover esta data'}">${base ? 'padrão' : 'remover'}</button>` : ''}</div>`;
+        if (excl)
+          return `<div class="fer-row fer-excl" data-fer-dia="${k}"><span class="fer-data"><b>${dia}</b> <s>${escape(nome)}</s> <small>(excluído: dia normal de trabalho)</small></span><button type="button" class="link-btn" data-fer-del="${k}" title="Voltar a ser feriado">Desfazer</button></div>`;
+        return `<div class="fer-row" data-fer-dia="${k}"><span class="fer-data"><b>${dia}</b> ${escape(nome)}${base ? '' : ov.naoFeriado ? ' <small>(não é feriado)</small>' : ' <small>(cadastrado)</small>'}</span><select data-fer-tipo="${k}" aria-label="Como a loja funciona em ${dia}"><option value="fechado" ${tipo === 'fechado' ? 'selected' : ''}>Loja fechada</option><option value="normal" ${tipo === 'normal' ? 'selected' : ''}>Horário normal</option><option value="especial" ${tipo === 'especial' ? 'selected' : ''}>Horário especial</option></select>${tipo === 'especial' ? `<label>abre <input type="time" data-fer-abre="${k}" value="${ov.abre || ''}" /></label><label>fecha <input type="time" data-fer-fecha="${k}" value="${ov.fecha || ''}" /></label>` : ''}${base && cfg[k] ? `<button type="button" class="link-btn" data-fer-del="${k}" title="Voltar ao padrão deste feriado">padrão</button>` : ''}<button type="button" class="link-btn fer-excluir" data-fer-excluir="${k}" title="${base ? 'A cidade não segue este feriado: vira dia normal de trabalho' : 'Apagar esta data da lista'}">Excluir</button></div>`;
       })
       .join('');
   return `<label>Feriados e horários especiais</label>
@@ -4673,12 +4677,34 @@ document.addEventListener('change', (ev) => {
   else if (t.dataset.ferFecha) setFeriado(t.dataset.ferFecha, { fecha: t.value });
 });
 document.addEventListener('click', (ev) => {
+  const ex = ev.target.closest && ev.target.closest('[data-fer-excluir]');
+  if (ex) {
+    const k = ex.dataset.ferExcluir,
+      d = new Date(k + 'T12:00:00'),
+      base = /^\d{4}-/.test(k) && holidays(d.getFullYear())[k],
+      f = { ...(state.settings.feriados || {}) };
+    if (base) f[k] = { tipo: 'excluido' };
+    else delete f[k];
+    state.settings.feriados = f;
+    render();
+    const fp = document.getElementById('feriadosPanel');
+    if (fp) fp.innerHTML = feriadosPanel();
+    toast(
+      base
+        ? base.name + ' (' + brData(k) + ') excluído: vira dia normal de trabalho. Dá para desfazer na lista.' + (base.closed ? ' Atenção: pela CCT dos mercados o comércio fica fechado nesse feriado.' : '')
+        : 'Data ' + brData(k) + ' apagada da lista.',
+      !(base && base.closed),
+    );
+    return;
+  }
   const del = ev.target.closest && ev.target.closest('[data-fer-del]');
   if (del) {
     const f = { ...(state.settings.feriados || {}) };
     delete f[del.dataset.ferDel];
     state.settings.feriados = f;
     render();
+    const fp = document.getElementById('feriadosPanel');
+    if (fp) fp.innerHTML = feriadosPanel();
     return;
   }
   if (ev.target.closest && ev.target.closest('#ferAdd')) {

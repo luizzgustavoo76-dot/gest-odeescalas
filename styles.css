@@ -817,3 +817,5 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-add input[type=text] { flex: 1 1 220px; }
 .pdv-inicio { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
 .pdv-inicio input { width: 80px; }
+.fer-row.fer-excl { opacity: .65; }
+.fer-row .fer-excluir { color: #b3261e; }

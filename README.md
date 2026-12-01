@@ -630,3 +630,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Aba Equipe (Frente de Caixa), ao lado de "PDVs disponíveis": **Número do 1º PDV**. Em São Pedro do Ivaí e Engenheiro Beltrão é 21: o PDV 1 aparece como 21, o 2 como 22… Por dentro continua 1, 2, 3, então rodízio, PDVs por turno, domingo e avisos funcionam igual. Vale para a conta toda (fica na configuração da conta).
 - Aparece com o número da loja na tabela, na lista de PDV, em PDVs de cada turno, PDVs no domingo, trocas de operadora, avisos de PDV repetido e na impressão.
 - Novo teste `pdv-numeracao.js`.
+
+## Build 180 — Excluir feriado
+- Quadro Feriados e horários especiais: botão **Excluir** em todas as datas. Data cadastrada: apaga da lista. Feriado nacional/estadual que a cidade não segue: deixa de ser feriado (dia normal de trabalho), fica na lista riscado com **Desfazer**. Ao excluir Natal, Ano-Novo, 1º de Maio ou Páscoa aparece o lembrete da CCT (comércio fechado).
