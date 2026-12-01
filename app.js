@@ -269,11 +269,21 @@ function gapOf(w) {
 function newSector() {
   return { weeks: [0, 1, 2, 3].map(newWeek) };
 }
+/* ciclo padrão do grupo: começa no domingo 06/12/2026 e segue de 4 em 4 semanas; conta nova já nasce no ciclo certo */
+const CICLO_PADRAO = '2026-12-06';
+function cicloPadraoAtual(hoje = new Date()) {
+  const base = new Date(CICLO_PADRAO + 'T12:00:00'),
+    dias = Math.floor((new Date(monday(hoje) + 'T12:00:00') - base) / 864e5);
+  if (dias <= 0) return CICLO_PADRAO;
+  const d = new Date(base);
+  d.setDate(d.getDate() + Math.floor(dias / 28) * 28);
+  return iso(d);
+}
 function newState() {
   return {
     selectedSector: 'frente-caixa',
     selectedWeek: 0,
-    baseMonday: monday(new Date()),
+    baseMonday: cicloPadraoAtual(),
     sectors: Object.fromEntries(Object.keys(SECTORS).map((k) => [k, newSector()])),
   };
 }

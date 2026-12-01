@@ -7,6 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(600);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{state.baseMonday=monday(new Date());render()}); // estes testes usam o ciclo da semana de hoje
 const W=ms=>A.waitForTimeout(ms);
 await A.evaluate(()=>{state.selectedSector='frente-caixa';state.selectedWeek=0;setActive(12);week().model='5x2';render()});
 await A.evaluate(()=>document.querySelector('[data-complete]').click());await W(2500);

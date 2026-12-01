@@ -618,3 +618,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Lista de erros avisa quem está com posto "Não definido" até escolher o posto na aba Equipe.
 - A importação por planilha já perguntava (setor que não existe → em qual colocar; posto que não existe → criar, colocar em outro ou "Não definido").
 - Novo teste `afd-novos-posto-setor.js`.
+
+## Build 177 — Ciclo padrão começa em 06/12/2026
+- Conta nova já nasce no ciclo do grupo: começa no domingo **06/12/2026** e segue de 4 em 4 semanas (03/01/2027, 31/01/2027…). Antes começava na semana do dia em que a conta era criada.
+- Contas existentes (exceto a do Luiz): ciclo ajustado para começar em 06/12/2026 direto no banco.
