@@ -20,6 +20,22 @@
     if(data&&data.erro)throw new Error(data.erro);
     return data;
   }
+  /* e-mail: tira espaços das pontas e caracteres invisíveis (vêm ao copiar do WhatsApp/Word) e diz exatamente o que está errado */
+  const limpaEmail=v=>String(v||'').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g,'').replace(/\u00A0/g,' ').trim().toLowerCase();
+  const problemaEmail=em=>{
+    if(!em)return 'Digite o e-mail.';
+    if(/\s/.test(em))return 'O e-mail tem espaço no meio ("'+em+'"). E-mail não pode ter espaço: confira com a pessoa como ele é escrito.';
+    if(/,/.test(em))return 'O e-mail tem vírgula ("'+em+'"). Troque a vírgula por ponto (ex.: gmail.com).';
+    const n=(em.match(/@/g)||[]).length;
+    if(!n)return 'Falta o @ no e-mail ("'+em+'").';
+    if(n>1)return 'O e-mail tem mais de um @ ("'+em+'").';
+    if(/[^a-z0-9.!#$%&'*+/=?^_`{|}~@-]/.test(em))return 'O e-mail tem acento, cedilha ou caractere especial ("'+em+'"). E-mail não aceita ç, ã, é etc.';
+    const [u,d]=em.split('@');
+    if(!u)return 'Falta o nome antes do @ ("'+em+'").';
+    if(!/\./.test(d||''))return 'Depois do @ falta o domínio completo ("'+em+'"), ex.: @gmail.com, @hotmail.com.';
+    if(/^\.|\.$|\.\./.test(u)||/^\.|\.$|\.\./.test(d))return 'O e-mail tem ponto no começo, no fim ou dois pontos seguidos ("'+em+'").';
+    return '';
+  };
   const aviso=(m,ok)=>{const e=ov.querySelector('#admMsg');e.textContent=m||'';e.dataset.ok=ok?'1':'';e.hidden=!m;if(m)e.scrollIntoView({block:'nearest'})};
   const setorHtml=s=>`<option value="" ${!s?'selected':''}>Todos os setores</option>`+SETORES.map(([k,n])=>`<option value="${k}" ${k===s?'selected':''}>${n}</option>`).join('');
   const niveisHtml=s=>NIVEIS.map(([id,n])=>`<option value="${id}" ${id===s?'selected':''}>${n}</option>`).join('');
@@ -208,7 +224,10 @@
     let ultimo=null;
     box.querySelector('#nvCriar').onclick=async ev=>{
       const b=ev.currentTarget;aviso('');
-      const corpo={acao:'criar',nome:box.querySelector('#nvNome').value,email:box.querySelector('#nvEmail').value,senha:box.querySelector('#nvSenha').value,papel:box.querySelector('#nvPapel').value,setor:box.querySelector('#nvPapel').value==='admin'?'':box.querySelector('#nvSetor').value,cidade:box.querySelector('#nvCidade').value};
+      const emL=limpaEmail(box.querySelector('#nvEmail').value),pe=problemaEmail(emL);
+      if(pe)return aviso(pe);
+      box.querySelector('#nvEmail').value=emL;
+      const corpo={acao:'criar',nome:box.querySelector('#nvNome').value,email:emL,senha:box.querySelector('#nvSenha').value,papel:box.querySelector('#nvPapel').value,setor:box.querySelector('#nvPapel').value==='admin'?'':box.querySelector('#nvSetor').value,cidade:box.querySelector('#nvCidade').value};
       b.disabled=true;b.textContent='Criando…';
       try{await chama(corpo);ultimo={e:corpo.email,s:corpo.senha};
         ['#nvNome','#nvEmail','#nvSenha'].forEach(s=>box.querySelector(s).value='');
@@ -233,6 +252,7 @@
       const rodar=async(corpo,ok)=>{btn.disabled=true;try{await chama(corpo);await carrega();aviso(ok,true)}catch(er){aviso(er.message);btn.disabled=false}};
       if(acao==='dados'){const nome=(c.querySelector('[data-f=nome]').value||'').trim()||c.querySelector('.adm-topo span').textContent.trim();fechaPainel();ctx.abrirComo(id,nome);return}
       if(acao==='abrir'){const d=c.querySelector('.adm-det');d.hidden=!d.hidden;d.hidden?abertos.delete(id):abertos.add(id);btn.textContent=d.hidden?'Editar ▾':'Fechar ▴';return}
+      if(acao==='salvar'){const emL=limpaEmail(c.querySelector('[data-f=email]').value),pe=emL?problemaEmail(emL):'';if(pe)return aviso(pe);c.querySelector('[data-f=email]').value=emL}
       if(acao==='salvar')return rodar({acao:'atualizar',id,email:(c.querySelector('[data-f=email]').value||'').trim(),nome:c.querySelector('[data-f=nome]').value,papel:c.querySelector('[data-f=papel]').value,setor:c.querySelector('[data-f=papel]').value==='admin'?'':c.querySelector('[data-f=setor]').value,cidade:c.querySelector('[data-f=cidade]').value},'Alterações salvas.'+((c.querySelector('[data-f=email]').value||'').trim().toLowerCase()!==String(c.dataset.email||'').toLowerCase()?' O e-mail mudou: a pessoa passa a entrar com o novo e-mail (a senha continua a mesma).':''));
       if(acao==='senha'){extra.hidden=false;extra.innerHTML='<div class="adm-campo"><label>Nova senha (mín. 6)</label><div class="adm-inl"><input class="adm-ns" type="text" autocomplete="off"><button type="button" class="button outline" data-a="gerar">Gerar</button></div></div><div class="adm-btns"><button type="button" class="button" data-a="senha-ok">Definir senha</button><button type="button" class="button outline" data-a="cancela">Cancelar</button></div>';extra.querySelector('input').focus();return}
       if(acao==='gerar'){extra.querySelector('.adm-ns').value=gerarSenha();return}

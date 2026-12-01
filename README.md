@@ -622,3 +622,6 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 177 — Ciclo padrão começa em 06/12/2026
 - Conta nova já nasce no ciclo do grupo: começa no domingo **06/12/2026** e segue de 4 em 4 semanas (03/01/2027, 31/01/2027…). Antes começava na semana do dia em que a conta era criada.
 - Contas existentes (exceto a do Luiz): ciclo ajustado para começar em 06/12/2026 direto no banco.
+
+## Build 178 — E-mail de usuário: limpa e diz o que está errado
+- Ao criar ou editar usuário (painel do administrador), o e-mail é limpo (espaços nas pontas e caracteres invisíveis que vêm ao copiar do WhatsApp/Word, letras minúsculas) e, se ainda estiver errado, aparece o motivo exato: espaço no meio, vírgula no lugar do ponto, falta o @, mais de um @, acento/cedilha, falta o ".com" depois do @, ponto no começo/fim. Antes aparecia só "E-mail inválido".
