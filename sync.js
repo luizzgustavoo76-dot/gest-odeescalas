@@ -311,6 +311,45 @@
     }).subscribe();
   }
 
+  /* ---------- quem mais está com o mesmo setor aberto (presença em tempo real) ---------- */
+  let pres=null,presKey=null,presSetor=null,presAlvo=null,presDesde=0;
+  const abaId=(()=>{try{let d=sessionStorage.getItem('escalas-aba');if(!d){d=Math.random().toString(36).slice(2,10);sessionStorage.setItem('escalas-aba',d)}return d}catch(e){return Math.random().toString(36).slice(2,10)}})();
+  const presInfo=()=>({uid:me.id,nome:(perfil&&perfil.nome)||me.email||'Alguém',setor:presSetor,desde:presDesde});
+  function presSai(){if(pres){try{pres.untrack&&pres.untrack()}catch(e){}try{sb.removeChannel(pres)}catch(e){}}pres=null;presAlvo=null;mostraOutros([])}
+  function presenca(){
+    if(!me||!alvo||!pronto){if(pres)presSai();return}
+    const setor=state.selectedSector;
+    if(pres&&presAlvo===alvo){
+      if(presSetor!==setor){presSetor=setor;presDesde=Date.now();try{pres.track(presInfo())}catch(e){}}
+      mostraOutros(outrosAqui());return;
+    }
+    if(pres)presSai();
+    presAlvo=alvo;presSetor=setor;presDesde=Date.now();presKey=me.id+':'+abaId;
+    try{pres=sb.channel('presenca-'+alvo,{config:{presence:{key:presKey}}})}catch(e){pres=null;return}
+    if(!pres||typeof pres.track!=='function'){pres=null;return}
+    pres.on('presence',{event:'sync'},()=>mostraOutros(outrosAqui())).subscribe(st=>{if(st==='SUBSCRIBED'&&pres)try{pres.track(presInfo())}catch(e){}});
+  }
+  function outrosAqui(){
+    let st={};try{st=pres&&pres.presenceState?pres.presenceState():{}}catch(e){}
+    const out=[],visto={};
+    Object.keys(st).forEach(k=>{if(k===presKey)return;(st[k]||[]).forEach(p=>{if(p&&p.setor===state.selectedSector&&!visto[k]){visto[k]=1;out.push(p)}})});
+    return out;
+  }
+  function mostraOutros(l){
+    let b=document.getElementById('outrosAviso');
+    if(!l.length){if(b)b.hidden=true;return}
+    if(!b){b=document.createElement('div');b.id='outrosAviso';b.className='outros-aviso';b.setAttribute('role','status');const m=document.querySelector('main');(m||document.body).insertBefore(b,(m||document.body).firstChild)}
+    const hh=t=>{const d=new Date(t||Date.now());return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+    const eu=l.filter(p=>p.uid===me.id),outros=l.filter(p=>p.uid!==me.id);
+    const nomes=[...new Set(outros.map(p=>p.nome))];
+    const partes=[];
+    if(nomes.length)partes.push('<b>'+nomes.map(n=>String(n).replace(/[<>&"]/g,'')).join(', ')+'</b> também '+(nomes.length>1?'estão':'está')+' com '+nomeSetor(state.selectedSector)+' aberto agora (desde '+hh(Math.min(...outros.map(p=>p.desde||Date.now())))+').');
+    if(eu.length)partes.push('Você também está com '+nomeSetor(state.selectedSector)+' aberto em outro aparelho ou aba.');
+    b.innerHTML='⚠️ '+partes.join(' ')+' O que um salvar aparece na hora para o outro. Combinem quem mexe em qual semana para um não desfazer o trabalho do outro.';
+    b.hidden=false;
+  }
+  setInterval(presenca,2000);
+
   /* ---------- salvar do app → nuvem (nada vai para o aparelho) ---------- */
   save=function(){anotaDesfazer();agendar()};
 
@@ -429,7 +468,7 @@
       if(data&&data.usuarios&&(dias===null||dias>7))warn(dias===null?'Você ainda não baixou nenhum backup. Abra Painel ADM → Backup.':'Faz '+Math.floor(dias)+' dias que você não baixa o backup. Abra Painel ADM → Backup.')}catch(e){}
   }
   function saiu(){
-    me=null;alvo=null;perfil=null;pronto=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
+    presSai();    me=null;alvo=null;perfil=null;pronto=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
     if(channel){sb.removeChannel(channel);channel=null}
     painel('login');status('Entre para ver as escalas','');
     avisaInat();

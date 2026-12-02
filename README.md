@@ -647,6 +647,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 193 — Aviso de duas pessoas no mesmo setor
+- Quando outra pessoa (ou você em outro aparelho/aba) está com o **mesmo setor da mesma conta** aberto, aparece no topo: "⚠️ Fulano também está com Frente de Caixa aberto agora (desde 14:05)…". Some sozinho quando a pessoa sai ou troca de setor. Usa a presença em tempo real do Supabase (não grava nada no banco).
+- Lembrete: o aviso de **versão nova** já existe desde as builds anteriores — botão verde "Nova versão! Atualizar?" no canto, conferido a cada minuto e quando o app volta para a tela; aba parada há mais de 30 s se atualiza sozinha.
+
 ## Build 192 — Lembrar meu e-mail
 - Tela de entrada com a opção **"Lembrar meu e-mail neste aparelho"**: marcada, o e-mail já vem preenchido na próxima vez. Só o e-mail fica guardado no aparelho (a senha não; para ela, use o "salvar senha" do próprio navegador/celular). Desmarcar apaga o e-mail guardado. Sair da conta não apaga.
 - "Esqueci minha senha" com cara de link na tela de entrada.
