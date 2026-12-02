@@ -1,0 +1,26 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const ctx=await b.newContext({viewport:{width:420,height:860}});const A=await ctx.newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await ctx.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await ctx.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(600);
+T('tela de entrada tem "Lembrar meu e-mail"',await A.isVisible('#loginLembrar'));
+T('vem desmarcado e com e-mail vazio',await A.evaluate(()=>!document.getElementById('loginLembrar').checked&&!document.getElementById('loginEmail').value));
+await A.fill('#loginEmail','gerente@loja.com');await A.check('#loginLembrar');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1200);
+T('não guarda a senha',await A.evaluate(()=>!Object.keys(localStorage).some(k=>localStorage.getItem(k)==='ok')));
+const B=await ctx.newPage();await B.goto(BASE+'/index.html?x=1');await B.evaluate(()=>{});await B.waitForTimeout(300);
+const salvo=await B.evaluate(()=>localStorage.getItem('escalas-email-salvo'));
+T('e-mail fica salvo no aparelho',salvo==='gerente@loja.com',salvo);
+// simula tela de entrada nova (sem sessão)
+const C=await (await b.newContext()).newPage();
+await C.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await C.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await C.addInitScript(()=>{try{localStorage.setItem('escalas-email-salvo','gerente@loja.com')}catch(e){}});
+await C.goto(BASE+'/index.html');await C.waitForTimeout(600);
+T('ao abrir, o e-mail já vem preenchido e marcado',await C.evaluate(()=>document.getElementById('loginEmail').value==='gerente@loja.com'&&document.getElementById('loginLembrar').checked));
+await C.uncheck('#loginLembrar');
+T('desmarcar apaga o e-mail salvo',await C.evaluate(()=>localStorage.getItem('escalas-email-salvo')===null));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

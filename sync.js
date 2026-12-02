@@ -20,7 +20,7 @@
   /* ---------- telas de bloqueio: login / carregando / erro ---------- */
   const ov=document.createElement('div');ov.id='loginOverlay';ov.hidden=false;
   ov.innerHTML=`
-   <form id="loginForm" class="login-card" autocomplete="on" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2>Gestão de Escalas</h2><p>Entre com seu e-mail e senha.</p><label>E-mail<input id="loginEmail" type="email" required autocomplete="username"></label><label>Senha<input id="loginPass" type="password" required autocomplete="current-password"></label><p id="loginErr" class="login-err" hidden></p><button class="button" type="submit" id="loginBtn">Entrar</button><button class="link-btn" type="button" id="loginReset">Esqueci minha senha</button></form>
+   <form id="loginForm" class="login-card" autocomplete="on" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2>Gestão de Escalas</h2><p>Entre com seu e-mail e senha.</p><label>E-mail<input id="loginEmail" type="email" required autocomplete="username"></label><label>Senha<input id="loginPass" type="password" required autocomplete="current-password"></label><label class="lembrar"><input id="loginLembrar" type="checkbox"> Lembrar meu e-mail neste aparelho</label><p id="loginErr" class="login-err" hidden></p><button class="button" type="submit" id="loginBtn">Entrar</button><button class="link-btn" type="button" id="loginReset">Esqueci minha senha</button></form>
    <form id="passForm" class="login-card" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2 id="passTitle">Nova senha</h2><p id="passDesc"></p><label>Nova senha (mín. 6 caracteres)<input id="passNova" type="password" required minlength="6" autocomplete="new-password"></label><label>Repita a nova senha<input id="passRep" type="password" required minlength="6" autocomplete="new-password"></label><p id="passErr" class="login-err" hidden></p><button class="button" type="submit" id="passBtn">Salvar nova senha</button><button class="link-btn" type="button" id="passCancel">Cancelar</button></form>
    <div id="loadCard" class="login-card"><img src="logo.png" alt="Bom Dia" class="login-logo"><h2>Carregando…</h2><p id="loadMsg">Buscando as escalas na nuvem.</p></div>
    <div id="errCard" class="login-card" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2 id="errTitle">Sem conexão</h2><p id="errMsg"></p><button class="button" type="button" id="errRetry">Tentar de novo</button><button class="link-btn" type="button" id="errOut">Sair</button></div>`;
@@ -50,8 +50,12 @@
   // cada conta tem os próprios dados; o administrador pode abrir e editar os de qualquer conta
 
   const traduz=m=>/invalid login/i.test(m)?'E-mail ou senha incorretos.':/email not confirmed/i.test(m)?'E-mail ainda não confirmado.':/rate limit|too many/i.test(m)?'Muitas tentativas. Aguarde um pouco.':'Não foi possível entrar: '+m;
+  /* lembrar o e-mail neste aparelho (só o e-mail; a senha fica por conta do navegador) */
+  try{const em=localStorage.getItem('escalas-email-salvo');if(em){$('loginEmail').value=em;$('loginLembrar').checked=true}}catch(e){}
+  const lembraEmail=()=>{try{const em=$('loginEmail').value.trim();if($('loginLembrar').checked&&em)localStorage.setItem('escalas-email-salvo',em);else localStorage.removeItem('escalas-email-salvo')}catch(e){}};
+  $('loginLembrar').addEventListener('change',lembraEmail);
   $('loginForm').addEventListener('submit',async ev=>{
-    ev.preventDefault();loginErr('');const b=$('loginBtn');b.disabled=true;b.textContent='Entrando…';
+    ev.preventDefault();loginErr('');lembraEmail();const b=$('loginBtn');b.disabled=true;b.textContent='Entrando…';
     try{localStorage.setItem('escalas-ultimo-uso',String(Date.now()))}catch(e){}
     const {error}=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPass').value});
     b.disabled=false;b.textContent='Entrar';if(error)loginErr(traduz(error.message));

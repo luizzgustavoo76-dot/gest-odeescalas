@@ -647,6 +647,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 192 — Lembrar meu e-mail
+- Tela de entrada com a opção **"Lembrar meu e-mail neste aparelho"**: marcada, o e-mail já vem preenchido na próxima vez. Só o e-mail fica guardado no aparelho (a senha não; para ela, use o "salvar senha" do próprio navegador/celular). Desmarcar apaga o e-mail guardado. Sair da conta não apaga.
+- "Esqueci minha senha" com cara de link na tela de entrada.
+
 ## Build 191 — 4 e 5 turnos sem bagunçar os horários; erro ao mudar o fechamento
 - **Mais turnos (4 ou 5)**: os turnos que já existem **não mudam** mais. O 1º turno novo fecha a loja (entrada mais tarde permitida, saindo no fechamento); os outros entram no meio do maior intervalo entre as entradas existentes (minutos redondos). A saída de todo turno novo é sempre entrada + jornada + 2h de almoço, mesmo com "saída automática" desligada. Antes, ao passar de 3 para 5 turnos, o app espalhava todos de novo (07:45, 08:35, 09:20…) e o último saía 1 minuto antes do fechamento.
 - **Erro ao mudar o fechamento** ("Cannot read properties of undefined (reading 'split')", conta do Fabiano, 02/12): os setores que não estão abertos ficam gravados sem almoço/saída e a correção da build 186 tentava ler esses horários. Agora completa antes de mexer, e um horário vazio não derruba mais a tela.
