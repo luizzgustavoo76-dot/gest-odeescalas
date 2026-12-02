@@ -42,14 +42,15 @@ T('fim do ciclo anterior conta na sequência (aviso "contando o fim do ciclo ant
 // voltar continua como antes
 await A.click('#cicloPrev');await A.waitForTimeout(600);
 T('voltar ao ciclo anterior funciona como antes',await A.evaluate(()=>state.baseMonday==='2026-11-22'));
-// com versão guardada do próximo ciclo: pergunta se abre a guardada ou gera de novo
-await A.evaluate(()=>{const s=sector();const c=s.ciclos.find(x=>x.inicio==='2026-12-20');c.semanas[1].employees[0].offDays=['sexta','sábado'];});
-await A.click('#cicloNext');await A.waitForTimeout(300);
-T('pergunta: abrir a guardada ou gerar de novo',!!(await A.$('[data-e="novo"]'))&&!!(await A.$('[data-e="guardada"]')));
-await A.click('[data-e="novo"]');await A.waitForTimeout(800);
-T('"Gerar de novo" refaz o ciclo acertado (sem folga no Natal)',await A.evaluate(()=>state.baseMonday==='2026-12-20'&&!sector().weeks[1].employees[0].offDays.includes('sexta')));
+// ciclo já feito (guardado): ▶ abre como está, sem perguntar e sem gerar de novo
+await A.evaluate(()=>{const s=sector();const c=s.ciclos.find(x=>x.inicio==='2026-12-20');c.semanas[1].employees[0].offDays=['sexta','sábado'];c.semanas[0].travada={em:'x',foto:null};});
+await A.click('#cicloNext');await A.waitForTimeout(600);
+T('▶ abre o ciclo guardado direto, sem opção de gerar de novo',!(await A.$('[data-e="novo"]'))&&await A.evaluate(()=>state.baseMonday==='2026-12-20'));
+T('o ciclo guardado volta exatamente como estava (folgas e cadeado)',await A.evaluate(()=>sector().weeks[1].employees[0].offDays.join()==='sexta,sábado'&&!!sector().weeks[0].travada));
+await A.evaluate(()=>{delete sector().weeks[0].travada});
+// "Avançar para o próximo ciclo" com o próximo já guardado também só abre
 await A.click('#cicloPrev');await A.waitForTimeout(600);
-await A.click('#cicloNext');await A.waitForTimeout(300);await A.click('[data-e="guardada"]');await A.waitForTimeout(600);
-T('"Abrir a versão guardada" abre o que estava guardado',await A.evaluate(()=>state.baseMonday==='2026-12-20'));
+await A.evaluate(()=>{document.querySelector('[data-tab="gen"]').click();document.getElementById('cicloAvancar').click()});await A.waitForTimeout(600);
+T('"Avançar" com o próximo ciclo já feito abre ele sem refazer',await A.evaluate(()=>state.baseMonday==='2026-12-20'&&sector().weeks[1].employees[0].offDays.join()==='sexta,sábado'));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

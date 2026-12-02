@@ -1003,6 +1003,9 @@ function semPontoPassado() {
   return lista;
 }
 async function pedeAvancarCiclo() {
+  /* o próximo ciclo já foi feito (está guardado): abre ele como está, não gera de novo */
+  const prox = addDias(state.baseMonday, 28);
+  if ((sector().ciclos || []).some((c) => c.inicio === prox)) return voltaCiclo(prox);
   const sem = semPontoPassado();
   const txt =
     'Avançar para o ciclo ' + cicloTxt(addDias(state.baseMonday, 28)) + '? O ciclo atual (' + cicloTxt(state.baseMonday) + ') fica guardado em todos os setores e os domingos seguem a sequência.' +
@@ -1013,23 +1016,16 @@ async function pedeAvancarCiclo() {
 async function cicloVai(dir) {
   const alvo = addDias(state.baseMonday, 28 * dir),
     guardado = (sector().ciclos || []).find((c) => c.inicio === alvo);
-  /* indo para frente com uma versão já guardada do próximo ciclo: pergunta se abre a guardada ou gera de novo continuando deste */
-  if (guardado && dir > 0) {
-    const q = new Date(guardado.guardado);
-    const r = await askEscolha(
-      'Já existe uma versão do ciclo ' + cicloTxt(alvo) + ' guardada em ' + short(q) + ' às ' + pad(q.getHours()) + ':' + pad(q.getMinutes()) + '. O que você quer fazer?',
-      [
-        ['novo', 'Gerar de novo, continuando deste ciclo'],
-        ['guardada', 'Abrir a versão guardada'],
-      ],
-    );
-    if (r === 'guardada') return voltaCiclo(alvo);
-    if (r !== 'novo') return;
-    Object.values(state.sectors).forEach((s) => s && s.ciclos && (s.ciclos = s.ciclos.filter((c) => c.inicio !== alvo)));
-    return avancaCiclo();
-  }
+  /* ciclo já feito (guardado): abre como está, sem gerar de novo — o que já foi feito, inclusive semanas travadas, não muda */
   if (guardado) return voltaCiclo(alvo);
   if (dir > 0 && !(sector().planos && sector().planos[alvo])) return pedeAvancarCiclo();
+  /* voltar para um ciclo que não existe: antes só trocava a data e o ciclo da tela passava a se chamar do ciclo anterior
+     (ao avançar de novo ele era guardado com a data errada e o ciclo era refeito, perdendo o cadeado). Agora não deixa. */
+  const temPlano = Object.values(state.sectors).some((x) => x && ((x.planos && x.planos[alvo]) || (x.realizado && Object.keys(x.realizado).length)));
+  if (dir < 0 && !temPlano) {
+    toast('Não existe ciclo anterior a ' + cicloTxt(state.baseMonday) + ' guardado. Para mudar a data de início do ciclo, use "Alterar a data".');
+    return;
+  }
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
   else state.baseMonday = alvo;
   state.selectedWeek = 0;
@@ -1060,6 +1056,7 @@ function avancaCiclo() {
       delete w.realizada;
       delete w.planoAntes;
       delete w.realizadaLiberada;
+      delete w.travada; /* o cadeado fica na semana do ciclo antigo (guardado); o ciclo novo nasce destravado */
     });
     /* domingos realmente trabalhados (ponto/AFD) valem mais que o plano para continuar o revezamento */
     const reais = JSON.parse(JSON.stringify(velhas));

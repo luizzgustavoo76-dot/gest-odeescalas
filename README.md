@@ -647,6 +647,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 188 — Ciclo já feito não muda; cadeado sobrevive à troca de ciclo
+- ▶ (ou "Avançar para o próximo ciclo") quando o próximo ciclo **já foi feito** e está guardado: abre ele exatamente como estava. Não existe mais a opção "Gerar de novo" — ciclo novo só é gerado quando ainda não existe.
+- ◀ para um ciclo que nunca existiu (sem ponto importado): não faz nada e avisa. Antes só trocava a data; ao avançar de novo, o ciclo da tela era guardado com a data errada e refeito do zero, perdendo o cadeado (caso do Odair, 02/12). Para mudar a data de início, use "Alterar a data".
+- O ciclo novo nasce destravado (o cadeado fica na semana do ciclo guardado); ir e voltar entre ciclos mantém as semanas travadas iguais.
+
 ## Build 187 — CCT de São Pedro do Ivaí (Ivaiporã e Região 2026/2027)
 - Contas com a cidade **São Pedro do Ivaí** (Painel ADM → cidade) usam a CCT dos Comerciários de Ivaiporã e Região 2026/2027, no lugar da de Campo Mourão. A etiqueta "CCT a confirmar" saiu.
 - **Feriados**: a CCT proíbe trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo (cl. 28) → todos vêm como loja fechada. Com acordo coletivo, marque Horário normal/especial na aba Regras (o app avisa).
