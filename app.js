@@ -42,6 +42,7 @@ const SUNDAY_POST_MIN = {
 /* Regras que o gestor pode mudar na aba "Regras" (ficam em state.settings, valem para a conta toda):
    - rules[setor].posts: postos ativos do setor; rules[setor].custom: postos criados pelo gestor;
    - rules[setor].noSameOff: postos cujas pessoas não devem folgar no mesmo dia;
+   - rules[setor].podeVazio: postos que podem ficar sem ninguém no dia (folga junta liberada);
    - avoidSaturday: as sugestões evitam folga no sábado (padrão: sim). */
 const regras = (s = state.selectedSector) => (state.settings && state.settings.rules && state.settings.rules[s]) || {};
 function todosPostos(s = state.selectedSector) {
@@ -61,6 +62,12 @@ function registraPostos() {
 const noSameOff = () => {
   const r = regras().noSameOff;
   return (Array.isArray(r) ? r : NO_SAME_OFF).filter((k) => postKeys().includes(k));
+};
+/* postos que podem ficar sem ninguém no mesmo dia (aba Regras → "Pode ficar sem ninguém no dia"), ex.: Depósito, Vigia, Administrativo com folga fixa junta:
+   não gera o alerta de posto vazio, e Gerar/Sugerir folgas não separam as folgas dessas pessoas */
+const podeVazio = (k) => {
+  const r = regras().podeVazio;
+  return Array.isArray(r) && r.includes(k) && postKeys().includes(k);
 };
 const evitaSabado = () => !(state.settings && state.settings.avoidSaturday === false);
 /* dias em que cada posto deve evitar folga (aba Regras): rules[setor].avoidDays[posto] = ['sábado', ...];
@@ -708,7 +715,7 @@ function postoVazioNoDia(wi) {
     out = [];
   postKeys().forEach((k) => {
     const mem = w.employees.filter((e) => e.station === k && !foraSemana(e, wi));
-    if (mem.length < 2) return;
+    if (mem.length < 2 || podeVazio(k)) return;
     DAYS.forEach((d) => {
       if (d[0] === 'domingo' || closedDay(d[0], wi)) return;
       if (mem.some((e) => worksOn(e, d[0], wi))) return;
@@ -2748,7 +2755,7 @@ function balanceOffs(w, chain) {
     const M = shiftMem[e.shift] || 0;
     if (M >= 2 && M - (cs + 1) < Math.ceil(M / 2)) c += 8000; // pelo menos metade do turno presente
     if (noSameOff().includes(e.station) && used['nso-' + d]) c += 5000; // Fiscal/Recepção (todos os postos marcados formam um grupo): mesmo dia só se não houver saída
-    if (hasPosts() && (postMem[e.station] || 0) >= 2 && (postCnt[e.station + '-' + d] || 0) + 1 >= postMem[e.station])
+    if (hasPosts() && !podeVazio(e.station) && (postMem[e.station] || 0) >= 2 && (postCnt[e.station + '-' + d] || 0) + 1 >= postMem[e.station])
       c += 8000; // nunca deixar o posto sem ninguém
     return c + picked.filter((x) => x === d).length * 9999;
   };
@@ -4360,6 +4367,7 @@ function rascAvisos() {
   const out = [];
   gruposFolga().forEach((x) =>
     diasUteis().forEach((d) => {
+      if (String(x.g).startsWith('pt:') && podeVazio(String(x.g).split(':')[1])) return;
       if ((r.g[x.g].v[d[0]] || 0) >= x.mem.length) out.push(x.rot + ' em ' + d[0] + ': ninguém trabalhando (vai faltar gente nesse dia).');
     }),
   );
@@ -4653,6 +4661,7 @@ function renderOffAnalysis() {
     );
   }
   posts.forEach((p) => {
+    if (podeVazio(p.k)) return; /* posto liberado para ficar sem ninguém (aba Regras) */
     if (p.mem.length === 1)
       obs.push(`<b>${POST_NAMES[p.k]}</b> tem só 1 colaboradora: na folga dela o posto fica sem ninguém.`);
     else {
@@ -5092,20 +5101,26 @@ function abreEscalaFeriado(isoD) {
       ['inteiro', 'Todos o dia inteiro', 'Todo mundo entra na abertura e sai junto; o almoço é escalonado em horários diferentes.'],
       ['livre', 'Personalizado', 'Monte os turnos como quiser, como na aba Turnos.'],
     ];
-    const turnosHtml = `<div class="fer-modos">${modos.map(([k, n, dsc]) => `<label class="fer-modo${rasc.modo === k ? ' on' : ''}"><input type="radio" name="ferModo" value="${k}" ${rasc.modo === k ? 'checked' : ''}><b>${n}</b><small>${dsc}</small></label>`).join('')}</div>${
+    /* mesmo visual da aba Turnos: modelo em botões (como 5x2/6x1) e um cartão por turno com Entrada, Saída, Saída para almoço e Retorno */
+    const turnosHtml = `<div class="setting-block fer-bloco"><label>Modelo de turno</label><div class="model-toggle fer-modos" role="radiogroup">${modos
+      .map(([k, n]) => `<label class="model-button fer-modo${rasc.modo === k ? ' active on' : ''}"><input type="radio" name="ferModo" value="${k}" ${rasc.modo === k ? 'checked' : ''}>${n}</label>`)
+      .join('')}</div><p class="helper">${modos.find((m) => m[0] === rasc.modo)[2]}</p>${
       rasc.modo === 'inteiro'
-        ? `<label class="fer-nalm">Horários de almoço (leque) <select id="ferNAlm">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${rasc.turnos.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+        ? `<label class="fer-nalm">Horários de almoço (leque)<select id="ferNAlm">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${rasc.turnos.length === n ? 'selected' : ''}>${n} horário${n > 1 ? 's' : ''}</option>`).join('')}</select></label>`
         : ''
-    }<div class="table-wrap"><table class="fer-ttab"><thead><tr><th>Turno</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Trabalho</th><th></th></tr></thead><tbody>${rasc.turnos
+    }</div><div class="fer-cards">${rasc.turnos
       .map((t, i) => {
-        const longo = mins(t.fim) - mins(t.ini) > 360;
-        return `<tr><td><input type="text" class="fer-tnome" data-ft="${i}" data-c="nome" value="${escape(t.nome)}"></td><td><input type="time" data-ft="${i}" data-c="ini" value="${t.ini}"></td><td>${
-          longo || t.alm ? `<input type="time" data-ft="${i}" data-c="alm" value="${t.alm || ''}"> <small>até ${t.alm ? time(mins(t.alm) + ALM_FER) : '—'}</small>` : '<small>sem almoço (até 6h)</small>'
-        }</td><td><input type="time" data-ft="${i}" data-c="fim" value="${t.fim}"></td><td>${hm(Math.max(0, turnoFerMin(t).trab))}</td><td>${rasc.turnos.length > 1 ? `<button type="button" class="link-btn" data-ft-del="${i}">remover</button>` : ''}</td></tr>${
-          probs[i].length ? `<tr class="fer-erro-l"><td colspan="6">${escape(t.nome)}: ${escape(probs[i].join('; '))}</td></tr>` : ''
-        }`;
+        const longo = mins(t.fim) - mins(t.ini) > 360,
+          comAlm = longo || t.alm;
+        return `<div class="shift-card fer-card${probs[i].length ? ' fer-card-erro' : ''}"><div class="fer-card-top"><input type="text" class="fer-tnome" data-ft="${i}" data-c="nome" value="${escape(t.nome)}" aria-label="Nome do turno">${
+          rasc.turnos.length > 1 ? `<button type="button" class="fer-card-del" data-ft-del="${i}" title="Remover este turno" aria-label="Remover ${escape(t.nome)}">✕</button>` : ''
+        }</div><div class="time-grid"><label>Entrada<input type="time" data-ft="${i}" data-c="ini" value="${t.ini}"></label><label>Saída<input type="time" data-ft="${i}" data-c="fim" value="${t.fim}"></label>${
+          comAlm
+            ? `<label>Saída para almoço<input type="time" data-ft="${i}" data-c="alm" value="${t.alm || ''}"></label><label>Retorno (+2h)<input type="time" value="${t.alm ? time(mins(t.alm) + ALM_FER) : ''}" disabled></label>`
+            : '<p class="helper fer-semalm" style="grid-column:1/-1">Até 6h de turno: sem almoço.</p>'
+        }</div><p class="helper">Trabalho: <b>${hm(Math.max(0, turnoFerMin(t).trab))}</b></p>${probs[i].length ? `<p class="fer-erro">${escape(probs[i].join('; '))}</p>` : ''}</div>`;
       })
-      .join('')}</tbody></table></div><button type="button" class="button outline" data-ft-add="1">+ Adicionar turno</button>`;
+      .join('')}<button type="button" class="fer-card-add" data-ft-add="1">+ Adicionar turno</button></div>`;
     const cob = coberturaFeriado(rasc);
     const pessoasHtml = `<p class="fer-cob"><b>Na loja por hora:</b> ${cob.map(([h, n]) => `<span class="${n < 2 ? 'baixo' : ''}">${h} ${n}</span>`).join(' ')}</p>${grupos
       .map(
@@ -7106,7 +7121,7 @@ function renderRegras() {
         nome = escape(POST_NAMES[k] || k);
       return `<div class="posto-card ${on ? '' : 'off'}"><div class="posto-top"><h4 class="posto-nome">${nome}${custom.includes(k) ? ' <small>(criado por você)</small>' : ''}</h4><label class="posto-uso"><input type="checkbox" data-rule-post="${k}" ${on ? 'checked' : ''} aria-label="Posto ${nome} em uso" /> Em uso</label><button type="button" class="link-btn posto-excluir" data-rule-del="${k}" title="Excluir o posto ${nome}">Excluir</button></div>${
         on
-          ? `<div class="posto-grid"><div class="posto-bloco"><span class="posto-rot">Mínimo no domingo</span>${postoMinimo(k)}</div><div class="posto-bloco"><span class="posto-rot">Folgas do posto</span><label class="posto-nso"><input type="checkbox" data-rule-nso="${k}" ${nso.includes(k) ? 'checked' : ''} aria-label="${nome} não folgam no mesmo dia" /> Não folgam no mesmo dia</label><span class="posto-rot sub">Evitar folga em</span><div class="rule-days">${dias
+          ? `<div class="posto-grid"><div class="posto-bloco"><span class="posto-rot">Mínimo no domingo</span>${postoMinimo(k)}</div><div class="posto-bloco"><span class="posto-rot">Folgas do posto</span><label class="posto-nso"><input type="checkbox" data-rule-nso="${k}" ${nso.includes(k) ? 'checked' : ''} aria-label="${nome} não folgam no mesmo dia" /> Não folgam no mesmo dia</label><label class="posto-nso"><input type="checkbox" data-rule-vazio="${k}" ${podeVazio(k) ? 'checked' : ''} aria-label="${nome} pode ficar sem ninguém no dia" /> Pode ficar sem ninguém no dia (folga junta)</label><span class="posto-rot sub">Evitar folga em</span><div class="rule-days">${dias
               .map((d) => `<label class="rule-day"><input type="checkbox" data-rule-avoid="${k}|${d[0]}" ${evitaDia(k, d[0]) ? 'checked' : ''} aria-label="${nome} evitar folga em ${d[0]}" />${d[1].replace('.', '')}</label>`)
               .join('')}</div></div></div>`
           : '<p class="helper">Posto fora de uso: some das listas até você reativar.</p>'
@@ -7117,7 +7132,7 @@ function renderRegras() {
     <div class="postos-grid">${cards}</div>
     <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button>${ocultos.length ? `<button type="button" class="link-btn" id="rulePostRestaura">Restaurar postos excluídos (${ocultos.map((k) => escape(POST_NAMES[k] || k)).join(', ')})</button>` : ''}</div>
     <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
-    <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
+    <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. <b>Pode ficar sem ninguém no dia</b> libera o posto para todos folgarem juntos (ex.: Depósito, Vigia, Administrativo com folga fixa no mesmo dia): some o alerta de posto vazio e o Gerar/Sugerir folgas não separa mais essas folgas. Para a folga não mudar, use a folga fixa (cadeado) de cada pessoa. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
 }
 /* quadro "Dias seguidos de trabalho" (aba Regras, entre os postos e o horário de fechamento) */
 function renderSeguidos() {
@@ -7164,6 +7179,14 @@ document.addEventListener(
         atual = new Set(noSameOff());
       t.checked ? atual.add(t.dataset.ruleNso) : atual.delete(t.dataset.ruleNso);
       r.noSameOff = [...atual];
+      if (t.checked && Array.isArray(r.podeVazio)) r.podeVazio = r.podeVazio.filter((x) => x !== t.dataset.ruleNso); /* as duas opções se excluem */
+    } else if (t.dataset.ruleVazio) {
+      const r = regraDoSetor(),
+        k = t.dataset.ruleVazio,
+        atual = new Set(Array.isArray(r.podeVazio) ? r.podeVazio : []);
+      t.checked ? atual.add(k) : atual.delete(k);
+      r.podeVazio = [...atual];
+      if (t.checked && noSameOff().includes(k)) r.noSameOff = noSameOff().filter((x) => x !== k);
     } else return;
     render();
   },
@@ -7234,6 +7257,7 @@ async function excluiPosto(k) {
   r2.posts = postKeys().filter((x) => x !== k);
   if (destino && !r2.posts.includes(destino)) r2.posts.push(destino);
   if (r2.noSameOff) r2.noSameOff = r2.noSameOff.filter((x) => x !== k);
+  if (r2.podeVazio) r2.podeVazio = r2.podeVazio.filter((x) => x !== k);
   if (r2.avoidDays) delete r2.avoidDays[k];
   const sec = sector();
   if (sec.sundayPostMin) delete sec.sundayPostMin[k];

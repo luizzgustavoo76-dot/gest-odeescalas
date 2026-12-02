@@ -647,6 +647,15 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 196 — Posto que pode ficar sem ninguém no dia (folga junta) e balão do feriado no padrão da aba Turnos
+- Aba **Regras**, em cada posto: nova opção **"Pode ficar sem ninguém no dia (folga junta)"**, ao lado de "Não folgam no mesmo dia". Serve para postos de apoio em que todos podem folgar juntos, como Depósito, Vigia, Administrativo e Financeiro.
+- Posto marcado: some o alerta "… sem [posto] o dia inteiro: … folgam no mesmo dia", o **Gerar** e o **Sugerir folgas** deixam de separar as folgas dessas pessoas e o resumo/rascunho de folgas não avisa mais que o posto fica sem ninguém.
+- Para a folga ficar sempre no mesmo dia, use a folga fixa (cadeado) de cada pessoa.
+- As duas opções se excluem: marcar "Não folgam no mesmo dia" desmarca "Pode ficar sem ninguém" no mesmo posto, e vice-versa.
+- Postos de atendimento (Caixa, Açougue, Padaria…) continuam com a regra de sempre; cada gerente marca só os postos da loja dele.
+- **Balão do feriado com o visual da aba Turnos**: o modelo (2 equipes / Todos o dia inteiro / Personalizado) virou botões iguais aos de 5x2/6x1, cada turno é um cartão como os da aba Turnos (Entrada, Saída, Saída para almoço, Retorno +2h e Trabalho), "✕" para remover, "+ Adicionar turno" como cartão tracejado, e os botões do rodapé ficaram maiores e alinhados (Cancelar à esquerda, Próximo e Salvar à direita).
+- Novo teste `posto-pode-vazio.js`.
+
 ## Build 195 — Balão do feriado com abas e modelos de turno (teste)
 - O balão "Escalar feriado" agora tem duas abas: **1. Turnos do feriado** e **2. Quem trabalha**.
 - Três modelos de turno: **2 equipes** (equipe da entrada e equipe da saída — até 12h de loja aberta, duas metades sem almoço; mais que isso, duas jornadas cheias com almoços em horários diferentes), **Todos o dia inteiro** (todos entram na abertura e saem juntos; almoço em leque de 1 a 4 horários, e cada pessoa nova vai para o horário com menos gente) e **Personalizado** (tabela de turnos como a aba Turnos: nome, entrada, almoço, saída, trabalho; "+ Adicionar turno").

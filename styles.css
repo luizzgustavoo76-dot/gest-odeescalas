@@ -857,3 +857,34 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-ttab input{width:auto;max-width:150px}.fer-tnome{min-width:130px}
 .fer-erro-l td{color:#b91c1c;font-size:.82rem;font-weight:600;border-top:0}
 .fer-cob{font-size:.85rem;line-height:1.8}.fer-cob span{display:inline-block;background:#eef4ff;border-radius:6px;padding:0 6px;margin:0 2px}.fer-cob span.baixo{background:#fee2e2;color:#991b1b}
+
+/* Build 196: balão do feriado com o mesmo visual da aba Turnos */
+.fer-box{max-width:760px;width:min(760px,94vw);padding:22px 24px}
+.fer-box input,.fer-box select{border:1px solid #cfd5de;border-radius:7px;background:#fff;padding:8px;font:inherit;font-size:13px;color:var(--ink)}
+.fer-box .fer-bloco{padding:6px 0 14px;margin:0;border-bottom:0}
+.fer-box .fer-modos{display:grid;grid-template-columns:repeat(3,1fr);margin:0;gap:4px}
+.fer-box .fer-modo{display:flex;align-items:center;justify-content:center;flex-direction:row;border:0;border-radius:6px;padding:10px 6px;font-size:13px;cursor:pointer;text-align:center}
+.fer-box .fer-modo.on{background:#fff;color:var(--red);box-shadow:0 1px 4px #d8dce1;border:0}
+.fer-box .fer-modo input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.fer-box .fer-modo:focus-within{outline:2px solid #e2b4b6;outline-offset:1px}
+.fer-box .fer-nalm{display:flex;gap:10px;align-items:center;margin:12px 0 0;font-weight:bold;font-size:13px}
+.fer-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.fer-cards .fer-card{margin:0;padding:12px;display:flex;flex-direction:column;gap:8px}
+.fer-card.fer-card-erro{border-left-color:var(--red);background:#fffafa}
+.fer-card-top{display:flex;gap:6px;align-items:center}
+.fer-card-top .fer-tnome{flex:1;min-width:0;border:1px solid transparent;background:transparent;color:var(--navy);font-weight:bold;font-size:13px;padding:5px 6px}
+.fer-card-top .fer-tnome:hover,.fer-card-top .fer-tnome:focus{border-color:#cfd5de;background:#fff}
+.fer-card-del{border:0;background:#f3f5f8;color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:12px;flex:none}
+.fer-card-del:hover{background:#fde8e8;color:var(--red)}
+.fer-cards .time-grid input{width:100%}
+.fer-cards .time-grid input:disabled{background:#f1f3f6;color:#697386}
+.fer-cards .fer-erro{margin:0;font-size:11px}
+.fer-card-add{border:2px dashed #e2b4b6;background:#fffafa;color:var(--red);border-radius:7px;font-weight:bold;font-size:13px;cursor:pointer;min-height:56px}
+.fer-card-add:hover{background:#fdeeee;border-color:var(--red)}
+.fer-box .ask-actions{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;flex-wrap:wrap;align-items:center}
+.fer-box .ask-actions .button{min-height:42px;padding:10px 18px;font-size:14px;border-radius:8px}
+.fer-box .ask-actions .button.outline{border:1.5px solid #ddb1b3}
+.fer-box .ask-actions [data-fx="0"]{margin-right:auto;border-color:var(--line);color:var(--muted)}
+.fer-box .ask-actions [data-fx="0"]:hover{color:var(--ink);background:var(--wash)}
+@media(max-width:620px){.fer-box{padding:16px}.fer-box .fer-modos{grid-template-columns:1fr}.fer-box .ask-actions .button{flex:1 1 100%}.fer-box .ask-actions [data-fx="0"]{margin-right:0}}
+.fer-box .fer-bloco>.helper{margin-top:8px}
