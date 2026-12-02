@@ -647,6 +647,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 189 — Período da semana no arquivo para imprimir
+- "Baixar para imprimir" agora salva com o setor e a semana no nome: `escala-frente-caixa_13-12-2026-a-19-12-2026.html` (antes era só `escala-frente-caixa.html`). O título da página impressa também mostra o período.
+
 ## Build 188 — Ciclo já feito não muda; cadeado sobrevive à troca de ciclo
 - ▶ (ou "Avançar para o próximo ciclo") quando o próximo ciclo **já foi feito** e está guardado: abre ele exatamente como estava. Não existe mais a opção "Gerar de novo" — ciclo novo só é gerado quando ainda não existe.
 - ◀ para um ciclo que nunca existiu (sem ponto importado): não faz nada e avisa. Antes só trocava a data; ao avançar de novo, o ciclo da tela era guardado com a data errada e refeito do zero, perdendo o cadeado (caso do Odair, 02/12). Para mudar a data de início, use "Alterar a data".
