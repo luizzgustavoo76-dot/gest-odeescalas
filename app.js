@@ -760,7 +760,7 @@ function interjornadaDomingo(wi) {
     const a = ant.employees[i];
     if (!e.sundayWork || ausente(e, 'domingo', wi) || !a || !worksOn(a, 'sábado', wi - 1) || !ant.shifts[a.shift]) return;
     const sai = mins(ant.shifts[a.shift].end),
-      ent = turnosDomingo() ? sundayPlan(w, e).st : entra,
+      ent = turnosDomingo(w) ? sundayPlan(w, e).st : entra,
       descanso = 1440 - sai + ent;
     if (descanso < 660) out.push({ e, i, wi, sai, entra: ent, descanso });
   });
@@ -781,7 +781,7 @@ function corrigeInterjornada(wi, i) {
       if (q === i || o.sundayWork || (hasPosts() && o.station !== e.station) || ausente(o, 'domingo', wi) || (o.folgaFixa && o.folgaFixa.includes('domingo'))) return false;
       if (trab(wi - 1, q) || trab(wi + 1, q)) return false;
       const a = ant.employees[q];
-      return !(a && worksOn(a, 'sábado', wi - 1) && 1440 - mins(ant.shifts[a.shift].end) + (turnosDomingo() ? sundayPlan(w, o).st : entra) < 660);
+      return !(a && worksOn(a, 'sábado', wi - 1) && 1440 - mins(ant.shifts[a.shift].end) + (turnosDomingo(w) ? sundayPlan(w, o).st : entra) < 660);
     });
   if (!cand.length) return false;
   const { o, q } = cand[0];
@@ -2878,9 +2878,9 @@ function normSunday(sd, model, wi) {
 }
 function sundayPlan(w, e) {
   /* vários turnos no domingo (teste): cada pessoa no turno dela */
-  const dt = e && turnosDomingo();
+  const dt = e && turnosDomingo(w);
   if (dt && dt.length) {
-    const t = dt[turnoDomDe(e.name)] || dt[0],
+    const t = dt[turnoDomDe(e.name, w)] || dt[0],
       m = turnoFerMin(t);
     return { st: m.a, en: m.b, len: m.b - m.a, brk: m.alm, work: m.trab, nome: t.nome };
   }
@@ -2896,19 +2896,27 @@ function sundayPlan(w, e) {
 }
 
 /* ===== Vários turnos no domingo (teste: só contas com settings.betaDomTurnos, ligado pelo administrador na aba Regras) =====
-   sector().domTurnos = [{ nome, ini, fim, alm }]; o turno de cada pessoa fica lembrado em sector().domTurnoPref[nome]
+   Turnos POR DOMINGO: semana.domTurnos = [{ nome, ini, fim, alm }] (o balão tem "Salvar e replicar nos próximos domingos").
+   Quem fica em cada turno: semana.domTurnoSel[nome]; se não escolheu nesse domingo, vale o último turno dela (sector().domTurnoPref[nome])
    (quem fez a manhã volta na manhã no próximo domingo). Sem turnos cadastrados, vale o horário único do domingo. */
 function betaDomTurnos() {
   return !!(state.settings && state.settings.betaDomTurnos === true);
 }
-function turnosDomingo() {
-  if (!betaDomTurnos()) return null;
-  const t = sector().domTurnos;
+function turnosDomingo(w = week()) {
+  if (!betaDomTurnos() || !w) return null;
+  const s = sector();
+  /* versão anterior guardava os turnos no setor (iguais em todos os domingos): passa para cada semana */
+  if (Array.isArray(s.domTurnos) && s.domTurnos.length) {
+    s.weeks.forEach((x) => !x.domTurnos && (x.domTurnos = JSON.parse(JSON.stringify(s.domTurnos))));
+    delete s.domTurnos;
+  }
+  const t = w.domTurnos;
   return Array.isArray(t) && t.length ? t : null;
 }
-function turnoDomDe(nome) {
-  const p = (sector().domTurnoPref || {})[nome],
-    n = (turnosDomingo() || []).length;
+function turnoDomDe(nome, w = week()) {
+  const n = (turnosDomingo(w) || []).length,
+    sel = w && w.domTurnoSel && w.domTurnoSel[nome],
+    p = Number.isInteger(sel) ? sel : (sector().domTurnoPref || {})[nome];
   return Number.isInteger(p) && p < n ? p : 0;
 }
 function seletorTurnoDom(e) {
@@ -2919,7 +2927,7 @@ function seletorTurnoDom(e) {
 }
 function lojaDomingo() {
   const sd = week().sunday || {};
-  const abre = Math.min(mins(sd.start || '07:00'), ...((sector().domTurnos || []).map((t) => mins(t.ini)))),
+  const abre = Math.min(mins(sd.start || '07:00'), ...((week().domTurnos || []).map((t) => mins(t.ini)))),
     fecha = mins(state.settings.sundayClose || sd.end || '13:00');
   return { abre, fecha };
 }
@@ -2968,9 +2976,9 @@ function modeloDomingo(modo, abre, fecha, nAlm = 3) {
 }
 function abreTurnosDomingo() {
   const loja0 = lojaDomingo(),
-    atual = sector().domTurnos;
+    atual = turnosDomingo();
   const rasc = {
-    modo: sector().domModo || (atual && atual.length ? 'livre' : 'um'),
+    modo: week().domModo || (atual && atual.length ? 'livre' : 'um'),
     abre: atual && atual.length ? Math.min(...atual.map((t) => mins(t.ini))) : loja0.abre,
     turnos: atual && atual.length ? JSON.parse(JSON.stringify(atual)) : modeloDomingo('um', loja0.abre, loja0.fecha),
   };
@@ -2987,7 +2995,7 @@ function abreTurnosDomingo() {
         ['inteiro', 'Todos o dia inteiro', 'Mesmo horário, com almoço escalonado em horários diferentes.'],
         ['livre', 'Personalizado', 'Monte os turnos como quiser (até meio-dia, dia inteiro…).'],
       ];
-    box.innerHTML = `<h3>Turnos do domingo · ${escape(SECTORS[state.selectedSector])}</h3><p class="helper">Abertura <input type="time" id="domAbre" value="${time(rasc.abre)}"> · fechamento ${time(fecha)} (aba Regras). Até 6h: sem almoço; mais de 6h: almoço de 2h. Vale para todos os domingos do setor; no painel "Escala de domingo" você escolhe o turno de cada pessoa (fica lembrado).</p>
+    box.innerHTML = `<h3>Turnos do domingo ${short(date('domingo'))} · ${escape(SECTORS[state.selectedSector])}</h3><p class="helper">Abertura <input type="time" id="domAbre" value="${time(rasc.abre)}"> · fechamento ${time(fecha)} (aba Regras). Até 6h: sem almoço; mais de 6h: almoço de 2h. Vale para este domingo; use "Salvar e replicar" para levar os mesmos turnos aos próximos domingos. Quem fica em cada turno você escolhe no painel "Escala de domingo" de cada semana.</p>
 <div class="setting-block fer-bloco"><label>Modelo de turno</label><div class="model-toggle fer-modos" role="radiogroup">${modos.map(([k, n]) => `<label class="model-button fer-modo${rasc.modo === k ? ' active on' : ''}"><input type="radio" name="domModo" value="${k}" ${rasc.modo === k ? 'checked' : ''}>${n}</label>`).join('')}</div><p class="helper">${modos.find((m) => m[0] === rasc.modo)[2]}</p></div>
 ${rasc.modo === 'inteiro' ? `<label class="fer-nalm">Horários de almoço (leque) <select id="domNAlm">${[1, 2, 3, 4].map((n) => `<option ${rasc.turnos.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
 <div class="fer-cards">${rasc.turnos
@@ -3002,7 +3010,7 @@ ${rasc.modo === 'inteiro' ? `<label class="fer-nalm">Horários de almoço (leque
         }</div><p class="helper">Trabalho: <b>${hm(Math.max(0, turnoFerMin(t).trab))}</b></p>${probs[i].length ? `<p class="fer-erro">${escape(probs[i].join('; '))}</p>` : ''}</div>`;
       })
       .join('')}<button type="button" class="fer-card-add" data-dt-add="1">+ Adicionar turno</button></div>
-<div class="ask-actions"><button type="button" class="button outline" data-dx="0">Cancelar</button>${atual && atual.length ? '<button type="button" class="button outline" data-dx="limpa">Voltar a um horário só</button>' : ''}<button type="button" class="button" data-dx="1">Salvar turnos do domingo</button></div><p class="fer-msg" role="alert"></p>`;
+<div class="ask-actions"><button type="button" class="button outline" data-dx="0">Cancelar</button>${atual && atual.length ? '<button type="button" class="button outline" data-dx="limpa">Voltar a um horário só neste domingo</button>' : ''}<button type="button" class="button outline" data-dx="1">Salvar só neste domingo</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button type="button" class="button" data-dx="rep">Salvar e replicar nos próximos domingos</button>' : ''}</div><p class="fer-msg" role="alert"></p>`;
   };
   const gera = (n) => (rasc.turnos = rasc.modo === 'livre' ? rasc.turnos : modeloDomingo(rasc.modo, rasc.abre, fecha, n));
   box.addEventListener('change', (ev) => {
@@ -3039,19 +3047,32 @@ ${rasc.modo === 'inteiro' ? `<label class="fer-nalm">Horários de almoço (leque
       desenha();
     } else if (b.dataset.dx === '0') ov.remove();
     else if (b.dataset.dx === 'limpa') {
-      delete sector().domTurnos;
-      delete sector().domModo;
+      delete week().domTurnos;
+      delete week().domModo;
+      delete week().domTurnoSel;
       ov.remove();
       render();
       toast('Domingo voltou a ter um horário só.', true);
-    } else if (b.dataset.dx === '1') {
+    } else if (b.dataset.dx === '1' || b.dataset.dx === 'rep') {
       const pt = rasc.turnos.map(problemasTurnoDom).findIndex((p) => p.length);
       if (pt >= 0) return (box.querySelector('.fer-msg').textContent = 'Acerte o turno "' + rasc.turnos[pt].nome + '" antes de salvar.');
-      sector().domTurnos = rasc.turnos;
-      sector().domModo = rasc.modo;
+      const wi0 = state.selectedWeek,
+        alvo = sector().weeks
+          .map((x, k) => [x, k])
+          .filter(([x, k]) => k === wi0 || (b.dataset.dx === 'rep' && k > wi0 && !x.travada && !x.realizada));
+      alvo.forEach(([x]) => {
+        x.domTurnos = JSON.parse(JSON.stringify(rasc.turnos));
+        x.domModo = rasc.modo;
+        if (x !== week()) delete x.domTurnoSel; /* replica só os turnos: quem fica em cada um você escolhe em cada domingo */
+      });
       ov.remove();
       render();
-      toast('Turnos do domingo salvos (' + rasc.turnos.length + '). Escolha o turno de cada pessoa no painel "Escala de domingo".', true);
+      toast(
+        b.dataset.dx === 'rep'
+          ? 'Turnos do domingo salvos neste domingo e replicados em mais ' + (alvo.length - 1) + ' domingo(s). Escolha o turno de cada pessoa no painel "Escala de domingo" de cada semana.'
+          : 'Turnos salvos só para o domingo ' + short(date('domingo')) + '.',
+        true,
+      );
     }
   });
   desenha();
@@ -3066,6 +3087,9 @@ document.addEventListener('change', (ev) => {
   const s = sector();
   s.domTurnoPref = s.domTurnoPref || {};
   s.domTurnoPref[t.dataset.domTurno] = +t.value;
+  const w = week();
+  w.domTurnoSel = w.domTurnoSel || {};
+  w.domTurnoSel[t.dataset.domTurno] = +t.value;
   render();
 });
 function sundayCard() {
@@ -3074,7 +3098,7 @@ function sundayCard() {
     full = sd.mode === 'dia';
   return (
     (betaDomTurnos()
-      ? `<div class="shift-card sunday-card dom-multi"><h3>Domingo · vários turnos (teste)</h3>${turnosDomingo() ? `<p>${turnosDomingo().map((t) => `<b>${escape(t.nome)}</b> ${t.ini}–${t.fim}${t.alm ? ' (almoço ' + t.alm + ')' : ''}`).join('<br>')}</p>` : '<p class="helper">Hoje o domingo tem um horário só (abaixo).</p>'}<button type="button" class="button outline" data-dom-turnos="1">${turnosDomingo() ? 'Editar turnos do domingo' : 'Usar vários turnos no domingo'}</button></div>`
+      ? `<div class="shift-card sunday-card dom-multi"><h3>Domingo ${short(date('domingo')).slice(0, 5)} · vários turnos (teste)</h3>${turnosDomingo() ? `<p>${turnosDomingo().map((t) => `<b>${escape(t.nome)}</b> ${t.ini}–${t.fim}${t.alm ? ' (almoço ' + t.alm + ')' : ''}`).join('<br>')}</p>` : '<p class="helper">Hoje o domingo tem um horário só (abaixo).</p>'}<button type="button" class="button outline" data-dom-turnos="1">${turnosDomingo() ? 'Editar turnos deste domingo' : 'Usar vários turnos neste domingo'}</button></div>`
       : '') +
     `<div class="shift-card sunday-card"${turnosDomingo() ? ' hidden' : ''}><h3>Domingo</h3><div class="time-grid"><label style="grid-column:1/-1">Tipo de domingo<select data-sunday="mode"><option value="meio" ${full ? '' : 'selected'}>Até o meio-dia (direto, sem intervalo)</option><option value="dia" ${full ? 'selected' : ''}>Dia todo (com almoço)</option></select></label>` +
     (full
@@ -7016,7 +7040,7 @@ function addBars() {
       fixos = w.employees.filter((e) => semDomingo(e) && !foraSemana(e, wi));
     sd.insertAdjacentHTML(
       'beforeend',
-      `<div class="add-bar" id="addSunBar"><label>Colaboradora <select id="addSunSel">${ok.map((x) => `<option value="${x.i}">${escape(x.e.name)}${hasPosts() ? ' · ' + (POST_NAMES[x.e.station] || '') : ''}</option>`).join('') || '<option value="">Nenhuma disponível</option>'}${no.length ? '<optgroup label="Não podem (regras de domingo)">' + no.map((x) => `<option disabled>${escape(x.e.name)} — ${x.r}</option>`).join('') + '</optgroup>' : ''}</select></label><button class="button outline" id="addSunBtn" type="button" ${ok.length ? '' : 'disabled'}>+ Adicionar ao domingo</button><small>Só colaboradoras já cadastradas, respeitando as regras de domingo.</small></div>${
+      `<div class="add-bar" id="addSunBar"><label>Colaboradora <select id="addSunSel">${ok.map((x) => `<option value="${x.i}">${escape(x.e.name)}${hasPosts() ? ' · ' + (POST_NAMES[x.e.station] || '') : ''}</option>`).join('') || '<option value="">Nenhuma disponível</option>'}${no.length ? '<optgroup label="Não podem (regras de domingo)">' + no.map((x) => `<option disabled>${escape(x.e.name)} — ${x.r}</option>`).join('') + '</optgroup>' : ''}</select></label>${(turnosDomingo() || []).length > 1 ? `<label>Turno <select id="addSunTurno">${turnosDomingo().map((t, k) => `<option value="${k}">${escape(t.nome)} · ${t.ini}–${t.fim}</option>`).join('')}</select></label>` : ''}<button class="button outline" id="addSunBtn" type="button" ${ok.length ? '' : 'disabled'}>+ Adicionar ao domingo</button>${betaDomTurnos() ? `<button class="button outline" type="button" data-dom-turnos="1">${turnosDomingo() ? 'Turnos deste domingo' : 'Usar vários turnos neste domingo'}</button>` : ''}<small>Só colaboradoras já cadastradas, respeitando as regras de domingo.</small></div>${
         fixos.length
           ? `<p class="dom-fixos">🔒 <b>Domingo é folga fixa</b> (não entram no domingo e o gerador não escala): ${fixos.map((e) => escape(formataNome(e.name)) + (hasPosts() ? ' · ' + escape(POST_NAMES[e.station] || '') : '')).join(', ')}. Para liberar, desmarque "Folga fixa" na linha da pessoa.</p>`
           : ''
@@ -7196,7 +7220,20 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest && e.target.closest('#addSunBtn')) {
-    const v = document.getElementById('addSunSel').value;
+    const v = document.getElementById('addSunSel').value,
+      tSel = document.getElementById('addSunTurno');
+    if (v !== '' && tSel) {
+      /* turno escolhido na hora de adicionar (vários turnos no domingo) */
+      const w = week(),
+        nome = w.employees[+v] && w.employees[+v].name,
+        sec = sector();
+      if (nome) {
+        w.domTurnoSel = w.domTurnoSel || {};
+        w.domTurnoSel[nome] = +tSel.value;
+        sec.domTurnoPref = sec.domTurnoPref || {};
+        sec.domTurnoPref[nome] = +tSel.value;
+      }
+    }
     if (v !== '') addSundayWorker(+v);
   }
 });

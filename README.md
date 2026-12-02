@@ -728,6 +728,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 201 — Turnos de domingo por domingo, com "replicar"
+- Os turnos de domingo agora são **de cada domingo**: o balão "Turnos do domingo dd/mm" tem **"Salvar só neste domingo"** e **"Salvar e replicar nos próximos domingos"** (copia só os turnos para os domingos seguintes do ciclo; semanas travadas e realizadas não mudam). Quem fica em cada turno continua sendo escolhido em cada domingo (já vem no último turno da pessoa).
+- Painel "Escala de domingo" (pré-visualização): seletor de turno em cada pessoa, **escolha do turno ao "Adicionar ao domingo"** e botão "Turnos deste domingo" para editar sem ir à aba Turnos.
+- Quem já tinha turnos de domingo no setor (build 200) recebe os mesmos turnos em cada semana automaticamente.
+
 ## Build 200 — Vários turnos no domingo (teste, só na conta em que o administrador ligar)
 - Ligado só na conta em que o administrador marcar (Regras → Feriados → "Teste (só administrador): vários turnos no domingo nesta conta"). Aí a aba Turnos ganha o cartão **"Domingo · vários turnos"** → "Usar vários turnos no domingo".
 - Balão igual ao do feriado: abertura do domingo + modelos **Um turno só**, **2 equipes** (manhã/tarde ou abertura/fechamento), **Todos o dia inteiro** (almoço em leque) e **Personalizado** (até meio-dia sem almoço, dia inteiro com almoço; "+ Adicionar turno"). Fechamento = horário de domingo da aba Regras.

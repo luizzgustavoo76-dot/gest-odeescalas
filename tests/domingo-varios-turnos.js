@@ -17,20 +17,30 @@ await A.evaluate(()=>{const a=document.getElementById('domAbre');a.value='07:00'
 await A.evaluate(()=>{const r=document.querySelector('input[name=domModo][value=duas]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
 const nomes=await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.value));
 T('"2 equipes" no domingo cria dois turnos',nomes.length===2,JSON.stringify(nomes));
-await A.click('.fer-box [data-dx="1"]');await A.waitForTimeout(400);
-T('turnos do domingo salvos no setor',await A.evaluate(()=>sector().domTurnos.length===2));
+await A.click('.fer-box [data-dx="rep"]');await A.waitForTimeout(400);
+T('salvar e replicar: turnos neste domingo e nos próximos',await A.evaluate(()=>{const w=sector().weeks;return w[1].domTurnos.length===2&&w[2].domTurnos.length===2&&w[3].domTurnos.length===2&&!w[0].domTurnos}));
+// domingo da semana 4 com turnos próprios, sem mexer nos outros
+await A.evaluate(()=>{state.selectedWeek=3;render()});await A.click('[data-dom-turnos]');await A.waitForTimeout(300);
+await A.evaluate(()=>{const r=document.querySelector('input[name=domModo][value=um]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
+await A.click('.fer-box [data-dx="1"]');await A.waitForTimeout(300);
+T('salvar só neste domingo não mexe nos outros',await A.evaluate(()=>{const w=sector().weeks;return w[3].domTurnos.length===1&&w[1].domTurnos.length===2&&w[2].domTurnos.length===2}));
+await A.evaluate(()=>{state.selectedWeek=1;render()});
 // escala de domingo: seletor por pessoa
 await A.evaluate(()=>{const w=week();w.employees.slice(0,4).forEach(e=>{e.sundayWork=true});render()});await A.waitForTimeout(300);
 T('painel do domingo tem seletor de turno por pessoa',await A.evaluate(()=>document.querySelectorAll('#sundaySchedule select.dom-turno').length===4));
 const n2=await A.evaluate(()=>week().employees[1].name);
 await A.evaluate((n)=>{const s=document.querySelector('#sundaySchedule select[data-dom-turno="'+n+'"]');s.value='1';s.dispatchEvent(new Event('change',{bubbles:true}))},n2);await A.waitForTimeout(300);
-const pl=await A.evaluate((n)=>{const e=week().employees.find(x=>x.name===n);const t=sector().domTurnos[1];return [sundayPlan(week(),e).st===mins(t.ini),turnoDomDe(n)]},n2);
+const pl=await A.evaluate((n)=>{const e=week().employees.find(x=>x.name===n);const t=week().domTurnos[1];return [sundayPlan(week(),e).st===mins(t.ini),turnoDomDe(n)]},n2);
 T('trocar o turno muda entrada/saída da pessoa',pl[0]&&pl[1]===1,JSON.stringify(pl));
-T('turno fica lembrado nos outros domingos',await A.evaluate((n)=>{state.selectedWeek=3;render();const r=turnoDomDe(n)===1;state.selectedWeek=1;render();return r},n2));
-T('cobertura do domingo usa o turno de cada uma',await A.evaluate((n)=>{const t=sector().domTurnos;const e=week().employees.find(x=>x.name===n);const d=DAYS[0];return active(e,d,t[1].ini)&&!active(e,d,time(mins(t[0].ini)))},n2));
-T('WhatsApp separa o domingo por turno',await A.evaluate(()=>{const t=textoWhats();return sector().domTurnos.every(x=>t.includes(x.nome))}));
+T('painel do domingo tem o botão dos turnos deste domingo',await A.evaluate(()=>!!document.querySelector('#sundaySchedule [data-dom-turnos]')));
+const add=await A.evaluate(()=>{const s=document.getElementById('addSunSel'),t=document.getElementById('addSunTurno');if(!s||!t)return 'sem seletor';const i=+s.value;const n=week().employees[i].name;t.value='1';document.getElementById('addSunBtn').click();return [week().employees[i].sundayWork,turnoDomDe(n)].join()});
+T('adicionar ao domingo já escolhendo o turno',add==='true,1',add);
+T('turno fica lembrado no próximo domingo',await A.evaluate((n)=>{state.selectedWeek=2;render();const r=turnoDomDe(n)===1;state.selectedWeek=1;render();return r},n2));
+T('versão antiga (turnos no setor) passa para cada semana',await A.evaluate(()=>{const s=sector();const bk=s.weeks.map(w=>w.domTurnos);s.weeks.forEach(w=>delete w.domTurnos);s.domTurnos=[{nome:'X',ini:'08:00',fim:'12:00',alm:''}];const ok=turnosDomingo()[0].nome==='X'&&!s.domTurnos&&s.weeks.every(w=>w.domTurnos&&w.domTurnos[0].nome==='X');s.weeks.forEach((w,i)=>w.domTurnos=bk[i]);render();return ok}));
+T('cobertura do domingo usa o turno de cada uma',await A.evaluate((n)=>{const t=week().domTurnos;const e=week().employees.find(x=>x.name===n);const d=DAYS[0];return active(e,d,t[1].ini)&&!active(e,d,time(mins(t[0].ini)))},n2));
+T('WhatsApp separa o domingo por turno',await A.evaluate(()=>{const t=textoWhats();return week().domTurnos.every(x=>t.includes(x.nome))}));
 // voltar a um horário só
 await A.click('[data-dom-turnos]');await A.waitForTimeout(300);await A.click('.fer-box [data-dx="limpa"]');await A.waitForTimeout(300);
-T('"Voltar a um horário só" restaura o domingo de antes',await A.evaluate(()=>!sector().domTurnos&&!document.querySelector('#sundaySchedule select.dom-turno')));
+T('"Voltar a um horário só neste domingo" restaura o domingo de antes',await A.evaluate(()=>!week().domTurnos&&!document.querySelector('#sundaySchedule select.dom-turno')));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
