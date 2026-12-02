@@ -728,6 +728,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 200 — Vários turnos no domingo (teste, só na conta em que o administrador ligar)
+- Ligado só na conta em que o administrador marcar (Regras → Feriados → "Teste (só administrador): vários turnos no domingo nesta conta"). Aí a aba Turnos ganha o cartão **"Domingo · vários turnos"** → "Usar vários turnos no domingo".
+- Balão igual ao do feriado: abertura do domingo + modelos **Um turno só**, **2 equipes** (manhã/tarde ou abertura/fechamento), **Todos o dia inteiro** (almoço em leque) e **Personalizado** (até meio-dia sem almoço, dia inteiro com almoço; "+ Adicionar turno"). Fechamento = horário de domingo da aba Regras.
+- No painel "Escala de domingo", cada pessoa escalada tem um **seletor de turno**; a escolha **fica lembrada** para os próximos domingos dela.
+- Cobertura por hora, descanso de 11h entre sábado e domingo, carga da semana, impressão e WhatsApp usam o turno de cada pessoa. "Voltar a um horário só" desfaz.
 ## Build 199 — Escala própria do feriado liberada para todas as contas
 - Saiu do teste: em toda conta, feriado com **Horário especial** (aba Regras) sai da escala da semana e pede **Escalar feriado**. Horário normal segue a escala da semana; loja fechada não precisa configurar.
 - O administrador ainda pode desligar numa conta (Regras → Feriados, opção "Só administrador").

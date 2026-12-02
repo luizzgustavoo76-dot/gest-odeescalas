@@ -893,3 +893,4 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 /* build 198: botão pequeno "Baixar 4 semanas" colado em "Baixar para imprimir"; a fila fica um pouco mais justa para caber na mesma linha */
 @media(min-width:761px){.top-actions{gap:6px}.top-actions .button{padding:0 12px}.top-actions .top-sep{margin:0 2px}}
 .top-actions .button.print4-action{min-height:28px;padding:0 8px;font-size:11px;border-radius:6px}
+.dom-multi p{margin:6px 0;font-size:.92rem;line-height:1.5}.dom-turno{min-width:120px}
