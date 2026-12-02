@@ -364,7 +364,9 @@ function week() {
   if (!sector().weeks) sector().weeks = [0, 1, 2, 3].map(newWeek);
   return sector().weeks[state.selectedWeek] || (sector().weeks[state.selectedWeek] = newWeek());
 }
-const hasPdv = () => state.selectedSector === 'frente-caixa',
+const ehCaixa = () => state.selectedSector === 'frente-caixa',
+  /* números de PDV na escala: só na Frente de Caixa, e dá para desligar na aba Regras ("Não usar PDV") */
+  hasPdv = () => ehCaixa() && !(state.settings && state.settings.semPdv),
   neededOff = () => (week().model === '6x1' ? 1 : 2);
 function date(key, index = state.selectedWeek) {
   const day = DAYS.find((d) => d[0] === key),
@@ -394,7 +396,7 @@ function stationOk(s, id) {
   if (!k.length) return 'pdv';
   if (k.includes(s)) return s;
   if (s === 'pdv' && k.includes('caixa')) return 'caixa';
-  return hasPdv() ? 'caixa' : k[(id - 1) % k.length];
+  return ehCaixa() ? 'caixa' : k[(id - 1) % k.length];
 }
 /* número do PDV como a loja usa: algumas lojas começam no 21 (PDV 1 = 21, PDV 2 = 22…); por dentro continua 1, 2, 3 */
 const pdvInicio = () => Math.max(1, Math.min(999, Math.floor(+((state && state.settings && state.settings.pdvInicio) || 1)) || 1));
@@ -1328,8 +1330,12 @@ function chipsPrint(e, compacto) {
     '</div>'
   );
 }
+function usaPdvToggle() {
+  const off = !!state.settings.semPdv;
+  return `<label class="check-row usa-pdv"><input type="checkbox" id="usaPdv" ${off ? '' : 'checked'} /> <b>Usar números de PDV na escala</b></label><p class="helper">${off ? 'Desligado: a escala, a impressão, o domingo e o WhatsApp não mostram PDV, e o app não distribui nem confere PDVs. Marque para voltar a usar.' : 'Desmarque se a loja não quiser usar PDV: some da escala, da impressão, do domingo e do WhatsApp.'}</p>`;
+}
 function stationText(e) {
-  return e.station === 'caixa' ? 'Operadora Caixa · PDV ' + pdvN(e.pdv) : POST_NAMES[e.station] || 'PDV ' + pdvN(e.pdv);
+  return e.station === 'caixa' ? 'Operadora Caixa' + (hasPdv() ? ' · PDV ' + pdvN(e.pdv) : '') : POST_NAMES[e.station] || 'PDV ' + pdvN(e.pdv);
 }
 function sundayWorkers() {
   return week().employees.filter((e) => !closedDay('domingo') && e.sundayWork && !ausente(e, 'domingo'));
@@ -1713,7 +1719,7 @@ function renderRotation() {
   const ap = document.getElementById('pdvActivePanel');
   if (ap) ap.innerHTML = pdvActivePanel();
   const pp = document.getElementById('pdvPlanPanel');
-  if (pp) pp.innerHTML = pdvPlanPanel();
+  if (pp) pp.innerHTML = (ehCaixa() ? usaPdvToggle() : '') + pdvPlanPanel();
   const sp = document.getElementById('pdvSundayPanel');
   if (sp) sp.innerHTML = pdvSundayPanel();
   const mp = document.getElementById('sundayMinPanel');
@@ -1836,7 +1842,7 @@ function renderSunday() {
         return `<tr data-ei="${week().employees.indexOf(e)}"><td>${escape(e.name)}</td><td>Domingo</td>${hasPosts() ? `<td>${sundayStationText(e)}</td>` : ''}<td>${time(pl.st)}</td><td>${lunch}</td><td>${end}</td><td class="sun-rem"><button type="button" class="remove-btn" data-sun-rem="${week().employees.indexOf(e)}" title="Tirar ${escape(e.name)} deste domingo">Remover</button></td></tr>`;
       })
       .join('');
-  const columns = (hasPdv() ? 6 : 5) + 1;
+  const columns = (ehCaixa() ? 6 : 5) + 1;
   document.getElementById('sundaySchedule').innerHTML =
     `<div class="print-brand"><img src="logo.png" alt="" /><b>${escape(SECTORS[state.selectedSector])}</b><span>Escala de domingo · ${short(date('domingo'))}</span></div><div class="section-heading"><div><p class="eyebrow">ESCALA DE DOMINGO</p><h2>Domingo · ${short(date('domingo'))}</h2><p>${SECTORS[state.selectedSector]} · mínimo de ${minimum} colaboradora${minimum === 1 ? '' : 's'}.</p></div><span class="tag">${list.length} programada${list.length === 1 ? '' : 's'}</span></div><div class="table-wrap"><table><thead><tr><th>Colaboradora</th><th>Turno</th>${head}<th>Entrada</th><th>Intervalo</th><th>Saída</th><th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. ${cctIvai() ? 'CCT de Ivaiporã: no mínimo 1 domingo de descanso por mês para os homens e 2, alternados, para as mulheres; a folga pelo domingo trabalhado não pode cair em feriado.' : 'CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).'}</p>`;
 }
@@ -2037,8 +2043,8 @@ function renderBoard() {
 function renderAlerts() {
   const box = document.getElementById('trafficAlerts');
   const panel = box.closest('.alerts-panel');
-  if (panel) panel.hidden = !hasPdv();
-  if (!hasPdv()) {
+  if (panel) panel.hidden = !ehCaixa();
+  if (!ehCaixa()) {
     box.innerHTML = '<p class="empty-alert">Alertas de fluxo são usados somente na Frente de Caixa.</p>';
     return;
   }
@@ -2517,12 +2523,13 @@ function shiftForSlot(counts, slot) {
   return counts.length - 1;
 }
 /* período do rodízio de turnos: a cada semana, a cada 2 semanas (quinzenal) ou a cada ciclo de 4 semanas (mensal) */
-const RODIZIO = { semanal: 1, quinzenal: 2, mensal: 4 };
+/* nenhum: sem rodízio — cada pessoa fica sempre no mesmo turno (inclusive ao avançar o ciclo) */
+const RODIZIO = { semanal: 1, quinzenal: 2, mensal: 4, nenhum: Infinity };
 const rodizioPeriodo = () => (RODIZIO[sector().rodizio] ? sector().rodizio : 'semanal');
 const passoRod = (wi) => Math.floor(wi / RODIZIO[rodizioPeriodo()]);
 function periodoPanel() {
   const p = rodizioPeriodo();
-  return `<div class="setting-block rodizio-periodo"><label for="rodizioPeriodo">Modelo do rodízio de turnos</label><select id="rodizioPeriodo">${[['semanal', 'Semanal: troca de turno toda semana'], ['quinzenal', 'Quinzenal: troca a cada 2 semanas'], ['mensal', 'Mensal: troca a cada ciclo de 4 semanas']].map(([v, n]) => `<option value="${v}" ${p === v ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="helper">Vale para este setor. ${p === 'semanal' ? 'Cada semana a equipe passa para outro turno.' : p === 'quinzenal' ? 'As semanas 1-2 têm os mesmos turnos e as semanas 3-4 trocam. Ao avançar o ciclo, os turnos giram de novo.' : 'As 4 semanas têm os mesmos turnos; a troca acontece ao avançar para o próximo ciclo.'} Depois de mudar, clique em "Gerar" (aba Gerar) para refazer as 4 semanas.</p></div>`;
+  return `<div class="setting-block rodizio-periodo"><label for="rodizioPeriodo">Modelo do rodízio de turnos</label><select id="rodizioPeriodo">${[['semanal', 'Semanal: troca de turno toda semana'], ['quinzenal', 'Quinzenal: troca a cada 2 semanas'], ['mensal', 'Mensal: troca a cada ciclo de 4 semanas'], ['nenhum', 'Sem rodízio: cada pessoa fica sempre no mesmo turno']].map(([v, n]) => `<option value="${v}" ${p === v ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="helper">Vale para este setor. ${p === 'semanal' ? 'Cada semana a equipe passa para outro turno.' : p === 'quinzenal' ? 'As semanas 1-2 têm os mesmos turnos e as semanas 3-4 trocam. Ao avançar o ciclo, os turnos giram de novo.' : p === 'mensal' ? 'As 4 semanas têm os mesmos turnos; a troca acontece ao avançar para o próximo ciclo.' : 'Ninguém troca de turno: cada pessoa fica no turno da Semana 1 em todas as semanas e nos próximos ciclos. Para mudar alguém, troque o turno na tabela.'} Depois de mudar, clique em "Gerar" (aba Gerar) para refazer as 4 semanas.</p></div>`;
 }
 function applyRotation() {
   const source = week(),
@@ -3485,6 +3492,25 @@ function applyPostPlan(silent, ext) {
   while (anc + 1 < weeks.length && (weeks[anc + 1].realizada || weeks[anc + 1].travada) && (weeks[anc].realizada || weeks[anc].travada)) anc++;
   const fora = !!(ext && ext.semana && !(weeks[0].realizada || weeks[0].travada));
   if (fora) anc = -1;
+  /* sem rodízio: cada pessoa fica no turno que tem na semana-âncora (ou no ciclo anterior), em todas as semanas */
+  if (sector().rodizio === 'nenhum') {
+    const B = fora ? ext.semana : weeks[anc];
+    weeks.forEach((w, wi) => {
+      if ((!fora && wi <= anc) || w.realizada || w.travada) return;
+      w.employees.forEach((e, i) => {
+        if (Number.isInteger(e.fixo)) return;
+        const a = B.employees.find((x) => x.name === e.name) || B.employees[i];
+        if (a && Number.isInteger(a.shift) && a.shift < w.shifts.length) e.shift = a.shift;
+      });
+    });
+    if (hasPdv()) weeks.forEach((w, wi) => corrigePdvRepetido(w, wi));
+    if (!silent) {
+      state.notice = 'Sem rodízio: cada colaboradora ficou no mesmo turno em todas as semanas' + (fora ? ' (o do ciclo anterior).' : ' (o da semana ' + (anc + 1) + ').');
+      render();
+      toast('Sem rodízio: turnos mantidos nas 4 semanas.', true);
+    }
+    return { ok: true, notes: [] };
+  }
   const W0 = fora ? ext.semana : weeks[anc],
     ixA = periodIdx(W0),
     /* ordem do rodízio = turno de cada uma na semana-âncora (quem não estava nela vai para o fim) */
@@ -3626,8 +3652,9 @@ function applyPostPlan(silent, ext) {
             : POST_NAMES[k] + ' ' + cfg[k].cedo + ' cedo / ' + cfg[k].tarde + ' tarde',
         )
         .join('; ') +
-      '. O posto de cada colaboradora não muda: ela passa para outro turno ' +
-      ({ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana') +
+      (sector().rodizio === 'nenhum'
+        ? '. Sem rodízio: o posto e o turno de cada colaboradora não mudam'
+        : '. O posto de cada colaboradora não muda: ela passa para outro turno ' + ({ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana')) +
       '.' +
       (postKeys().some((k) => ancMantida[k]) ? ' A semana ' + (anc + 1) + ' ficou como estava' + (W0.realizada ? ' (veio do ponto)' : '') + ': as seguintes giram a partir dela.' : '') +
       (notes.length ? ' Atenção: ' + notes.join('; ') + '.' : '');
@@ -5360,10 +5387,17 @@ document.addEventListener('change', async (event) => {
     render();
     return;
   }
+  if (t.id === 'usaPdv') {
+    state.settings.semPdv = !t.checked;
+    if (t.checked) sector().weeks.forEach((w, wi) => !(w.realizada || w.travada) && assignPdvs(w, wi));
+    render();
+    toast(t.checked ? 'PDVs de volta na escala.' : 'PDV desligado: não aparece mais na escala, na impressão, no domingo nem no WhatsApp.', true);
+    return;
+  }
   if (t.id === 'rodizioPeriodo') {
     sector().rodizio = t.value;
     render();
-    toast('Rodízio ' + t.value + '. Use "Gerar" para refazer as 4 semanas com esse modelo.', true);
+    toast((t.value === 'nenhum' ? 'Sem rodízio: cada pessoa fica sempre no mesmo turno.' : 'Rodízio ' + t.value + '.') + ' Use "Gerar" para refazer as 4 semanas com esse modelo.', true);
     return;
   }
   if (t.id === 'genShifts') {
@@ -6176,7 +6210,7 @@ function pdvsDomingo() {
   return m;
 }
 function sundayStationText(e) {
-  if (e.station !== 'caixa') return stationText(e);
+  if (e.station !== 'caixa' || !hasPdv()) return stationText(e);
   const p = pdvsDomingo().get(e);
   return p ? 'Operadora Caixa · PDV ' + pdvN(p) : stationText(e);
 }

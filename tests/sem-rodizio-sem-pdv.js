@@ -1,0 +1,46 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900},acceptDownloads:true})).newPage();await A.clock.setFixedTime(new Date('2026-12-02T11:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';setActive(10);replicate('team');state.selectedWeek=0;render()});
+// ===== sem rodízio
+await A.click('.tab[data-tab="rotation"]');await A.waitForTimeout(300);
+T('opção "Sem rodízio" no modelo',await A.evaluate(()=>[...document.querySelectorAll('#rodizioPeriodo option')].some(o=>o.value==='nenhum'&&/Sem rodízio/.test(o.textContent))));
+await A.selectOption('#rodizioPeriodo','nenhum');await A.waitForTimeout(300);
+const base=await A.evaluate(()=>sector().weeks[0].employees.map(e=>e.shift).join());
+await A.evaluate(()=>{const w=sector().weeks[0];w.employees.forEach((e,i)=>e.shift=i%2);w.rotation.counts=[5,5,0];applyPostPlan(true)});
+const sh=await A.evaluate(()=>sector().weeks.map(w=>w.employees.map(e=>e.shift).join()));
+T('sem rodízio: as 4 semanas ficam com os mesmos turnos',sh.every(x=>x===sh[0]),JSON.stringify(sh));
+T('texto explica sem rodízio',await A.evaluate(()=>/Ninguém troca de turno/.test(document.querySelector('.rodizio-periodo').textContent)));
+// avançar ciclo mantém os turnos
+await A.evaluate(()=>{document.querySelector('[data-tab="gen"]').click();document.getElementById('cicloAvancar').click()});await A.waitForTimeout(300);
+await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(900);
+const sh2=await A.evaluate(()=>({b:state.baseMonday,s:sector().weeks.map(w=>w.employees.map(e=>e.shift).join())}));
+T('sem rodízio: ciclo novo mantém os mesmos turnos',sh2.b==='2027-01-03'&&sh2.s.every(x=>x===sh[3]),JSON.stringify(sh2));
+await A.click('#cicloPrev');await A.waitForTimeout(500);
+// ===== sem PDV
+await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+T('Regras tem "Usar números de PDV na escala" marcado',await A.evaluate(()=>{const c=document.getElementById('usaPdv');return !!c&&c.checked}));
+T('com PDV: a tabela mostra PDV',await A.evaluate(()=>document.querySelectorAll('#scheduleTable .tbl-pdv').length>0));
+await A.click('#usaPdv');await A.waitForTimeout(400);
+const off=await A.evaluate(()=>({tbl:document.querySelectorAll('#scheduleTable .tbl-pdv').length,plan:!!document.querySelector('.pdv-plan'),card:document.getElementById('pdvMetricCard').hidden,dom:document.getElementById('sundaySchedule').textContent,st:stationText(sector().weeks[0].employees[0]),w:textoWhats(),erros:pdvRepetidos(week(),0).length,alertas:!document.querySelector('#trafficAlerts').closest('.alerts-panel').hidden}));
+T('sem PDV: tabela sem PDV',off.tbl===0);
+T('sem PDV: painéis de PDV de cada turno somem (fica só a opção)',!off.plan&&await A.evaluate(()=>!!document.getElementById('usaPdv')));
+T('sem PDV: cartão "PDVs em uso" escondido',off.card===true);
+T('sem PDV: domingo e posto sem "PDV"',!/PDV/.test(off.dom)&&off.st==='Operadora Caixa',off.st);
+T('sem PDV: WhatsApp sem PDV',!/PDV/.test(off.w));
+T('sem PDV: períodos críticos continuam na Frente de Caixa',off.alertas===true);
+await A.evaluate(()=>{window.issues=()=>[]});
+const [d]=await Promise.all([A.waitForEvent('download'),A.evaluate(()=>printFile())]);
+const html=fs.readFileSync(await d.path(),'utf8');
+T('sem PDV: impressão sem PDV',!/PDV \d/.test(html));
+await A.click('#usaPdv');await A.waitForTimeout(400);
+T('marcar de novo: PDV volta',await A.evaluate(()=>document.querySelectorAll('#scheduleTable .tbl-pdv').length>0&&!!document.querySelector('.pdv-plan')));
+T('outros setores não mostram a opção',await A.evaluate(()=>{state.selectedSector='padaria';render();const r=!document.getElementById('usaPdv');state.selectedSector='frente-caixa';render();return r}));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

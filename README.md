@@ -647,6 +647,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 190 — "Sem rodízio" e opção de não usar PDV
+- **Rodízio**: além de Semanal, Quinzenal e Mensal, agora tem **Sem rodízio** (aba Rodízio). Cada pessoa fica no turno da Semana 1 em todas as semanas — e continua nele ao avançar o ciclo. Para mudar alguém, troque o turno na tabela.
+- **PDV opcional** (Frente de Caixa, aba Regras): "Usar números de PDV na escala". Desmarcado, o PDV some da tabela, da ficha, do domingo, da impressão e do WhatsApp; os painéis "PDVs de cada turno" e "PDVs no domingo" somem e o app não distribui nem confere PDV. Marcando de novo, os PDVs voltam e são redistribuídos.
+
 ## Build 189 — Período da semana no arquivo para imprimir
 - "Baixar para imprimir" agora salva com o setor e a semana no nome: `escala-frente-caixa_13-12-2026-a-19-12-2026.html` (antes era só `escala-frente-caixa.html`). O título da página impressa também mostra o período.
 
