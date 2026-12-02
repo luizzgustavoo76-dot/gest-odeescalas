@@ -4861,8 +4861,9 @@ const closedDay = (key, idx = state.selectedWeek) => !!holiday(date(key, idx))?.
    O dia do feriado sai da escala normal da semana (é dia livre extra: ninguém perde folga) e ganha uma escala própria,
    feita no balão "Escalar feriado": turnos do feriado (dentro do horário da loja nesse dia) e quem trabalha.
    Quem passaria do limite de dias seguidos ou das 11h de descanso fica bloqueado com o motivo. */
+/* liberado para todas as contas (build 196); o administrador ainda pode desligar numa conta (betaFeriado === false) */
 function betaFeriado() {
-  return !!(state.settings && state.settings.betaFeriado);
+  return !!(state.settings && state.settings.betaFeriado !== false);
 }
 /* só feriado com HORÁRIO ESPECIAL (aba Regras) ganha escala própria; feriado em horário normal segue a escala da semana */
 function feriadoAberto(d) {
@@ -5018,7 +5019,7 @@ function renderFeriadoEscala() {
             return `<tr><td>${escape(e.name)}</td>${hasPosts() ? `<td>${escape(POST_NAMES[e.station] || '')}</td>` : ''}<td>${escape(t.nome || '')}</td><td>${t.ini || ''}</td><td>${t.alm ? t.alm + '–' + time(mins(t.alm) + ALM_FER) : '—'}</td><td>${t.fim || ''}</td></tr>`;
           })
           .join('');
-      return `<div class="section-heading"><div><p class="eyebrow">FERIADO · ESCALA PRÓPRIA (TESTE)</p><h2>${escape(f.h.name)} · ${short(f.d)}</h2><p>Loja aberta ${time(loja.abre)}–${time(loja.fecha)}. Esse dia não entra na escala da semana: quem não for escalado não trabalha, sem perder folga.</p></div><button type="button" class="button" data-fer-abre="${f.iso}">${ef && ef.ok ? 'Editar escala do feriado' : 'Escalar feriado'}</button></div>${
+      return `<div class="section-heading"><div><p class="eyebrow">FERIADO · ESCALA PRÓPRIA</p><h2>${escape(f.h.name)} · ${short(f.d)}</h2><p>Loja aberta ${time(loja.abre)}–${time(loja.fecha)}. Esse dia não entra na escala da semana: quem não for escalado não trabalha, sem perder folga.</p></div><button type="button" class="button" data-fer-abre="${f.iso}">${ef && ef.ok ? 'Editar escala do feriado' : 'Escalar feriado'}</button></div>${
         ef && ef.ok
           ? `<div class="table-wrap"><table class="fer-tab"><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Turno</th><th>Entrada</th><th>Almoço</th><th>Saída</th></tr></thead><tbody>${linhas || `<tr><td colspan="5">Ninguém escalado.</td></tr>`}</tbody></table></div>`
           : '<p class="fer-falta">⚠️ Falta fazer a escala deste feriado. Enquanto não fizer, a semana fica com erro e não imprime.</p>'
@@ -5293,7 +5294,7 @@ function feriadosPanel() {
       .join('');
   const beta =
     typeof window.souAdmin === 'function' && window.souAdmin()
-      ? `<label class="check-row fer-beta"><input type="checkbox" id="betaFeriado" ${betaFeriado() ? 'checked' : ''} /> <b>Teste (só administrador):</b> feriado com horário especial tem escala própria nesta conta</label>`
+      ? `<label class="check-row fer-beta"><input type="checkbox" id="betaFeriado" ${betaFeriado() ? 'checked' : ''} /> <b>Só administrador:</b> escala própria do feriado com horário especial (ligada em todas as contas; desmarque para desligar nesta)</label>`
       : '';
   return beta + `<label>Feriados e horários especiais</label>
   <div class="fer-lista">${linhas || '<p class="helper">Nenhum feriado nos próximos meses.</p>'}</div>
@@ -5817,7 +5818,7 @@ document.addEventListener('change', async (event) => {
   if (t.id === 'betaFeriado') {
     state.settings.betaFeriado = t.checked;
     render();
-    toast(t.checked ? 'Escala própria de feriado ligada nesta conta (teste). Feriado com horário especial sai da escala da semana e pede "Escalar feriado"; em horário normal segue a escala da semana.' : 'Escala própria de feriado desligada nesta conta.', true);
+    toast(t.checked ? 'Escala própria de feriado ligada nesta conta. Feriado com horário especial sai da escala da semana e pede "Escalar feriado"; em horário normal segue a escala da semana.' : 'Escala própria de feriado desligada nesta conta.', true);
     return;
   }
   if (t.id === 'usaPdv') {

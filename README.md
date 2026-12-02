@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 199 — Escala própria do feriado liberada para todas as contas
+- Saiu do teste: em toda conta, feriado com **Horário especial** (aba Regras) sai da escala da semana e pede **Escalar feriado**. Horário normal segue a escala da semana; loja fechada não precisa configurar.
+- O administrador ainda pode desligar numa conta (Regras → Feriados, opção "Só administrador").
+
 ## Build 198 — Baixar as 4 semanas
 - Botão pequeno **⬇ 4 semanas** ao lado de "Baixar para imprimir": baixa um arquivo só com as 4 semanas do ciclo (página da semana + página do domingo de cada uma, na ordem), que já abre a impressão. Nome: `escala-<setor>_4-semanas_<período>.html`.
 - Se alguma semana tiver erro, não baixa: abre a primeira semana com erro e mostra o aviso.

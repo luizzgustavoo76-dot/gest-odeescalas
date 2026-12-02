@@ -8,13 +8,15 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;window.defineCidade('campo-mourao');state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';setActive(10);replicate('team');state.selectedWeek=1;render()});
-// sem o teste ligado: nada muda
-T('sem o teste: feriado 19/12 aberto segue a escala normal',await A.evaluate(()=>!closedDay('sábado',1)&&!document.querySelector('#feriadoEscala:not([hidden])')));
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
-T('opção de teste aparece para administrador',await A.isVisible('#betaFeriado'));
-await A.click('#betaFeriado');await A.waitForTimeout(400);
+// liberado para todos: ligado por padrão, mas feriado em horário normal segue a escala da semana
+T('ligado por padrão em toda conta',await A.evaluate(()=>betaFeriado()));
 T('feriado em horário normal: segue a escala da semana, sem escalar feriado',await A.evaluate(()=>!closedDay('sábado',1)&&!document.querySelector('#feriadoEscala:not([hidden])')));
+await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+T('administrador vê a opção (marcada)',await A.isVisible('#betaFeriado')&&await A.isChecked('#betaFeriado'));
 await A.evaluate(()=>{state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'07:00',fecha:'19:30'}};render()});await A.waitForTimeout(300);
+await A.click('#betaFeriado');await A.waitForTimeout(300);
+T('administrador desligou nesta conta: horário especial segue a escala da semana',await A.evaluate(()=>!closedDay('sábado',1)));
+await A.click('#betaFeriado');await A.waitForTimeout(300);
 T('com o teste: o dia do feriado sai da escala da semana',await A.evaluate(()=>closedDay('sábado',1)));
 T('aparece o painel do feriado pedindo a escala',await A.evaluate(()=>{const b=document.getElementById('feriadoEscala');return b&&!b.hidden&&/Escalar feriado/.test(b.textContent)}));
 T('semana fica com erro até escalar o feriado',await A.evaluate(()=>issues().some(m=>/escala do feriado ainda não foi feita/.test(m))));
