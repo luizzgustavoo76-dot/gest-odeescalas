@@ -7138,12 +7138,26 @@ function renderRegras() {
 function renderSeguidos() {
   const el = document.getElementById('seguidosPanel');
   if (!el) return;
-  const lim = maxSeguidos();
-  el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="6" ${lim === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · lei)</label><label class="seg-op"><input type="checkbox" data-max-seg="5" ${lim === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · regra da loja)</label></div><p class="helper">Vale para todos os setores: erros, Corrigir, Completar e ciclo novo.</p>`;
+  const lim = maxSeguidos(),
+    escolha = escolhaSeguidos(),
+    eh6x1 = setor6x1(),
+    nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
+  el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
+    (eh6x1 && escolha === 5 ? `<p class="helper">Este setor está em <b>6x1</b>: nele o limite fica em 6 dias, porque com 1 folga por semana não dá para folgar a cada 5.</p>` : '') +
+    `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
+    `<p class="helper">Vale para todos os setores: erros, Corrigir, Completar e ciclo novo. A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
-/* limite de dias seguidos de trabalho: 6 (lei) ou 5 (regra da loja) */
+/* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher).
+   No setor em 6x1 o limite é sempre 6: com 1 folga por semana não dá para folgar a cada 5 dias. */
+function escolhaSeguidos() {
+  return state.settings && state.settings.maxSeguidos === 6 ? 6 : 5;
+}
+function setor6x1() {
+  const s = sector();
+  return !!(s && s.weeks && s.weeks.some((w) => w && w.model === '6x1'));
+}
 function maxSeguidos() {
-  return state.settings && state.settings.maxSeguidos === 5 ? 5 : 6;
+  return escolhaSeguidos() === 6 || setor6x1() ? 6 : 5;
 }
 function regraDoSetor(s = state.selectedSector) {
   state.settings.rules = state.settings.rules || {};
@@ -7293,14 +7307,35 @@ document.addEventListener('keydown', (e) => {
 });
 afterRender.push(renderRegras);
 afterRender.push(renderSeguidos);
+/* "Recalcular as semanas": refaz as folgas das 4 semanas do setor aberto com o limite de dias seguidos atual (com Desfazer) */
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('[data-recalc-seg]');
+  if (!b) return;
+  const conta = () => compliance().filter((x) => /dias seguidos/.test(x.text)).length,
+    antes = conta();
+  if (!antes) return toast('Nada a recalcular: ninguém passa de ' + maxSeguidos() + ' dias seguidos em ' + SECTORS[state.selectedSector] + '.', true);
+  const sel = state.selectedSector,
+    snap = { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) };
+  corrigeTudo();
+  state.undo = { ...(state.undo || {}), [sel]: snap };
+  render();
+  atualizaDesfazer();
+  const depois = conta();
+  toast(
+    depois
+      ? 'Recalculei as semanas: ' + (antes - depois) + ' de ' + antes + ' resolvidas. ' + depois + ' precisam de ajuste à mão (veja a caixinha de erros).'
+      : 'Pronto: semanas recalculadas, ninguém passa de ' + maxSeguidos() + ' dias seguidos. Se não gostou, use Desfazer.',
+    !depois,
+  );
+});
 document.addEventListener(
   'change',
   (e) => {
     const t = e.target;
     if (!t || !t.dataset || !t.dataset.maxSeg) return;
     e.stopImmediatePropagation();
-    /* as duas caixinhas funcionam como escolha única; desmarcar as duas volta para a lei (6) */
-    state.settings.maxSeguidos = t.checked ? +t.dataset.maxSeg : 6;
+    /* as duas caixinhas funcionam como escolha única; desmarcar as duas volta para o padrão (5) */
+    state.settings.maxSeguidos = t.checked ? +t.dataset.maxSeg : 5;
     render();
     toast('Dias seguidos: até ' + maxSeguidos() + ' (' + (maxSeguidos() === 5 ? 'o 6º dia é folga' : 'o 7º dia é folga') + '). Confira a caixinha de erros.', true);
   },

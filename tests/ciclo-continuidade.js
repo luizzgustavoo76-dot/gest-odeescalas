@@ -7,10 +7,11 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
-await A.evaluate(()=>{state.baseMonday='2026-11-22';state.selectedWeek=0;setActive(12);const ps=sundayPosts();ps.filter(p=>p!=='caixa').forEach((p,k)=>{[8+2*k,9+2*k].forEach(i=>{roster()[i].station=p;week().employees[i].station=p})});
+await A.evaluate(()=>{state.settings.maxSeguidos=6;state.baseMonday='2026-11-22';state.selectedWeek=0;setActive(12);const ps=sundayPosts();ps.filter(p=>p!=='caixa').forEach((p,k)=>{[8+2*k,9+2*k].forEach(i=>{roster()[i].station=p;week().employees[i].station=p})});
  week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});render()});
 await A.click('[data-complete]');await A.waitForTimeout(500);
 if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500)}
+// (teste da virada no limite da lei: 6 dias; o padrão das contas é 5)
 // força uma virada difícil: quem folgou domingo 13/12 e trabalhou o resto da semana 4 até sábado (6 dias seguidos no fim)
 const info=await A.evaluate(()=>{const ws=sector().weeks;const i=ws[3].employees.findIndex(e=>!e.sundayWork);ws[3].employees[i].offDays=['segunda'];render();
  return {i,ultDomTrab:ws[3].employees.map(e=>e.sundayWork),errosAntes:(()=>{let n=0;for(let k=0;k<4;k++){state.selectedWeek=k;n+=issues().length}state.selectedWeek=0;return n})()}});

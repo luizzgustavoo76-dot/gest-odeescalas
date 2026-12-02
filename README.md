@@ -647,6 +647,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 197 — Até 5 dias seguidos como padrão para todos + botão Recalcular
+- **Regras → Dias seguidos de trabalho:** o padrão de todas as contas agora é **até 5 dias seguidos** (o 6º dia é folga). "Até 6 dias" (mínimo da lei) continua disponível para quem marcar. Desmarcar as duas volta para 5.
+- Setor em **6x1** fica sempre com limite 6 (com 1 folga por semana não dá para folgar a cada 5), e o quadro avisa.
+- A escala já montada **não muda sozinha**. No mesmo quadro há o botão **"Recalcular as semanas"**, que mostra quantas pessoas passam do limite no setor aberto e refaz as folgas das 4 semanas respeitando o limite (com Desfazer).
+- Teste `regra-dias-seguidos.js` atualizado.
 ## Build 196 — Posto que pode ficar sem ninguém no dia (folga junta) e balão do feriado no padrão da aba Turnos
 - Aba **Regras**, em cada posto: nova opção **"Pode ficar sem ninguém no dia (folga junta)"**, ao lado de "Não folgam no mesmo dia". Serve para postos de apoio em que todos podem folgar juntos, como Depósito, Vigia, Administrativo e Financeiro.
 - Posto marcado: some o alerta "… sem [posto] o dia inteiro: … folgam no mesmo dia", o **Gerar** e o **Sugerir folgas** deixam de separar as folgas dessas pessoas e o resumo/rascunho de folgas não avisa mais que o posto fica sem ninguém.
