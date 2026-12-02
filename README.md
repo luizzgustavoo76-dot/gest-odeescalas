@@ -647,6 +647,14 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 195 — Balão do feriado com abas e modelos de turno (teste)
+- O balão "Escalar feriado" agora tem duas abas: **1. Turnos do feriado** e **2. Quem trabalha**.
+- Três modelos de turno: **2 equipes** (equipe da entrada e equipe da saída — até 12h de loja aberta, duas metades sem almoço; mais que isso, duas jornadas cheias com almoços em horários diferentes), **Todos o dia inteiro** (todos entram na abertura e saem juntos; almoço em leque de 1 a 4 horários, e cada pessoa nova vai para o horário com menos gente) e **Personalizado** (tabela de turnos como a aba Turnos: nome, entrada, almoço, saída, trabalho; "+ Adicionar turno").
+- Aba "Quem trabalha" mostra quantas pessoas ficam na loja em cada hora do feriado (vermelho com 0 ou 1).
+- Cobertura por hora da semana, WhatsApp e impressão passam a usar a escala do feriado (com o nome do turno).
+- Só feriado com **Horário especial** (aba Regras) ganha escala própria. Feriado em **Horário normal** segue a escala da semana, sem balão; loja fechada continua sem nada a configurar.
+- Erros do painel: "Cannot read properties of undefined (reading 'station')" (botão Corrigir de descanso entre sábado e domingo com uma pessoa que já não existia) agora não acontece; e todo erro registrado passa a trazer o arquivo e a linha onde aconteceu, para dar para achar a causa.
+
 ## Build 194 — Escala própria do feriado com a loja aberta (TESTE, desligado por padrão)
 - Ligado só numa conta: aba Regras → Feriados → "Teste (só administrador): feriado com loja aberta tem escala própria nesta conta". A opção só aparece para administrador (use "Abrir dados" na conta demo e ligue lá).
 - Com o teste ligado, todo feriado com a loja **aberta** (Horário normal ou especial) **sai da escala da semana** como dia livre extra: ninguém perde folga e as outras semanas ficam como estão.

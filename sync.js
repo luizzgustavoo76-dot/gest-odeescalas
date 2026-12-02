@@ -151,8 +151,10 @@
     try{if(!me||errosEnviados>=10||!msg)return;errosEnviados++;
       sb.rpc('registrar_erro',{mensagem:String(msg).slice(0,500),onde:String(onde||'').slice(0,80)+' · '+BUILD}).then(()=>{},()=>{})}catch(e){}
   }
-  window.addEventListener('error',e=>{status('Erro no app: '+e.message,'err');registraErro(e.message+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''),'erro na tela')});
-  window.addEventListener('unhandledrejection',e=>{const m=(e.reason&&e.reason.message)||e.reason;status('Erro: '+m,'err');registraErro(m,'erro na tela')});
+  window.addEventListener('error',e=>{status('Erro no app: '+e.message,'err');registraErro(e.message+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':ondeErro(e.error&&e.error.stack)),'erro na tela')});
+  /* onde o erro aconteceu (arquivo:linha), tirado da pilha: sem isso o painel só mostrava a mensagem */
+  const ondeErro=st=>{try{const l=String(st||'').split('\n').map(x=>x.match(/([a-z-]+\.js)(?:\?v=\d+)?:(\d+)/i)).find(Boolean);return l?' ('+l[1]+':'+l[2]+')':''}catch(x){return''}};
+  window.addEventListener('unhandledrejection',e=>{const m=(e.reason&&e.reason.message)||e.reason;status('Erro: '+m,'err');registraErro(String(m)+ondeErro(e.reason&&e.reason.stack),'erro na tela')});
 
   /* ---------- dados <-> nuvem ---------- */
   const carga=k=>({...state.sectors[k],_roster:(state.roster&&state.roster[k])||[]});

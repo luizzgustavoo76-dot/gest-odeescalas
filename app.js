@@ -766,6 +766,7 @@ function corrigeInterjornada(wi, i) {
     e = w.employees[i],
     entra = mins((w.sunday || normSunday(null, w.model, wi)).start),
     trab = (k, q) => !!(weeks[k] && weeks[k].employees[q] && weeks[k].employees[q].sundayWork);
+  if (!w || !e || !ant) return false; /* pessoa ou semana anterior não existe mais (botão de um erro antigo) */
   const cand = w.employees
     .map((o, q) => ({ o, q }))
     .filter(({ o, q }) => {
@@ -1919,6 +1920,14 @@ function active(e, d, at) {
   const s = week().shifts[e.shift],
     point = mins(at),
     end = d[0] === 'domingo' ? Math.min(mins(s.end), sc()) : Math.min(mins(s.end), mins(state.settings.weekClose));
+  /* feriado aberto com escala própria (teste): presença vem da escala do feriado */
+  const fa = feriadoAberto(date(d[0]));
+  if (fa) {
+    const ef = escFeriado(iso(date(d[0])));
+    if (!ef || !ef.ok || ef.pessoas[e.name] === undefined || ausente(e, d[0])) return false;
+    const m = turnoFerMin(ef.turnos[ef.pessoas[e.name]] || {});
+    return point >= m.a && point < m.b && !(m.alm && point >= m.alm[0] && point < m.alm[1]);
+  }
   if (closedDay(d[0]) || ausente(e, d[0])) return false;
   /* horário especial do dia (feriado até 18h, véspera até 12h...): ninguém antes da abertura nem depois do fechamento */
   const he = horarioEspecial(date(d[0]));
@@ -4846,10 +4855,11 @@ const closedDay = (key, idx = state.selectedWeek) => !!holiday(date(key, idx))?.
 function betaFeriado() {
   return !!(state.settings && state.settings.betaFeriado);
 }
+/* só feriado com HORÁRIO ESPECIAL (aba Regras) ganha escala própria; feriado em horário normal segue a escala da semana */
 function feriadoAberto(d) {
   if (!betaFeriado()) return null;
   const h = holiday(d);
-  return h && !h.closed ? h : null;
+  return h && !h.closed && horarioEspecial(d) ? h : null;
 }
 /* feriados abertos da semana: [{ key, d, iso, h }] */
 function feriadosAbertosSemana(wi = state.selectedWeek) {
@@ -4870,6 +4880,9 @@ function escFeriado(isoD) {
   return s.feriadoEscala[isoD] || null;
 }
 function turnosPadraoFeriado(d) {
+  return turnosModeloFeriado('duas', d, state.selectedWeek);
+}
+function turnosPadraoFeriadoAntigo(d) {
   const { abre, fecha } = lojaNoFeriado(d),
     span = fecha - abre;
   if (span <= 360) return [{ ini: time(abre), fim: time(fecha), alm: '' }];
@@ -4993,24 +5006,79 @@ function renderFeriadoEscala() {
         linhas = quem
           .map((e) => {
             const t = ef.turnos[ef.pessoas[e.name]] || {};
-            return `<tr><td>${escape(e.name)}</td>${hasPosts() ? `<td>${escape(POST_NAMES[e.station] || '')}</td>` : ''}<td>${t.ini || ''}</td><td>${t.alm ? t.alm + '–' + time(mins(t.alm) + ALM_FER) : '—'}</td><td>${t.fim || ''}</td></tr>`;
+            return `<tr><td>${escape(e.name)}</td>${hasPosts() ? `<td>${escape(POST_NAMES[e.station] || '')}</td>` : ''}<td>${escape(t.nome || '')}</td><td>${t.ini || ''}</td><td>${t.alm ? t.alm + '–' + time(mins(t.alm) + ALM_FER) : '—'}</td><td>${t.fim || ''}</td></tr>`;
           })
           .join('');
       return `<div class="section-heading"><div><p class="eyebrow">FERIADO · ESCALA PRÓPRIA (TESTE)</p><h2>${escape(f.h.name)} · ${short(f.d)}</h2><p>Loja aberta ${time(loja.abre)}–${time(loja.fecha)}. Esse dia não entra na escala da semana: quem não for escalado não trabalha, sem perder folga.</p></div><button type="button" class="button" data-fer-abre="${f.iso}">${ef && ef.ok ? 'Editar escala do feriado' : 'Escalar feriado'}</button></div>${
         ef && ef.ok
-          ? `<div class="table-wrap"><table class="fer-tab"><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entrada</th><th>Almoço</th><th>Saída</th></tr></thead><tbody>${linhas || `<tr><td colspan="5">Ninguém escalado.</td></tr>`}</tbody></table></div>`
+          ? `<div class="table-wrap"><table class="fer-tab"><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Turno</th><th>Entrada</th><th>Almoço</th><th>Saída</th></tr></thead><tbody>${linhas || `<tr><td colspan="5">Ninguém escalado.</td></tr>`}</tbody></table></div>`
           : '<p class="fer-falta">⚠️ Falta fazer a escala deste feriado. Enquanto não fizer, a semana fica com erro e não imprime.</p>'
       }`;
     })
     .join('');
+}
+/* modelos de turno do feriado: 2 equipes (entrada e saída) ou todos o dia inteiro com almoço escalonado */
+function turnosModeloFeriado(modo, d, wi, nAlm = 3) {
+  const { abre, fecha } = lojaNoFeriado(d),
+    span = fecha - abre,
+    work = workDuration(week().model, wi),
+    r30 = (x) => Math.round(x / 30) * 30;
+  if (span <= 360) return [{ nome: 'Turno do feriado', ini: time(abre), fim: time(fecha), alm: '' }];
+  if (modo === 'duas') {
+    /* até 12h de loja aberta: duas metades de até 6h, sem almoço. Mais que isso: duas equipes de jornada cheia
+       (uma entra na abertura, a outra sai no fechamento), cada uma com 2h de almoço, sem almoçarem juntas */
+    if (span <= 720) {
+      const meio = abre + Math.round(span / 2 / 5) * 5;
+      return [
+        { nome: 'Equipe da entrada', ini: time(abre), fim: time(meio), alm: '' },
+        { nome: 'Equipe da saída', ini: time(meio), fim: time(fecha), alm: '' },
+      ];
+    }
+    const dur = Math.min(work + ALM_FER, span),
+      a1 = r30(abre + 240),
+      ini2 = fecha - dur,
+      [lo2, hi2] = [ini2 + 60, fecha - 60 - ALM_FER],
+      a2 = Math.min(hi2, Math.max(lo2, a1 + ALM_FER));
+    return [
+      { nome: 'Equipe da entrada', ini: time(abre), fim: time(abre + dur), alm: time(a1) },
+      { nome: 'Equipe da saída', ini: time(ini2), fim: time(fecha), alm: time(a2) },
+    ];
+  }
+  /* dia inteiro: todos entram na abertura e saem juntos; o almoço é escalonado (um leque de horários) */
+  const fim = Math.min(fecha, abre + work + ALM_FER),
+    out = [];
+  let a0 = r30(abre + 240);
+  for (let k = 0; k < nAlm; k++) {
+    const al = a0 + k * 60;
+    if (al < abre + 60 || al + ALM_FER > fim - 60) break;
+    out.push({ nome: 'Dia inteiro · almoço ' + time(al), ini: time(abre), fim: time(fim), alm: time(al) });
+  }
+  return out.length ? out : [{ nome: 'Dia inteiro', ini: time(abre), fim: time(fim), alm: time(r30(abre + 240)) }];
+}
+function coberturaFeriado(rasc) {
+  const ini = Math.min(...rasc.turnos.map((t) => mins(t.ini))),
+    fim = Math.max(...rasc.turnos.map((t) => mins(t.fim))),
+    out = [];
+  for (let h = Math.floor(ini / 60) * 60; h < fim; h += 60) {
+    const p = h + 30;
+    const n = Object.values(rasc.pessoas).filter((ti) => {
+      const m = turnoFerMin(rasc.turnos[ti] || {});
+      return p >= m.a && p < m.b && !(m.alm && p >= m.alm[0] && p < m.alm[1]);
+    }).length;
+    out.push([time(h).slice(0, 2) + 'h', n]);
+  }
+  return out;
 }
 function abreEscalaFeriado(isoD) {
   const f = feriadosAbertosSemana().find((x) => x.iso === isoD);
   if (!f) return;
   const wi = state.selectedWeek,
     atual = escFeriado(isoD),
-    rasc = atual ? JSON.parse(JSON.stringify(atual)) : { turnos: turnosPadraoFeriado(f.d), pessoas: {} },
     loja = lojaNoFeriado(f.d);
+  const rasc = atual ? JSON.parse(JSON.stringify(atual)) : { modo: 'duas', turnos: turnosModeloFeriado('duas', f.d, wi), pessoas: {} };
+  rasc.modo = rasc.modo || 'livre';
+  rasc.turnos.forEach((t, i) => (t.nome = t.nome || 'T' + (i + 1)));
+  let aba = atual ? 'pessoas' : 'turnos';
   const ov = document.createElement('div');
   ov.className = 'ask-overlay';
   ov.innerHTML = '<div class="ask-box fer-box" role="dialog" aria-modal="true" aria-label="Escala do feriado"></div>';
@@ -5019,54 +5087,89 @@ function abreEscalaFeriado(isoD) {
     const probs = rasc.turnos.map((t) => problemasTurnoFeriado(t, f.d, wi));
     const emps = week().employees.filter((e) => e.name),
       grupos = hasPosts() ? postKeys().map((k) => [k, emps.filter((e) => e.station === k)]).filter((g) => g[1].length) : [['', emps]];
-    box.innerHTML = `<h3>${escape(f.h.name)} · ${short(f.d)}</h3><p class="helper">Loja aberta ${time(loja.abre)}–${time(loja.fecha)} (horário do feriado na aba Regras). Até 6h: sem almoço. Mais de 6h: precisa de almoço (2h).</p>
-<h4>Turnos do feriado</h4>${rasc.turnos
-      .map(
-        (t, i) =>
-          `<div class="fer-turno"><b>T${i + 1}</b><label>Entrada <input type="time" data-ft="${i}" data-c="ini" value="${t.ini}"></label><label>Saída <input type="time" data-ft="${i}" data-c="fim" value="${t.fim}"></label>${
-            mins(t.fim) - mins(t.ini) > 360 || t.alm ? `<label>Almoço <input type="time" data-ft="${i}" data-c="alm" value="${t.alm || ''}"></label>` : '<span class="fer-semalm">sem almoço</span>'
-          }<span class="fer-dur">${hm(Math.max(0, turnoFerMin(t).trab))} de trabalho</span>${rasc.turnos.length > 1 ? `<button type="button" class="link-btn" data-ft-del="${i}">remover</button>` : ''}${probs[i].length ? `<span class="fer-erro">${escape(probs[i].join('; '))}</span>` : ''}</div>`,
-      )
-      .join('')}<button type="button" class="button outline" data-ft-add="1">+ Turno</button>
-<h4>Quem trabalha no feriado</h4>${grupos
+    const modos = [
+      ['duas', '2 equipes', 'Uma equipe abre a loja e outra fecha (turno da entrada e turno da saída).'],
+      ['inteiro', 'Todos o dia inteiro', 'Todo mundo entra na abertura e sai junto; o almoço é escalonado em horários diferentes.'],
+      ['livre', 'Personalizado', 'Monte os turnos como quiser, como na aba Turnos.'],
+    ];
+    const turnosHtml = `<div class="fer-modos">${modos.map(([k, n, dsc]) => `<label class="fer-modo${rasc.modo === k ? ' on' : ''}"><input type="radio" name="ferModo" value="${k}" ${rasc.modo === k ? 'checked' : ''}><b>${n}</b><small>${dsc}</small></label>`).join('')}</div>${
+      rasc.modo === 'inteiro'
+        ? `<label class="fer-nalm">Horários de almoço (leque) <select id="ferNAlm">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${rasc.turnos.length === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
+        : ''
+    }<div class="table-wrap"><table class="fer-ttab"><thead><tr><th>Turno</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Trabalho</th><th></th></tr></thead><tbody>${rasc.turnos
+      .map((t, i) => {
+        const longo = mins(t.fim) - mins(t.ini) > 360;
+        return `<tr><td><input type="text" class="fer-tnome" data-ft="${i}" data-c="nome" value="${escape(t.nome)}"></td><td><input type="time" data-ft="${i}" data-c="ini" value="${t.ini}"></td><td>${
+          longo || t.alm ? `<input type="time" data-ft="${i}" data-c="alm" value="${t.alm || ''}"> <small>até ${t.alm ? time(mins(t.alm) + ALM_FER) : '—'}</small>` : '<small>sem almoço (até 6h)</small>'
+        }</td><td><input type="time" data-ft="${i}" data-c="fim" value="${t.fim}"></td><td>${hm(Math.max(0, turnoFerMin(t).trab))}</td><td>${rasc.turnos.length > 1 ? `<button type="button" class="link-btn" data-ft-del="${i}">remover</button>` : ''}</td></tr>${
+          probs[i].length ? `<tr class="fer-erro-l"><td colspan="6">${escape(t.nome)}: ${escape(probs[i].join('; '))}</td></tr>` : ''
+        }`;
+      })
+      .join('')}</tbody></table></div><button type="button" class="button outline" data-ft-add="1">+ Adicionar turno</button>`;
+    const cob = coberturaFeriado(rasc);
+    const pessoasHtml = `<p class="fer-cob"><b>Na loja por hora:</b> ${cob.map(([h, n]) => `<span class="${n < 2 ? 'baixo' : ''}">${h} ${n}</span>`).join(' ')}</p>${grupos
       .map(
         ([k, l]) =>
-          (k ? `<p class="fer-posto">${escape(POST_NAMES[k] || k)}</p>` : '') +
+          (k ? `<p class="fer-posto">${escape(POST_NAMES[k] || k)} · ${l.filter((e) => rasc.pessoas[e.name] !== undefined).length} escalada(s)</p>` : '') +
           l
             .map((e) => {
               const sel = rasc.pessoas[e.name],
-                key = f.key,
-                blq = bloqueioFeriado(e, f.d, sel !== undefined ? rasc.turnos[sel] : rasc.turnos[0], wi, key);
+                blq = bloqueioFeriado(e, f.d, sel !== undefined ? rasc.turnos[sel] : rasc.turnos[0], wi, f.key);
               return `<div class="fer-pessoa${blq ? ' blq' : ''}"><label><input type="checkbox" data-fp="${escape(e.name)}" ${sel !== undefined ? 'checked' : ''} ${blq && sel === undefined ? 'disabled' : ''}> ${escape(e.name)}</label>${
-                sel !== undefined ? `<select data-fps="${escape(e.name)}">${rasc.turnos.map((t, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>T${i + 1} ${t.ini}–${t.fim}</option>`).join('')}</select>` : ''
+                sel !== undefined ? `<select data-fps="${escape(e.name)}">${rasc.turnos.map((t, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${escape(t.nome)} · ${t.ini}–${t.fim}</option>`).join('')}</select>` : ''
               }${blq ? `<small class="fer-blq">${escape(blq)}</small>` : ''}</div>`;
             })
             .join(''),
       )
-      .join('')}
-<div class="ask-actions"><button type="button" class="button outline" data-fx="0">Cancelar</button><button type="button" class="button" data-fx="1">Salvar escala do feriado</button></div><p class="fer-msg" role="alert"></p>`;
+      .join('')}`;
+    box.innerHTML = `<h3>${escape(f.h.name)} · ${short(f.d)}</h3><p class="helper">Loja aberta ${time(loja.abre)}–${time(loja.fecha)} (horário do feriado na aba Regras). Até 6h de turno: sem almoço; mais de 6h: almoço de 2h. Esse dia não entra na escala da semana: quem não for escalado não trabalha e não perde folga.</p>
+<div class="fer-abas" role="tablist"><button type="button" role="tab" data-fer-aba="turnos" class="${aba === 'turnos' ? 'on' : ''}">1. Turnos do feriado</button><button type="button" role="tab" data-fer-aba="pessoas" class="${aba === 'pessoas' ? 'on' : ''}">2. Quem trabalha (${Object.keys(rasc.pessoas).length})</button></div>
+<div class="fer-aba">${aba === 'turnos' ? turnosHtml : pessoasHtml}</div>
+<div class="ask-actions"><button type="button" class="button outline" data-fx="0">Cancelar</button>${aba === 'turnos' ? '<button type="button" class="button outline" data-fer-aba="pessoas">Próximo: quem trabalha →</button>' : ''}<button type="button" class="button" data-fx="1">Salvar escala do feriado</button></div><p class="fer-msg" role="alert"></p>`;
   };
   const msg = (t) => (box.querySelector('.fer-msg').textContent = t || '');
+  const remapeia = (n) => Object.keys(rasc.pessoas).forEach((p) => (rasc.pessoas[p] = Math.min(rasc.pessoas[p], n - 1)));
   box.addEventListener('change', (ev) => {
     const t = ev.target;
-    if (t.dataset.ft !== undefined) {
-      rasc.turnos[+t.dataset.ft][t.dataset.c] = t.value;
-      if (t.dataset.c !== 'alm') {
-        const tt = rasc.turnos[+t.dataset.ft];
+    if (t.name === 'ferModo') {
+      rasc.modo = t.value;
+      if (t.value !== 'livre') {
+        rasc.turnos = turnosModeloFeriado(t.value, f.d, wi);
+        /* no dia inteiro, distribui quem já estava escalado pelos horários de almoço */
+        const nomes = Object.keys(rasc.pessoas);
+        nomes.forEach((p, i) => (rasc.pessoas[p] = t.value === 'inteiro' ? i % rasc.turnos.length : Math.min(rasc.pessoas[p], rasc.turnos.length - 1)));
+      }
+    } else if (t.id === 'ferNAlm') {
+      rasc.turnos = turnosModeloFeriado('inteiro', f.d, wi, +t.value);
+      Object.keys(rasc.pessoas).forEach((p, i) => (rasc.pessoas[p] = i % rasc.turnos.length));
+    } else if (t.dataset.ft !== undefined) {
+      const tt = rasc.turnos[+t.dataset.ft];
+      tt[t.dataset.c] = t.value;
+      if (t.dataset.c === 'ini' || t.dataset.c === 'fim') {
         if (mins(tt.fim) - mins(tt.ini) > 360 && !tt.alm) tt.alm = time(Math.round((mins(tt.ini) + 240) / 30) * 30);
         if (mins(tt.fim) - mins(tt.ini) <= 360) tt.alm = '';
       }
+      if (rasc.modo !== 'livre' && t.dataset.c !== 'nome') rasc.modo = 'livre';
     } else if (t.dataset.fp !== undefined) {
-      if (t.checked) rasc.pessoas[t.dataset.fp] = 0;
-      else delete rasc.pessoas[t.dataset.fp];
+      if (t.checked) {
+        /* no dia inteiro, cada nova pessoa vai para o horário de almoço com menos gente */
+        const cnt = rasc.turnos.map((_, i) => Object.values(rasc.pessoas).filter((x) => x === i).length);
+        rasc.pessoas[t.dataset.fp] = rasc.modo === 'inteiro' ? cnt.indexOf(Math.min(...cnt)) : 0;
+      } else delete rasc.pessoas[t.dataset.fp];
     } else if (t.dataset.fps !== undefined) rasc.pessoas[t.dataset.fps] = +t.value;
+    else return;
     desenha();
   });
   box.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.ftAdd) {
-      rasc.turnos.push({ ini: time(loja.abre), fim: time(Math.min(loja.fecha, loja.abre + 360)), alm: '' });
+    if (b.dataset.ferAba) {
+      aba = b.dataset.ferAba;
+      desenha();
+    } else if (b.dataset.ftAdd) {
+      const ult = rasc.turnos[rasc.turnos.length - 1];
+      rasc.turnos.push({ nome: 'T' + (rasc.turnos.length + 1), ini: ult ? ult.ini : time(loja.abre), fim: ult ? ult.fim : time(Math.min(loja.fecha, loja.abre + 360)), alm: ult ? ult.alm : '' });
+      rasc.modo = 'livre';
       desenha();
     } else if (b.dataset.ftDel !== undefined) {
       const i = +b.dataset.ftDel;
@@ -5075,11 +5178,16 @@ function abreEscalaFeriado(isoD) {
         if (rasc.pessoas[n] === i) rasc.pessoas[n] = 0;
         else if (rasc.pessoas[n] > i) rasc.pessoas[n]--;
       });
+      rasc.modo = 'livre';
       desenha();
     } else if (b.dataset.fx === '0') ov.remove();
     else if (b.dataset.fx === '1') {
       const pt = rasc.turnos.map((t) => problemasTurnoFeriado(t, f.d, wi)).findIndex((p) => p.length);
-      if (pt >= 0) return msg('Acerte o turno T' + (pt + 1) + ' antes de salvar.');
+      if (pt >= 0) {
+        aba = 'turnos';
+        desenha();
+        return msg('Acerte o turno "' + rasc.turnos[pt].nome + '" antes de salvar.');
+      }
       const blq = Object.keys(rasc.pessoas)
         .map((n) => {
           const e = week().employees.find((x) => x.name === n);
@@ -5087,10 +5195,14 @@ function abreEscalaFeriado(isoD) {
         })
         .filter((x) => x && x[1]);
       if (blq.length) return msg('Não dá para escalar: ' + blq.map((x) => x[0] + ' (' + x[1] + ')').join('; ') + '.');
-      if (!Object.keys(rasc.pessoas).length) return msg('Escale pelo menos uma pessoa (a loja abre nesse feriado).');
+      if (!Object.keys(rasc.pessoas).length) {
+        aba = 'pessoas';
+        desenha();
+        return msg('Escale pelo menos uma pessoa (a loja abre nesse feriado).');
+      }
       const s = sector();
       s.feriadoEscala = s.feriadoEscala || {};
-      s.feriadoEscala[isoD] = { turnos: rasc.turnos, pessoas: rasc.pessoas, ok: true };
+      s.feriadoEscala[isoD] = { modo: rasc.modo, turnos: rasc.turnos, pessoas: rasc.pessoas, ok: true };
       ov.remove();
       render();
       toast('Escala do feriado salva: ' + Object.keys(rasc.pessoas).length + ' pessoa(s).', true);
@@ -5113,10 +5225,10 @@ function feriadoPrintPages(img, esc, name) {
         .employees.filter((e) => ef.pessoas[e.name] !== undefined)
         .map((e) => {
           const t = ef.turnos[ef.pessoas[e.name]] || {};
-          return `<tr><td>${esc(e.name)}</td>${hasPosts() ? `<td>${esc(POST_NAMES[e.station] || '')}</td>` : ''}<td>${t.ini || ''}</td><td>${t.alm ? t.alm + '–' + time(mins(t.alm) + ALM_FER) : '—'}</td><td>${t.fim || ''}</td></tr>`;
+          return `<tr><td>${esc(e.name)}</td>${hasPosts() ? `<td>${esc(POST_NAMES[e.station] || '')}</td>` : ''}<td>${esc(t.nome || '')}</td><td>${t.ini || ''}</td><td>${t.alm ? t.alm + '–' + time(mins(t.alm) + ALM_FER) : '—'}</td><td>${t.fim || ''}</td></tr>`;
         })
         .join('');
-      return `<section class="page"><div class="top"><div class="brand">${img}<span class="s"><b style="color:#173766">${esc(name)}</b></span></div><div class="mid">Escala do feriado · ${esc(f.h.name)} · ${short(f.d)}</div></div><table class="sun" style="--f:11pt;--r:7mm"><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entrada</th><th>Almoço</th><th>Saída</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+      return `<section class="page"><div class="top"><div class="brand">${img}<span class="s"><b style="color:#173766">${esc(name)}</b></span></div><div class="mid">Escala do feriado · ${esc(f.h.name)} · ${short(f.d)}</div></div><table class="sun" style="--f:11pt;--r:7mm"><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Turno</th><th>Entrada</th><th>Almoço</th><th>Saída</th></tr></thead><tbody>${rows}</tbody></table></section>`;
     })
     .join('');
 }
@@ -5166,7 +5278,7 @@ function feriadosPanel() {
       .join('');
   const beta =
     typeof window.souAdmin === 'function' && window.souAdmin()
-      ? `<label class="check-row fer-beta"><input type="checkbox" id="betaFeriado" ${betaFeriado() ? 'checked' : ''} /> <b>Teste (só administrador):</b> feriado com loja aberta tem escala própria nesta conta</label>`
+      ? `<label class="check-row fer-beta"><input type="checkbox" id="betaFeriado" ${betaFeriado() ? 'checked' : ''} /> <b>Teste (só administrador):</b> feriado com horário especial tem escala própria nesta conta</label>`
       : '';
   return beta + `<label>Feriados e horários especiais</label>
   <div class="fer-lista">${linhas || '<p class="helper">Nenhum feriado nos próximos meses.</p>'}</div>
@@ -5690,7 +5802,7 @@ document.addEventListener('change', async (event) => {
   if (t.id === 'betaFeriado') {
     state.settings.betaFeriado = t.checked;
     render();
-    toast(t.checked ? 'Escala própria de feriado ligada nesta conta (teste). Feriados com a loja aberta saem da escala da semana e pedem "Escalar feriado".' : 'Escala própria de feriado desligada nesta conta.', true);
+    toast(t.checked ? 'Escala própria de feriado ligada nesta conta (teste). Feriado com horário especial sai da escala da semana e pede "Escalar feriado"; em horário normal segue a escala da semana.' : 'Escala própria de feriado desligada nesta conta.', true);
     return;
   }
   if (t.id === 'usaPdv') {
@@ -6941,6 +7053,15 @@ function textoWhats() {
   if (w.employees.some((e) => e.fixo !== undefined || (e.folgaFixa && e.folgaFixa.length))) linhas.push('', '🔒 = turno ou folga fixos (não trocar sem falar com a gerência)');
   const dom = sundayWorkers();
   linhas.push('', '*Domingo ' + short(date('domingo')).slice(0, 5) + '*: ' + (dom.length ? dom.map((e) => e.name).join(', ') : 'ninguém escalado'));
+  feriadosAbertosSemana().forEach((f) => {
+    const ef = escFeriado(f.iso);
+    if (!ef || !ef.ok) return;
+    linhas.push('', '*Feriado · ' + f.h.name + ' ' + short(f.d).slice(0, 5) + '* (quem não está aqui não trabalha)');
+    ef.turnos.forEach((t, i) => {
+      const g = w.employees.filter((e) => ef.pessoas[e.name] === i);
+      if (g.length) linhas.push((t.nome || 'Turno') + ' · ' + t.ini + ' às ' + t.fim + (t.alm ? ' (almoço ' + t.alm + '–' + time(mins(t.alm) + ALM_FER) + ')' : '') + ': ' + g.map((e) => e.name).join(', '));
+    });
+  });
   return linhas.join('\n');
 }
 document.addEventListener('click', (e) => {
