@@ -6561,6 +6561,61 @@ async function printNow() {
   f.srcdoc = html;
 }
 document.getElementById('printFileButton').addEventListener('click', printFile);
+/* build 198: as 4 semanas do ciclo num arquivo só (cada semana com a página da semana e a do domingo, na ordem) */
+async function printFile4() {
+  if (ordemFixa) {
+    soltaOrdem();
+    render();
+  }
+  const keep = state.selectedWeek,
+    n = (sector().weeks || []).length || 4,
+    ruim = errosPorSemana().findIndex((l) => l.length);
+  if (ruim >= 0) {
+    state.selectedWeek = ruim;
+    render();
+    renderWarning();
+    document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('A Semana ' + (ruim + 1) + ' tem erro. Corrija antes de baixar as 4 semanas.');
+    return;
+  }
+  let head = '';
+  const partes = [];
+  try {
+    for (let wi = 0; wi < n; wi++) {
+      state.selectedWeek = wi;
+      render();
+      const h = await buildPrintHtml(false),
+        a = h.indexOf('<body>') + 6,
+        b = h.lastIndexOf('</body>');
+      if (!head) head = h.slice(0, a);
+      partes.push(h.slice(a, b));
+    }
+  } finally {
+    state.selectedWeek = keep;
+    render();
+  }
+  const ini = state.baseMonday,
+    fim = addDias(ini, 7 * n - 1),
+    per = periodoArquivo(ini, fim);
+  head = head.replace(/<title>[^<]*<\/title>/, '<title>Escala ' + SECTORS[state.selectedSector].replace(/[&<>]/g, '') + ' · 4 semanas · ' + per.replace(/-a-/, ' a ').replace(/-/g, '/') + '</title>');
+  const html = head + partes.join('') + "<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>",
+    fname = 'escala-' + state.selectedSector + '_4-semanas_' + per + '.html';
+  try {
+    const d = window.claude && claude.use ? await claude.use('downloads') : null;
+    if (d) {
+      await d.save({ filename: fname, data: html });
+      toast('Abra o arquivo baixado: ele já abre a impressão das 4 semanas.', true);
+      return;
+    }
+  } catch (e) {
+    if (e && e.code === 'declined') return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  a.download = fname;
+  a.click();
+}
+document.getElementById('print4Button').addEventListener('click', printFile4);
 
 /* troca de operadora no mesmo PDV: "até 17:20" / "após 17:20" (aparece só na impressão) */
 function swapNote(e) {

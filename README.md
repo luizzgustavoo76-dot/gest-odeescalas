@@ -727,3 +727,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - A aba mostra "Semana N 🔒" e a etiqueta "Travada"; o botão vira **🔒 Semana travada · destravar**.
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
+
+## Build 198 — Baixar as 4 semanas
+- Botão pequeno **⬇ 4 semanas** ao lado de "Baixar para imprimir": baixa um arquivo só com as 4 semanas do ciclo (página da semana + página do domingo de cada uma, na ordem), que já abre a impressão. Nome: `escala-<setor>_4-semanas_<período>.html`.
+- Se alguma semana tiver erro, não baixa: abre a primeira semana com erro e mostra o aviso.
+- A fila de botões do topo ficou um pouco mais justa para o botão novo caber na mesma linha.
