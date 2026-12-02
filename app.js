@@ -1528,6 +1528,7 @@ document.addEventListener('click', (ev) => {
 });
 function render() {
   normalize();
+  textosCct();
   restauraTravadas();
   migraFeriadosTexto();
   /* alguém volta de férias/atestado neste ciclo e ainda não foi perguntado o turno: pergunta (uma vez) */
@@ -1840,7 +1841,7 @@ function renderSunday() {
       .join('');
   const columns = (hasPdv() ? 6 : 5) + 1;
   document.getElementById('sundaySchedule').innerHTML =
-    `<div class="print-brand"><img src="logo.png" alt="" /><b>${escape(SECTORS[state.selectedSector])}</b><span>Escala de domingo · ${short(date('domingo'))}</span></div><div class="section-heading"><div><p class="eyebrow">ESCALA DE DOMINGO</p><h2>Domingo · ${short(date('domingo'))}</h2><p>${SECTORS[state.selectedSector]} · mínimo de ${minimum} colaboradora${minimum === 1 ? '' : 's'}.</p></div><span class="tag">${list.length} programada${list.length === 1 ? '' : 's'}</span></div><div class="table-wrap"><table><thead><tr><th>Colaboradora</th><th>Turno</th>${head}<th>Entrada</th><th>Intervalo</th><th>Saída</th><th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).</p>`;
+    `<div class="print-brand"><img src="logo.png" alt="" /><b>${escape(SECTORS[state.selectedSector])}</b><span>Escala de domingo · ${short(date('domingo'))}</span></div><div class="section-heading"><div><p class="eyebrow">ESCALA DE DOMINGO</p><h2>Domingo · ${short(date('domingo'))}</h2><p>${SECTORS[state.selectedSector]} · mínimo de ${minimum} colaboradora${minimum === 1 ? '' : 's'}.</p></div><span class="tag">${list.length} programada${list.length === 1 ? '' : 's'}</span></div><div class="table-wrap"><table><thead><tr><th>Colaboradora</th><th>Turno</th>${head}<th>Entrada</th><th>Intervalo</th><th>Saída</th><th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. ${cctIvai() ? 'CCT de Ivaiporã: no mínimo 1 domingo de descanso por mês para os homens e 2, alternados, para as mulheres; a folga pelo domingo trabalhado não pode cair em feriado.' : 'CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).'}</p>`;
 }
 function ausNota(e) {
   const vistos = [];
@@ -1897,7 +1898,7 @@ function renderOperators() {
             (d) =>
               `<label><input type="checkbox" data-employee="${i}" data-off="${d[0]}" ${e.offDays.includes(d[0]) ? 'checked' : ''} ${travada(e, d[0]) ? 'disabled' : ''} />${d[0]} <small>${short(date(d[0])).slice(0, 5)}</small></label>`,
           )
-          .join('')}</div><label class="check-row fixo-folga"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa <small>${e.folgaFixa ? '(travada nas 4 semanas)' : '(sempre nestes dias)'}</small></label></fieldset><label>Trabalha no domingo <small>(${short(date('domingo'))})</small><select data-employee="${i}" data-field="sundayWork"><option value="false">Não</option><option value="true">Sim</option></select></label><label class="check-row restricted"><input type="checkbox" data-employee="${i}" data-field="restricted" ${e.restricted ? 'checked' : ''} /> Estudante/mãe: sem escala após 18h <small>(CCT)</small></label>${ausBox(i)}</div></article>`,
+          .join('')}</div><label class="check-row fixo-folga"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa <small>${e.folgaFixa ? '(travada nas 4 semanas)' : '(sempre nestes dias)'}</small></label></fieldset><label>Trabalha no domingo <small>(${short(date('domingo'))})</small><select data-employee="${i}" data-field="sundayWork"><option value="false">Não</option><option value="true">Sim</option></select></label><label class="check-row restricted"><input type="checkbox" data-employee="${i}" data-field="restricted" ${e.restricted ? 'checked' : ''} /> Estudante/mãe: sem escala após 18h <small>${cctIvai() ? '(combinado da loja)' : '(CCT)'}</small></label>${ausBox(i)}</div></article>`,
     )
     .join('');
   document.querySelectorAll('[data-employee]:not([data-off])').forEach((el) => {
@@ -4696,7 +4697,25 @@ function toast(msg, ok) {
     ok ? 7000 : 10000,
   );
 }
-/* ===== v9: conformidade CLT, EC 141/2026 e CCT dos mercados de Campo Mourão ===== */
+/* textos fixos da aba Regras que dependem da CCT da cidade */
+function textosCct() {
+  const f = document.getElementById('fechaHelp'),
+    d = document.getElementById('domRegraHelp');
+  if (f) f.textContent = cctIvai() ? 'CCT de Ivaiporã e Região: não limita o horário de funcionamento. Feriado só com acordo coletivo.' : 'CCT dos mercados: funcionamento até 22h de segunda a sábado e até 18h aos domingos.';
+  if (d)
+    d.textContent = cctIvai()
+      ? 'Regra fixa: ninguém trabalha dois domingos seguidos e cada pessoa tem no mínimo 2 domingos de folga por mês (CCT de Ivaiporã: 2 alternados para as mulheres, ao menos 1 para os homens — o app usa a regra mais protetora para todos). A folga pelo domingo não pode cair em feriado.'
+      : 'Regra fixa: ninguém trabalha dois domingos seguidos (CCT e art. 386 da CLT) e cada pessoa tem no mínimo 2 domingos de folga por mês.';
+}
+/* ===== v9: conformidade CLT, EC 141/2026 e CCT da cidade da conta ===== */
+/* CCT da conta (pela cidade no Painel ADM): 'cm' = Campo Mourão e Região (padrão); 'ivaipora' = Ivaiporã e Região (São Pedro do Ivaí) */
+function cctId() {
+  const c = typeof window !== 'undefined' && window.cidadeInfo ? window.cidadeInfo(window.cidadeConta) : null;
+  return (c && c.regra) || 'cm';
+}
+function cctIvai() {
+  return cctId() === 'ivaipora';
+}
 const HOL = {};
 function easterDate(y) {
   const a = y % 19,
@@ -4716,10 +4735,13 @@ function easterDate(y) {
   return new Date(y, month - 1, day, 12);
 }
 function holidays(y) {
-  if (HOL[y]) return HOL[y];
+  const ck = y + '|' + cctId();
+  if (HOL[ck]) return HOL[ck];
+  /* CCT de Ivaiporã (cl. 28): é proibido trabalhar em qualquer feriado, salvo acordo coletivo → todos vêm como loja fechada */
+  const todos = cctIvai();
   const m = {},
     add = (mo, d, name, closed) => {
-      m[y + '-' + pad(mo) + '-' + pad(d)] = { name, closed: !!closed };
+      m[y + '-' + pad(mo) + '-' + pad(d)] = { name, closed: !!closed || todos };
     };
   add(1, 1, 'Ano-Novo', 1);
   add(4, 21, 'Tiradentes');
@@ -4737,9 +4759,9 @@ function holidays(y) {
       t.setDate(t.getDate() + n);
       return t;
     };
-  m[iso(shiftDate(-2))] = { name: 'Sexta-feira Santa', closed: false };
+  m[iso(shiftDate(-2))] = { name: 'Sexta-feira Santa', closed: todos };
   m[iso(easter)] = { name: 'Páscoa', closed: true };
-  return (HOL[y] = m);
+  return (HOL[ck] = m);
 }
 function extraHoliday(d) {
   if (state.settings.feriadosMigrados) return null; /* os feriados do campo de texto antigo já estão na lista nova */
@@ -4825,7 +4847,7 @@ function feriadosPanel() {
   return `<label>Feriados e horários especiais</label>
   <div class="fer-lista">${linhas || '<p class="helper">Nenhum feriado nos próximos meses.</p>'}</div>
   <div class="fer-add"><input type="date" id="ferNovaData" aria-label="Data" /><input type="text" id="ferNovoNome" maxlength="40" placeholder="Nome (ex.: Aniversário da cidade, Véspera de Natal)" /><label class="check-row"><input type="checkbox" id="ferNovoEhFeriado" checked /> é feriado</label><button type="button" class="button outline" id="ferAdd">Adicionar data</button></div>
-  <p class="helper">Natal, Ano-Novo, 1º de Maio e Páscoa já vêm como loja fechada (CCT dos mercados); os demais feriados nacionais e o do Paraná, como horário normal. <b>Horário especial</b>: a loja abre e fecha no horário informado (ex.: feriado até 18:00, véspera até 12:00). Quem tem turno até depois sai no fechamento; quem entraria depois do fechamento não trabalha nesse dia (aparece o aviso para você decidir). Para datas que não são feriado (24/12, 31/12), desmarque “é feriado”.</p>`;
+  <p class="helper">${cctIvai() ? 'Pela CCT de Ivaiporã e Região (cláusula 28), é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo: todos vêm como loja fechada. Se a loja tem acordo coletivo para abrir num feriado, mude para Horário normal ou Horário especial.' : 'Natal, Ano-Novo, 1º de Maio e Páscoa já vêm como loja fechada (CCT dos mercados); os demais feriados nacionais e o do Paraná, como horário normal.'} <b>Horário especial</b>: a loja abre e fecha no horário informado (ex.: feriado até 18:00, véspera até 12:00). Quem tem turno até depois sai no fechamento; quem entraria depois do fechamento não trabalha nesse dia (aparece o aviso para você decidir). Para datas que não são feriado (24/12, 31/12), desmarque “é feriado”.</p>`;
 }
 function setFeriado(k, patch) {
   const f = { ...(state.settings.feriados || {}) };
@@ -4843,7 +4865,7 @@ document.addEventListener('change', (ev) => {
       d = new Date(k + 'T12:00:00'),
       base = holidays(d.getFullYear())[k];
     setFeriado(k, { tipo: t.value, ...(t.value === 'especial' && !(state.settings.feriados || {})[k]?.fecha ? { fecha: '18:00' } : {}) });
-    if (t.value === 'normal' && base && base.closed) toast('Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
+    if (t.value === 'normal' && base && base.closed) toast(cctIvai() ? 'Atenção: pela CCT de Ivaiporã e Região só dá para abrir em ' + base.name + ' com acordo coletivo de trabalho (cláusula 28). Confirme se a loja tem o acordo.' : 'Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
   } else if (t.dataset.ferAbre) setFeriado(t.dataset.ferAbre, { abre: t.value });
   else if (t.dataset.ferFecha) setFeriado(t.dataset.ferFecha, { fecha: t.value });
 });
@@ -4862,7 +4884,7 @@ document.addEventListener('click', (ev) => {
     if (fp) fp.innerHTML = feriadosPanel();
     toast(
       base
-        ? base.name + ' (' + brData(k) + ') excluído: vira dia normal de trabalho. Dá para desfazer na lista.' + (base.closed ? ' Atenção: pela CCT dos mercados o comércio fica fechado nesse feriado.' : '')
+        ? base.name + ' (' + brData(k) + ') excluído: vira dia normal de trabalho. Dá para desfazer na lista.' + (base.closed ? (cctIvai() ? ' Atenção: pela CCT de Ivaiporã e Região só dá para trabalhar em feriado com acordo coletivo.' : ' Atenção: pela CCT dos mercados o comércio fica fechado nesse feriado.') : '')
         : 'Data ' + brData(k) + ' apagada da lista.',
       !(base && base.closed),
     );
@@ -4915,13 +4937,13 @@ function compliance() {
     weeks = sector().weeks,
     all = weeks.map((_, i) => i);
   const add = (level, text, wk, fix) => out.push({ level, text, weeks: wk, fix });
-  if (mins(S.weekClose) > 1320)
+  if (!cctIvai() && mins(S.weekClose) > 1320)
     add(
       'atenção',
       'Fechamento de segunda a sábado após 22h: acima do horário permitido aos mercados pela CCT (8h às 22h).',
       [],
     );
-  if (mins(S.sundayClose) > 1080)
+  if (!cctIvai() && mins(S.sundayClose) > 1080)
     add(
       'atenção',
       'Fechamento aos domingos após 18h: acima do horário permitido aos mercados pela CCT (8h às 18h).',
@@ -4989,7 +5011,7 @@ function compliance() {
             names.join(', ') +
             ' (estudante/mãe com restrição) escalada até ' +
             s.end +
-            '; a CCT protege contra escala após 18h.',
+            (cctIvai() ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A CCT de Ivaiporã não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
           [wi],
           'restritas',
         );
@@ -5022,7 +5044,7 @@ function compliance() {
             h.name +
             ' (' +
             when +
-            '): comércio fechado (CCT dos mercados) — folga automática para todas, sem descontar das folgas obrigatórias.',
+            '): ' + (cctIvai() ? 'loja fechada (CCT de Ivaiporã e Região, cl. 28: feriado só com acordo coletivo)' : 'comércio fechado (CCT dos mercados)') + ' — folga automática para todas, sem descontar das folgas obrigatórias.',
           [wi],
         );
         return;
@@ -5039,7 +5061,7 @@ function compliance() {
           n +
           ' escalada' +
           (n === 1 ? '' : 's') +
-          '. Trabalho em feriado nos mercados: horas com acréscimo de 100% (CCT).',
+          (cctIvai() ? '. Trabalho em feriado só com acordo coletivo de trabalho (CCT de Ivaiporã e Região, cl. 28).' : '. Trabalho em feriado nos mercados: horas com acréscimo de 100% (CCT).'),
         [wi],
       );
     });
@@ -5126,11 +5148,28 @@ function compliance() {
             rs.join(', ') +
             ' (estudante/mãe com restrição) escalada no domingo até ' +
             time(pl.en) +
-            '; a CCT protege contra escala após 18h.',
+            (cctIvai() ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A CCT de Ivaiporã não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
           [wi],
         );
     }
-    NATAL_COMP.forEach((iso0) => {
+    if (cctIvai()) {
+      const comp = [];
+      DAYS.forEach((d) => {
+        if (d[0] === 'domingo') return;
+        const h = holiday(date(d[0], wi));
+        if (!h || h.closed) return;
+        w.employees.forEach((e) => {
+          if (e.sundayWork && e.offDays.includes(d[0]) && !ausente(e, d[0], wi)) comp.push(e.name + ' (' + h.name + ', ' + short(date(d[0], wi)) + ')');
+        });
+      });
+      if (comp.length)
+        add(
+          'erro',
+          L + 'folga pelo domingo trabalhado caindo em feriado: ' + comp.join('; ') + '. A CCT de Ivaiporã e Região proíbe dar a folga compensatória do domingo em dia de feriado (cl. 25, §1º): mude a folga para outro dia.',
+          [wi],
+        );
+    }
+    if (!cctIvai()) NATAL_COMP.forEach((iso0) => {
       const day = DAYS.find((d) => iso(date(d[0], wi)) === iso0);
       if (day)
         add(
@@ -5239,7 +5278,7 @@ function renderCompliance() {
         .join('')
     : '<p class="empty-alert">Nenhuma pendência encontrada nas quatro semanas deste setor.</p>';
   document.getElementById('compliancePanel').innerHTML =
-    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e CCT de Campo Mourão</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
+    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
   <div class="legal-cards"><div><strong>${hm(dur * days)}</strong><span>Jornada semanal do modelo ${w.model} (limite ${limit}h)</span></div><div><strong>${hm(dur)}</strong><span>Jornada diária${dur > 480 ? ' — acima de 8h, exige compensação em norma coletiva (art. 59 da CLT)' : ''}</span></div><div><strong>${neededOff()}</strong><span>Dia${neededOff() === 1 ? '' : 's'} de folga por semana neste modelo</span></div><div><strong>${hm(dur + EXTRA_MAX)}</strong><span>Jornada máxima por dia com até 1h30 de hora extra (limite legal: 10h)</span></div></div>
   ${state.notice ? `<p class="notice-line">${escape(state.notice + (sector().weeks.some((x) => x.model === '6x1') ? SIX_NOTE : ''))}</p>` : ''}
   <div class="findings">${items}</div>
@@ -5248,9 +5287,10 @@ function renderCompliance() {
   <li><strong>CLT art. 67:</strong> descanso semanal de 24h consecutivas — o app aponta mais de 6 dias seguidos de trabalho, inclusive na virada de semana. O intervalo de 11h entre jornadas (art. 66) é respeitado porque o turno é fixo em cada semana.</li>
   <li><strong>CLT art. 73:</strong> trabalho entre 22h e 5h tem adicional noturno.</li>
   <li><strong>EC 141/2026:</strong> 44h e 1 dia de descanso até 15/12/2026; 42h e 2 dias a partir de 16/12/2026; 40h a partir de 16/12/2027. O app ajusta a saída calculada de cada semana pela data.</li>
-  <li><strong>CCT dos mercados (Campo Mourão, 2026/2027):</strong> domingos alternados para as trabalhadoras e no mínimo 2 domingos de descanso por mês; abono de R$ 94 por domingo; feriado com 100% de acréscimo; sem atendimento em Natal, Ano-Novo, Páscoa e 1º de maio; mercados de 8h às 22h (domingo até 18h); estudantes e mães sem escala após 18h mediante comprovação.</li>
+  ${cctIvai() ? `<li><strong>CCT dos Comerciários de Ivaiporã e Região 2026/2027</strong> (vale para São Pedro do Ivaí de 01/06/2026 a 31/05/2027): repouso em pelo menos 1 domingo por mês para os homens e 2 domingos por mês, alternados, para as mulheres (cl. 25) — o app aplica a regra mais protetora a todos: nunca 2 domingos seguidos e no mínimo 2 domingos de folga no ciclo; a folga compensatória do domingo trabalhado não pode ser dada em feriado (cl. 25, §1º); é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo (cl. 28); jornada conforme a lei (cl. 22); banco de horas por acordo individual escrito, compensado em até 6 meses (cl. 23); lanche de 15 min conta como tempo de serviço (cl. 24); horas extras com 55% (até 20 h no mês), 75% (de 20 a 40 h) e 90% (acima de 40 h) (cl. 9); quebra de caixa de 7,5% para quem trabalha no caixa (cl. 10). Esta CCT não limita o horário de funcionamento, não tem a regra de estudante/mãe após 18h nem abono de domingo.</li>
+  <li><strong>Fonte:</strong> texto da Convenção Coletiva 2026/2027 (solicitação MR067455/2026) entre o Sindicato dos Empregados no Comércio de Ivaiporã e o Sindicato Empresarial do Comércio Varejista de Ivaiporã. O documento diz “ainda não transmitido, passível de alteração”: confirme a versão registrada.</li>` : `<li><strong>CCT dos mercados (Campo Mourão, 2026/2027):</strong> domingos alternados para as trabalhadoras e no mínimo 2 domingos de descanso por mês; abono de R$ 94 por domingo; feriado com 100% de acréscimo; sem atendimento em Natal, Ano-Novo, Páscoa e 1º de maio; mercados de 8h às 22h (domingo até 18h); estudantes e mães sem escala após 18h mediante comprovação.</li>
   <li><strong>Aviso:</strong> o texto integral da CCT (intervalos, banco de horas) não foi consultado; os pontos da CCT vêm de reportagens sobre a assinatura. O sindicato negocia um aditivo para a jornada 5x2. Use como apoio e confirme com o Sindiempresarial/Sindecam ou com o jurídico.</li>
-  <li>Fontes: <a href="https://crn1.com.br/2026/10/sindiempresarial-fecha-convencoes-coletivas-com-reajuste-de-55-e-define-horarios-do-comercio-ate-2027" target="_blank" rel="noopener">CRN1</a>, <a href="https://www.tribunadointerior.com.br/campo-mourao/convencoes-do-comercio-definem-novos-salarios-e-horarios-de-fim-de-ano/" target="_blank" rel="noopener">Tribuna do Interior</a>, <a href="https://www12.senado.leg.br/noticias/materias/2026/10/16/congresso-promulga-o-fim-da-escala-6x1-e-aposentadoria-de-agentes-de-saude" target="_blank" rel="noopener">Agência Senado</a>.</li></ul></details>`;
+  <li>Fontes: <a href="https://crn1.com.br/2026/10/sindiempresarial-fecha-convencoes-coletivas-com-reajuste-de-55-e-define-horarios-do-comercio-ate-2027" target="_blank" rel="noopener">CRN1</a>, <a href="https://www.tribunadointerior.com.br/campo-mourao/convencoes-do-comercio-definem-novos-salarios-e-horarios-de-fim-de-ano/" target="_blank" rel="noopener">Tribuna do Interior</a>, <a href="https://www12.senado.leg.br/noticias/materias/2026/10/16/congresso-promulga-o-fim-da-escala-6x1-e-aposentadoria-de-agentes-de-saude" target="_blank" rel="noopener">Agência Senado</a>.</li>`}</ul></details>`;
 }
 
 document.addEventListener('change', async (event) => {

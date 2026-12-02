@@ -647,6 +647,14 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 187 — CCT de São Pedro do Ivaí (Ivaiporã e Região 2026/2027)
+- Contas com a cidade **São Pedro do Ivaí** (Painel ADM → cidade) usam a CCT dos Comerciários de Ivaiporã e Região 2026/2027, no lugar da de Campo Mourão. A etiqueta "CCT a confirmar" saiu.
+- **Feriados**: a CCT proíbe trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo (cl. 28) → todos vêm como loja fechada. Com acordo coletivo, marque Horário normal/especial na aba Regras (o app avisa).
+- **Folga do domingo em feriado**: proibido dar a folga compensatória do domingo trabalhado em feriado (cl. 25, §1º) → vira erro na conformidade.
+- **Domingos**: CCT pede 2 domingos alternados para mulheres e 1 para homens; o app continua usando a regra mais protetora para todos (nunca 2 seguidos e no mínimo 2 de folga).
+- Saem para São Pedro os pontos só de Campo Mourão: limite de funcionamento 22h/18h, abono de domingo, compensação natalina, "estudante/mãe após 18h" como regra da CCT (a marcação na ficha continua valendo, como combinado da loja).
+- Conformidade e "Regras consideradas e fontes" mostram as cláusulas da CCT de Ivaiporã (domingo, feriado, banco de horas, lanche, horas extras 55/75/90%, quebra de caixa 7,5%).
+
 ## Build 186 — Turnos acompanham o horário de fechamento
 - Mudar o **Horário de fechamento** na aba Regras agora recalcula os turnos: quem saía no fechamento antigo passa a sair no novo (entrada, almoço e saída andam juntos, mantendo 8h24/7h20 + 2h de almoço). Ex.: fechamento 19:30 → 20:10, o turno das 09:06–19:30 vira 09:46–20:10.
 - Fechamento mais cedo continua antecipando quem passaria do horário.
