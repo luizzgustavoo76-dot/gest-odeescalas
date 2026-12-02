@@ -1,0 +1,26 @@
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-12-02T11:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.weekClose='20:30';state.selectedSector='padaria';setActive(10);render()});
+const st=()=>A.evaluate(()=>week().shifts.map(s=>s.start+'-'+s.lunchStart+'/'+s.lunchEnd+'-'+s.end));
+const set=(n)=>A.evaluate((n)=>{const i=document.getElementById('shiftCount');i.value=n;i.dispatchEvent(new Event('change',{bubbles:true}))},n);
+await A.evaluate(()=>{const w=week();w.shifts[1].start='09:30';w.shifts[1].lunchStart='13:00';w.shifts[2].start='09:30';w.shifts[2].lunchStart='14:00';w.shifts.forEach(s=>sync(s));render()});
+const antes=await st();
+await set(4);await A.waitForTimeout(300);await set(5);await A.waitForTimeout(300);
+const d=await st();
+T('5 turnos: os 3 que já existiam não mudam de entrada',antes.every(a=>d.some(x=>x.slice(0,5)===a.slice(0,5))),JSON.stringify(antes)+' → '+JSON.stringify(d));
+T('um turno fecha a loja (sai 20:30)',d.some(x=>x.endsWith('20:30')),JSON.stringify(d));
+T('ninguém passa do fechamento',d.every(x=>x.slice(-5)<='20:30'));
+T('saída = entrada + 8h24 + 2h em todos',await A.evaluate(()=>week().shifts.every(s=>mins(s.end)-mins(s.start)===624)));
+T('entradas em minutos "redondos" ou no limite do fechamento',d.every(x=>{const m=+x.slice(3,5);return m%5===0||x.endsWith('20:30')}),JSON.stringify(d));
+// sem saída automática
+await A.evaluate(()=>{week().autoSaida=false;render()});await set(3);await A.waitForTimeout(300);await set(5);await A.waitForTimeout(300);
+T('sem saída automática: turnos novos também saem com a carga certa',await A.evaluate(()=>week().shifts.every(s=>mins(s.end)-mins(s.start)===624)),JSON.stringify(await st()));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

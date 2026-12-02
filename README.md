@@ -647,6 +647,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 191 — 4 e 5 turnos sem bagunçar os horários; erro ao mudar o fechamento
+- **Mais turnos (4 ou 5)**: os turnos que já existem **não mudam** mais. O 1º turno novo fecha a loja (entrada mais tarde permitida, saindo no fechamento); os outros entram no meio do maior intervalo entre as entradas existentes (minutos redondos). A saída de todo turno novo é sempre entrada + jornada + 2h de almoço, mesmo com "saída automática" desligada. Antes, ao passar de 3 para 5 turnos, o app espalhava todos de novo (07:45, 08:35, 09:20…) e o último saía 1 minuto antes do fechamento.
+- **Erro ao mudar o fechamento** ("Cannot read properties of undefined (reading 'split')", conta do Fabiano, 02/12): os setores que não estão abertos ficam gravados sem almoço/saída e a correção da build 186 tentava ler esses horários. Agora completa antes de mexer, e um horário vazio não derruba mais a tela.
+
 ## Build 190 — "Sem rodízio" e opção de não usar PDV
 - **Rodízio**: além de Semanal, Quinzenal e Mensal, agora tem **Sem rodízio** (aba Rodízio). Cada pessoa fica no turno da Semana 1 em todas as semanas — e continua nele ao avançar o ciclo. Para mudar alguém, troque o turno na tabela.
 - **PDV opcional** (Frente de Caixa, aba Regras): "Usar números de PDV na escala". Desmarcado, o PDV some da tabela, da ficha, do domingo, da impressão e do WhatsApp; os painéis "PDVs de cada turno" e "PDVs no domingo" somem e o app não distribui nem confere PDV. Marcando de novo, os PDVs voltam e são redistribuídos.

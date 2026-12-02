@@ -8,7 +8,7 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';setActive(8);state.selectedSector='padaria';setActive(4);state.selectedSector='frente-caixa';
- sector().weeks[3].travada={em:'x',foto:fotoSemana(sector().weeks[3])};render();window.__t=[];const o=window.toast;window.toast=(m,...a)=>{__t.push(m);return o(m,...a)}});
+ sector().weeks[3].travada={em:'x',foto:fotoSemana(sector().weeks[3])};render();state.sectors['padaria'].weeks.forEach(w=>w.shifts.forEach(s=>{delete s.end;delete s.lunchEnd}));window.__t=[];const o=window.toast;window.toast=(m,...a)=>{__t.push(m);return o(m,...a)}});
 const turnos=(sk,wi)=>A.evaluate(([sk,wi])=>state.sectors[sk].weeks[wi].shifts.map(s=>s.start+'-'+s.lunchStart+'/'+s.lunchEnd+'-'+s.end).join(' | '),[sk,wi]);
 const antes0=await turnos('frente-caixa',0),antes3=await turnos('frente-caixa',3);
 await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
@@ -16,7 +16,7 @@ await A.fill('#weekClose','20:10');await A.dispatchEvent('#weekClose','change');
 const d0=await turnos('frente-caixa',0),p0=await turnos('padaria',1);
 T('fechamento 20:10: turnos que fechavam a loja passam a sair 20:10',/09:46-[0-9:]+\/[0-9:]+-20:10/.test(d0)&&!/19:30/.test(d0),antes0+' → '+d0);
 T('1º turno não muda',d0.split(' | ')[0]===antes0.split(' | ')[0],d0.split(' | ')[0]);
-T('vale também nos outros setores',/20:10/.test(p0),p0);
+T('vale também nos outros setores, mesmo gravados sem almoço/saída (sem travar a tela)',/20:10/.test(p0)&&errs.length===0,p0+' '+errs.join(';'));
 T('semana travada não muda',await turnos('frente-caixa',3)===antes3);
 T('aviso explica o que mudou',await A.evaluate(()=>__t.some(m=>/terminar no novo horário/.test(m))),await A.evaluate(()=>__t.join(' || ')));
 T('saída = entrada + 8h24 + 2h',await A.evaluate(()=>week().shifts.every(s=>mins(s.end)-mins(s.start)===504+120)));

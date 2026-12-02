@@ -124,6 +124,7 @@ const TRAFFIC = [
 ];
 const pad = (n) => String(n).padStart(2, '0'),
   mins = (t) => {
+    if (typeof t !== 'string' || t.indexOf(':') < 0) return 0; /* horário vazio (dado antigo) não derruba a tela */
     const [h, m] = t.split(':').map(Number);
     return h * 60 + m;
   };
@@ -259,6 +260,8 @@ function acompanhaFechamento(campo, antes, depois) {
     if (!sec || !Array.isArray(sec.weeks)) return;
     sec.weeks.forEach((w, k) => {
       if (!w || w.realizada || w.travada || !Array.isArray(w.shifts)) return;
+      /* setores que não estão abertos ficam gravados compactos (sem almoço/saída): completa antes de mexer */
+      w.shifts.forEach((s) => (!s.end || !s.lunchEnd) && s.start && s.lunchStart && sync(s, w.model, k, w));
       let mexeu = false;
       if (campo === 'weekClose') {
         w.shifts.forEach((s) => {
@@ -2467,26 +2470,34 @@ function setShiftCount(n) {
     items = w.shifts.slice(0, count);
   const antes = items.length;
   while (items.length < count) items.push(shift(items.length, w.model));
-  /* turnos novos: entradas espalhadas entre o último turno e a entrada mais tarde permitida (não empilhadas) */
-  if (count > antes && antes > 0) {
-    const ult = mins(items[antes - 1].start),
-      mx = Math.max(ult, maxStart(w.model, state.selectedWeek)),
-      m = count - antes;
-    for (let k = 1; k <= m; k++) {
-      const st = Math.round((ult + ((mx - ult) * k) / m) / 5) * 5,
-        it = items[antes - 1 + k];
-      it.start = time(Math.min(mx, st));
-      it.lunchStart = plus(items[antes - 2 + k].lunchStart, 60);
+  /* turnos novos: os que já existem NÃO mudam. O 1º novo fecha a loja (entrada mais tarde permitida, se ninguém entra
+     nesse horário); os outros vão no meio do maior intervalo entre as entradas que já existem. Saída sempre = entrada + jornada + 2h. */
+  if (count > antes) {
+    const wi = state.selectedWeek,
+      mx = maxStart(w.model, wi),
+      work = workDuration(w.model, wi),
+      pts = items.slice(0, antes).map((x) => mins(x.start));
+    for (let k = antes; k < count; k++) {
+      let st;
+      if (!pts.length) st = mins(items[k].start);
+      else if (!pts.some((p) => Math.abs(p - mx) <= 5) && Math.max(...pts) < mx) st = mx;
+      else {
+        const ord = [...new Set(pts)].sort((a, b) => a - b);
+        if (ord[ord.length - 1] < mx) ord.push(mx);
+        let best = -1,
+          gi = 0;
+        for (let g = 0; g + 1 < ord.length; g++) if (ord[g + 1] - ord[g] > best) (best = ord[g + 1] - ord[g]), (gi = g);
+        st = best > 10 ? Math.round((ord[gi] + best / 2) / 5) * 5 : Math.min(mx, ord[ord.length - 1]);
+      }
+      st = Math.min(mx, st);
+      pts.push(st);
+      const it = items[k],
+        [lo, hi] = lunchWin(st, w.model, wi);
+      it.start = time(st);
+      it.lunchStart = time(Math.min(hi, Math.max(lo, Math.round((st + 240) / 30) * 30)));
+      it.lunchEnd = plus(it.lunchStart, 120);
+      it.end = time(st + work + 120);
     }
-  }
-  /* entradas iguais (jornada longa e pouca folga até o fechamento): espalha todas entre a 1ª e a mais tarde permitida */
-  if (count > antes && new Set(items.map((x) => x.start)).size < items.length) {
-    const p0 = mins(items[0].start),
-      mx = Math.max(p0, maxStart(w.model, state.selectedWeek));
-    items.forEach((it, k) => {
-      if (k > 0) it.start = time(Math.min(mx, Math.round((p0 + ((mx - p0) * k) / (count - 1)) / 5) * 5));
-    });
-    items.forEach((it, k) => k > 0 && (it.lunchStart = plus(items[k - 1].lunchStart, 60)));
   }
   w.shifts = items;
   w.rotation.counts = distribute(w.activeCount, count);
