@@ -47,6 +47,7 @@
   const sent=[];
   let blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
+  window.souAdmin=ehAdmin;
   // cada conta tem os próprios dados; o administrador pode abrir e editar os de qualquer conta
 
   const traduz=m=>/invalid login/i.test(m)?'E-mail ou senha incorretos.':/email not confirmed/i.test(m)?'E-mail ainda não confirmado.':/rate limit|too many/i.test(m)?'Muitas tentativas. Aguarde um pouco.':'Não foi possível entrar: '+m;

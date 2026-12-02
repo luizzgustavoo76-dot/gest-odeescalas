@@ -647,6 +647,15 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 194 — Escala própria do feriado com a loja aberta (TESTE, desligado por padrão)
+- Ligado só numa conta: aba Regras → Feriados → "Teste (só administrador): feriado com loja aberta tem escala própria nesta conta". A opção só aparece para administrador (use "Abrir dados" na conta demo e ligue lá).
+- Com o teste ligado, todo feriado com a loja **aberta** (Horário normal ou especial) **sai da escala da semana** como dia livre extra: ninguém perde folga e as outras semanas ficam como estão.
+- Na semana do feriado aparece o painel do feriado e a semana fica com erro ("a escala do feriado ainda não foi feita") até clicar em **Escalar feriado**:
+  - **Turnos do feriado**: dentro do horário da loja nesse dia (o horário especial da aba Regras, ou o normal). Até 6h, sem almoço; mais de 6h, pede almoço (2h). Limite com hora extra = jornada + 1h30.
+  - **Quem trabalha**: por posto. Quem passaria do limite de dias seguidos (5/6) ou ficaria com menos de 11h de descanso antes/depois aparece **bloqueado com o motivo** (não muda a escala da semana).
+- O painel mostra quem trabalha no feriado; a impressão ganha uma página "Escala do feriado".
+- Feriado com loja fechada continua igual (não precisa configurar).
+
 ## Build 193 — Aviso de duas pessoas no mesmo setor
 - Quando outra pessoa (ou você em outro aparelho/aba) está com o **mesmo setor da mesma conta** aberto, aparece no topo: "⚠️ Fulano também está com Frente de Caixa aberto agora (desde 14:05)…". Some sozinho quando a pessoa sai ou troca de setor. Usa a presença em tempo real do Supabase (não grava nada no banco).
 - Lembrete: o aviso de **versão nova** já existe desde as builds anteriores — botão verde "Nova versão! Atualizar?" no canto, conferido a cada minuto e quando o app volta para a tela; aba parada há mais de 30 s se atualiza sozinha.
