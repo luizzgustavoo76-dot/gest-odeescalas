@@ -244,6 +244,66 @@ function fitShifts(w, wi) {
   });
   return mudou;
 }
+/* fechamento mudou (aba Regras): os turnos que fechavam a loja acompanham o novo horário, em todos os setores.
+   Segunda a sábado: quem saía no fechamento antigo passa a sair no novo (entrada, almoço e saída andam juntos);
+   fechamento mais cedo também antecipa quem passaria do horário. Domingo: o horário do domingo anda junto.
+   Semanas travadas (cadeado) ou já realizadas (ponto) não mudam. */
+function acompanhaFechamento(campo, antes, depois) {
+  const a = mins(antes),
+    b = mins(depois),
+    d = b - a,
+    nomes = [];
+  let semanas = 0;
+  Object.keys(state.sectors || {}).forEach((sk) => {
+    const sec = state.sectors[sk];
+    if (!sec || !Array.isArray(sec.weeks)) return;
+    sec.weeks.forEach((w, k) => {
+      if (!w || w.realizada || w.travada || !Array.isArray(w.shifts)) return;
+      let mexeu = false;
+      if (campo === 'weekClose') {
+        w.shifts.forEach((s) => {
+          const fim = mins(s.end);
+          /* turno de fechamento: terminava no fechamento antigo (ou passaria do novo) */
+          if (Math.abs(fim - a) <= TOL_FECH || fim > b + TOL_FECH) {
+            const dd = Math.abs(fim - a) <= TOL_FECH ? d : b - fim;
+            if (!dd) return;
+            s.start = plus(s.start, dd);
+            s.lunchStart = plus(s.lunchStart, dd);
+            if (!autoSaida(w)) s.end = plus(s.end, dd);
+            sync(s, w.model, k, w);
+            mexeu = true;
+            if (!nomes.includes(s.name)) nomes.push(s.name);
+          }
+        });
+        if (mexeu) {
+          fitShifts(w, k);
+          if (gapOf(w)) autoLunch(w, k, 0);
+        } else {
+          const m = fitShifts(w, k);
+          if (m.length) {
+            mexeu = true;
+            if (gapOf(w)) autoLunch(w, k, 0);
+            m.forEach((nm) => !nomes.includes(nm) && nomes.push(nm));
+          }
+        }
+      } else if (w.sunday && w.sunday.end) {
+        const fim = mins(w.sunday.end);
+        if (fim === a || fim > b) {
+          const dd = fim === a ? d : b - fim;
+          if (dd) {
+            w.sunday.start = plus(w.sunday.start, dd);
+            w.sunday.end = plus(w.sunday.end, dd);
+            if (w.sunday.lunchStart) w.sunday.lunchStart = plus(w.sunday.lunchStart, dd);
+            mexeu = true;
+            if (!nomes.includes('Domingo')) nomes.push('Domingo');
+          }
+        }
+      }
+      if (mexeu) semanas++;
+    });
+  });
+  return { turnos: nomes, semanas };
+}
 /* primeiro intervalo do dia em que nenhum turno (com gente escalada) está trabalhando; null = sem buraco */
 function gapOf(w) {
   const on = w.shifts;
@@ -5224,18 +5284,17 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (t.id === 'weekClose' || t.id === 'sundayClose') {
+    const antes = state.settings[t.id];
     if (t.value) state.settings[t.id] = t.value;
-    let mudou = [];
-    if (t.id === 'weekClose' && t.value)
-      /* fechamento mais cedo: a entrada dos turnos que passariam do horário é antecipada nas 4 semanas */
-      sector().weeks.forEach((x, k) => {
-        const m = fitShifts(x, k);
-        if (m.length && gapOf(x)) autoLunch(x, k, 0);
-        m.forEach((nm) => !mudou.includes(nm) && mudou.push(nm));
-      });
+    const r = t.value && antes && antes !== t.value ? acompanhaFechamento(t.id, antes, t.value) : { turnos: [], semanas: 0 };
     render();
-    if (mudou.length)
-      toast('Fechamento às ' + state.settings.weekClose + ': entrada antecipada em ' + mudou.join(', ') + ' para ninguém ficar devendo horas. Você pode alterar.', true);
+    if (r.turnos.length)
+      toast(
+        (t.id === 'weekClose' ? 'Fechamento às ' + state.settings.weekClose + ': ' : 'Domingo até ' + state.settings.sundayClose + ': ') +
+          r.turnos.join(', ') +
+          ' passa' + (r.turnos.length > 1 ? 'm' : '') + ' a terminar no novo horário (entrada, almoço e saída recalculados) em ' + r.semanas + ' semana(s), em todos os setores. Semanas travadas 🔒 e já realizadas pelo ponto não mudam. Você pode alterar na aba Turnos.',
+        true,
+      );
     return;
   }
   if (t.id === 'pdvInicio') {

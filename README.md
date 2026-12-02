@@ -647,6 +647,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 186 — Turnos acompanham o horário de fechamento
+- Mudar o **Horário de fechamento** na aba Regras agora recalcula os turnos: quem saía no fechamento antigo passa a sair no novo (entrada, almoço e saída andam juntos, mantendo 8h24/7h20 + 2h de almoço). Ex.: fechamento 19:30 → 20:10, o turno das 09:06–19:30 vira 09:46–20:10.
+- Fechamento mais cedo continua antecipando quem passaria do horário.
+- Vale para os 4 semanas de **todos os setores** (o fechamento é da conta). Semanas travadas 🔒 e semanas realizadas pelo ponto não mudam.
+- Domingo: mudar o horário de fechamento do domingo leva junto o horário do domingo de quem saía no fechamento.
+
 ## Build 185 — Período da escala no nome do backup e cadeado com confirmação
 - **Backup desta conta**: o arquivo sai como `escala-bom-dia_06-12-2026-a-02-01-2027_salvo-01-12-2026.json` (ciclo de 4 semanas + dia em que foi salvo).
 - **Backup completo (Painel ADM)**: `backup-bom-dia_06-12-2026-a-02-01-2027_salvo-01-12-2026_18h00.json`. Se as contas estiverem em ciclos diferentes, o nome vai do início do ciclo mais antigo ao fim do mais novo.
