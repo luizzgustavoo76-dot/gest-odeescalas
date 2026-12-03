@@ -775,6 +775,12 @@ function corrigeInterjornada(wi, i) {
     entra = mins((w.sunday || normSunday(null, w.model, wi)).start),
     trab = (k, q) => !!(weeks[k] && weeks[k].employees[q] && weeks[k].employees[q].sundayWork);
   if (!w || !e || !ant) return false; /* pessoa ou semana anterior não existe mais (botão de um erro antigo) */
+  /* com vários turnos no domingo: primeiro tenta só passar a pessoa para o turno de domingo que entra mais tarde
+     (já acerta todas as pessoas desse domingo com o mesmo problema, num clique só) */
+  if (turnosDomingo(w)) {
+    interjornadaDomingo(wi).forEach((c) => ajustaTurnoDomDescanso(wi, c.i));
+    if (!interjornadaDomingo(wi).some((c) => c.i === i)) return true;
+  }
   const cand = w.employees
     .map((o, q) => ({ o, q }))
     .filter(({ o, q }) => {
@@ -2406,7 +2412,7 @@ function corrigeTudo() {
           if (feitos.has(chave)) return;
           feitos.add(chave);
           const id = 'todos' + rodada + '_' + k + '_' + feitos.size;
-          FIXES[id] = { k: x.fix.k, wi: k, text: x.t };
+          FIXES[id] = { ...x.fix, k: x.fix.k, wi: k, text: x.t }; /* leva junto quem/qual posto (i, posto, dia): sem isso a troca de domingo do descanso e o posto vazio não eram corrigidos aqui */
           aplicaCorrecao(id);
           algum = true;
           }
@@ -2660,6 +2666,7 @@ async function replicate(kind) {
     sortShifts(target);
   });
   if (hasPdv()) sector().weeks.forEach((ww, k) => corrigePdvRepetido(ww, k));
+  ajustaTurnosDomDescanso(origem + 1);
   render();
 }
 /* Folgas equilibradas: escolhe os dias de folga de cada colaboradora para que cada turno (cedo, meio, tarde) fique com
@@ -2927,6 +2934,45 @@ function turnoDomDe(nome, w = week()) {
     sel = w && w.domTurnoSel && w.domTurnoSel[nome],
     p = Number.isInteger(sel) ? sel : (sector().domTurnoPref || {})[nome];
   return Number.isInteger(p) && p < n ? p : 0;
+}
+/* build 203: quem fecha no sábado e trabalha no domingo vai, só naquele domingo, para o turno de domingo que entra
+   depois de 11h de descanso (art. 66 da CLT): o turno que entra mais cedo entre os que dão 11h (com 2 turnos, é o da tarde).
+   Grava como a escolha daquele domingo (semana.domTurnoSel), igual a escolher no painel; o turno lembrado da pessoa não muda.
+   Não mexe no sábado, nas folgas nem em quem trabalha no domingo. Devolve true se a pessoa ficou sem problema de descanso. */
+function ajustaTurnoDomDescanso(wi, i) {
+  const weeks = sector().weeks,
+    w = weeks[wi],
+    ant = weeks[wi - 1],
+    e = w && w.employees[i],
+    dt = turnosDomingo(w);
+  if (!dt || dt.length < 2 || !e) return false;
+  const a = ant && ant.employees[i];
+  if (!e.sundayWork || ausente(e, 'domingo', wi) || closedDay('domingo', wi) || !a || closedDay('sábado', wi - 1) || !worksOn(a, 'sábado', wi - 1) || !ant.shifts[a.shift]) return true;
+  const sai = mins(ant.shifts[a.shift].end),
+    ok = (k) => 1440 - sai + turnoFerMin(dt[k]).a >= 660;
+  if (ok(turnoDomDe(e.name, w))) return true;
+  const c = dt
+    .map((t, k) => ({ k, m: turnoFerMin(t) }))
+    .filter((x) => ok(x.k) && !(e.restricted && x.m.b > 1080))
+    .sort((x, y) => x.m.a - y.m.a)[0];
+  if (!c) return false;
+  w.domTurnoSel = w.domTurnoSel || {};
+  w.domTurnoSel[e.name] = c.k;
+  return true;
+}
+/* roda em todas as semanas a partir de "desde" (semanas travadas e as que vieram do ponto não mudam); devolve quantas pessoas mudaram de turno */
+function ajustaTurnosDomDescanso(desde = 0) {
+  if (!betaDomTurnos()) return 0;
+  let n = 0;
+  sector().weeks.forEach((w, wi) => {
+    if (wi < desde || w.travada || w.realizada || !turnosDomingo(w)) return;
+    w.employees.forEach((e, i) => {
+      const antes = turnoDomDe(e.name, w);
+      ajustaTurnoDomDescanso(wi, i);
+      if (turnoDomDe(e.name, w) !== antes) n++;
+    });
+  });
+  return n;
 }
 function seletorTurnoDom(e) {
   const dt = turnosDomingo();
@@ -3458,6 +3504,7 @@ async function completarSemanas() {
   });
   /* art. 67: ninguém com mais de 6 dias seguidos (inclusive na virada de semana) */
   corrigirSequencias(b === 0 ? 0 : b + 1);
+  ajustaTurnosDomDescanso(b + 1);
   state.selectedWeek = antes;
   sector().sigCompletar = sigOutras(b);
   const aviso = r.short.length || (r.noPost && r.noPost.length);

@@ -728,6 +728,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 205 — Domingo com vários turnos: quem fechou no sábado vai para o turno da tarde
+- Quem sai tarde no sábado (ex.: 20:44) e trabalha no domingo seguinte, sem 11h de descanso até a entrada do domingo (art. 66 da CLT), passa **só naquele domingo** para o turno de domingo que entra depois das 11h (o que entra mais cedo entre os que dão 11h; com 2 turnos, é o da tarde). Não mexe no sábado, nas folgas nem em quem trabalha no domingo; grava como a escolha daquele domingo (igual a escolher no painel), e o turno lembrado da pessoa continua o mesmo.
+- Vale no botão **Corrigir** do erro (um clique acerta todo mundo daquele domingo), no **Corrigir todos**, no **Gerar**, no **Completar** e no **Copiar**. Só se não houver turno que dê 11h é que o app troca o domingo com uma colega, como antes.
+- Escolher o turno à mão no painel do domingo vale mais que a troca automática.
+- Só funciona nas contas com "vários turnos no domingo" ligado. Sem isso, nada muda.
+- Correção: o "Corrigir todos" (e o Gerar) não conseguiam aplicar as correções de descanso entre sábado e domingo nem de posto vazio, porque não levavam junto quem era a pessoa/qual era o posto. Agora levam.
 ## Build 204 — CCT de Terra Boa (Cianorte e Região 2026/2027)
 - Terra Boa deixa de usar a CCT de Campo Mourão e passa a usar a **CCT dos Comerciários de Cianorte e Região 2026/2027** (registrada em 18/09/2026). Sai o aviso "CCT a confirmar".
 - Feriados: sem atendimento em Natal, Ano-Novo, Sexta-feira da Paixão e 1º de Maio (em 2027 o 1º de Maio é sábado e pode abrir das 8h às 18h). Páscoa vira domingo comum. Nos outros feriados a loja pode abrir das 8h às 18h (sexta ou sábado até 20h); fora disso aparece aviso.
