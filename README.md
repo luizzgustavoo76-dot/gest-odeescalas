@@ -728,6 +728,15 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 203 — Ferramentas do feriado
+- **🖨 Imprimir feriado**: no painel do feriado da semana, folha própria (A4 em pé) só com a escala daquele dia, agrupada por turno (turno, entrada–saída, almoço e quantas pessoas), com o posto de cada pessoa. **🖨 Feriado · loja toda** imprime todos os setores numa folha só e avisa quais setores ainda não fizeram a escala.
+- **Copiar de outro feriado** (aba 1 do balão): copia os turnos (e, se quiser, as pessoas) de outro feriado já escalado neste setor, ou só os turnos do mesmo feriado em outro setor. Quem não está mais no setor ou tem bloqueio fica de fora, com aviso.
+- **Mínimo por posto no feriado** (aba 2): cada posto mostra quantas estão escaladas e o mínimo, que começa igual ao mínimo do domingo e pode ser mudado só para aquele feriado. Abaixo do mínimo aparece em vermelho; ao salvar, o app avisa e pede um segundo clique para salvar assim.
+- **Contador de feriados por pessoa** (aba 2): ao lado do nome, quantos feriados a pessoa já trabalhou no ano (escalas de feriado salvas em qualquer setor, sem contar o feriado aberto).
+- **✨ Sugerir quem trabalha** (aba 2): escolhe o mínimo de cada posto, primeiro quem trabalhou menos feriados no ano (empate: revezamento que muda a cada data), só quem não tem bloqueio (dias seguidos, 11h de descanso, férias/atestado), e espalha pelos turnos. Setor sem mínimo: ao menos 1 pessoa por turno.
+- **3. Loja toda** (aba nova): situação do feriado em cada setor, botão para abrir outro setor e **Escalar os outros setores com os turnos deste** (salva este setor e, nos outros, usa os mesmos turnos e a sugestão de quem trabalha; com "Refazer também os já escalados" refaz todos). Conta presa a um setor não vê esta aba.
+- Novo teste `feriado-ferramentas.js`.
+
 ## Build 202 — "Alterar a data" do ciclo só para o administrador
 - O link **"Alterar a data"** (embaixo das setas do ciclo) só aparece para o **administrador**. Gerente não vê e não consegue mudar a data de início do ciclo.
 - Para corrigir a data de uma conta, o administrador entra nela com **"Ver como"** e altera ali.

@@ -894,3 +894,21 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 @media(min-width:761px){.top-actions{gap:6px}.top-actions .button{padding:0 12px}.top-actions .top-sep{margin:0 2px}}
 .top-actions .button.print4-action{min-height:28px;padding:0 8px;font-size:11px;border-radius:6px}
 .dom-multi p{margin:6px 0;font-size:.92rem;line-height:1.5}.dom-turno{min-width:120px}
+
+/* Build 203: ferramentas do feriado */
+.fer-botoes{display:flex;flex-wrap:nowrap;gap:8px;justify-content:flex-end;flex:0 0 auto}.fer-botoes .button{white-space:nowrap}@media(max-width:1000px){.fer-botoes{flex-wrap:wrap}}
+.fer-copia{background:#f6f7f9;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:4px 0 6px}
+.fer-copia>label{display:block;font-weight:bold;font-size:13px;margin-bottom:6px}
+.fer-copia-l{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fer-copia-l select{flex:1 1 220px;min-width:0}
+.fer-copia-l .button{padding:8px 12px;font-size:13px}
+.fer-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}.fer-sug .helper{flex:1 1 260px;margin:0}
+.fer-sug .button{padding:9px 14px}
+.fer-box .fer-posto{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f5f7fa;border-radius:7px;padding:6px 10px;margin:12px 0 4px}
+.fer-box .fer-posto.baixo{background:#fde8e8;color:#991b1b}
+.fer-box .fer-posto label{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:bold;text-transform:none;letter-spacing:0;color:var(--muted)}
+.fer-box .fer-posto input{width:62px;padding:5px 6px}
+.fer-cont{color:var(--muted);font-size:11px;background:#f1f3f6;border-radius:99px;padding:1px 8px}.fer-cont.tem{background:#fff4d6;color:#7a5600}
+.fer-falta-min{background:#fde8e8;color:#991b1b;border-radius:8px;padding:8px 10px;font-weight:bold;font-size:13px;margin:0 0 8px}
+.fer-loja{min-width:0}.fer-loja td{white-space:normal}.fer-ok{color:#12633f;font-weight:bold}.fer-nao{color:#a1161a;font-weight:bold}
+.fer-refaz{display:flex;gap:6px;align-items:center;margin:10px 0;font-size:13px}.fer-refaz input{width:auto}
+@media(max-width:620px){.fer-botoes{justify-content:stretch}.fer-botoes .button{flex:1 1 100%}}
