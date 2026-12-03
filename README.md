@@ -728,6 +728,13 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 206 — Domingo e feriado com vários turnos liberados para todas as lojas
+- **Sem teste**: vários turnos no domingo e escala própria do feriado valem direto para todas as contas (saiu a opção "Teste (só administrador)" da aba Regras).
+- **Gerar distribui as pessoas nos turnos do domingo**: primeiro uma pessoa em cada turno (para não ficar hora sem ninguém), depois o mínimo de cada turno, depois cada posto dividido entre os turnos; mantém a pessoa no último turno dela quando dá, respeita as 11h de descanso depois do sábado e a restrição de quem não passa das 18h. Semanas travadas/realizadas não mudam. Botão **"Distribuir nos turnos"** no painel do domingo faz o mesmo a qualquer hora.
+- **Mínimo de pessoas por turno** (domingo e feriado) no cartão do turno. Erro na semana quando um turno fica abaixo do mínimo e **alerta de buraco**: "loja aberta sem ninguém das HH:MM às HH:MM" (conta o almoço).
+- **Impressão do domingo** com a coluna **Turno** (nome do turno de cada pessoa) quando o domingo tem vários turnos.
+- **Feriado com as mesmas facilidades**: "Usar os turnos do domingo como modelo", "Distribuir nos turnos", avisos de mínimo/buraco no balão e **troca de turno da pessoa direto no painel do feriado**.
+- Novo teste `domingo-distribui-minimo.js`.
 ## Build 205 — Domingo com vários turnos: quem fechou no sábado vai para o turno da tarde
 - Quem sai tarde no sábado (ex.: 20:44) e trabalha no domingo seguinte, sem 11h de descanso até a entrada do domingo (art. 66 da CLT), passa **só naquele domingo** para o turno de domingo que entra depois das 11h (o que entra mais cedo entre os que dão 11h; com 2 turnos, é o da tarde). Não mexe no sábado, nas folgas nem em quem trabalha no domingo; grava como a escolha daquele domingo (igual a escolher no painel), e o turno lembrado da pessoa continua o mesmo.
 - Vale no botão **Corrigir** do erro (um clique acerta todo mundo daquele domingo), no **Corrigir todos**, no **Gerar**, no **Completar** e no **Copiar**. Só se não houver turno que dê 11h é que o app troca o domingo com uma colega, como antes.

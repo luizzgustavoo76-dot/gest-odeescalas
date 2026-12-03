@@ -46,7 +46,7 @@ await A.evaluate(()=>{const ws=sector().weeks;ws[1].employees.forEach((e,i)=>e.s
 T('Copiar acerta o turno do domingo das semanas seguintes',(await quem()).length===0,JSON.stringify(await quem()));
 // sem vários turnos: nada muda, a correção antiga (trocar o domingo) continua
 await prep();
-await A.evaluate(()=>{state.settings.betaDomTurnos=false;render()});
+await A.evaluate(()=>{sector().weeks.forEach(w=>{delete w.domTurnos;delete w.domTurnoSel});render()});
 T('sem vários turnos: o erro continua aparecendo',(await quem()).length===3);
 T('sem vários turnos: não grava troca de turno',await A.evaluate(()=>ajustaTurnosDomDescanso(0)===0&&!sector().weeks[1].domTurnoSel));
 T('sem erros de script',!errs.length,errs.join(' | '));
