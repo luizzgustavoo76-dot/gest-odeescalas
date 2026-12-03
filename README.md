@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 209 — Cartão do domingo: um só de cada vez
+- Domingo **sem** turnos montados: aparece só o cartão "Domingo" (Tipo de domingo, entrada e saída). Com a chave "Domingo com vários turnos" ligada, ele ganha o botão **"Dividir este domingo em turnos"** — sumiu o cartão separado "Domingo dd/mm · vários turnos / Hoje o domingo tem um horário só".
+- Domingo **com** turnos montados: aparece só o cartão dos turnos (o Tipo de domingo fica escondido), com "Editar turnos deste domingo".
+
 ## Build 208 — Aviso de descanso sábado/domingo aponta o turno do domingo
 - Quando o domingo tem vários turnos e um deles dá as 11h de descanso, o aviso diz: passar para o turno "X" do domingo (entra HH:MM), e o Corrigir faz isso para todas daquele domingo. As outras sugestões (entrar mais tarde, sair mais cedo no sábado, trocar o domingo) só aparecem quando nenhum turno resolve.
 ## Build 207 — "Domingo com vários turnos" opcional por setor
