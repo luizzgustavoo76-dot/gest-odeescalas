@@ -16,7 +16,7 @@ await A.fill('#weekClose','20:10');await A.dispatchEvent('#weekClose','change');
 const d0=await turnos('frente-caixa',0),p0=await turnos('padaria',1);
 T('fechamento 20:10: turnos que fechavam a loja passam a sair 20:10',/09:46-[0-9:]+\/[0-9:]+-20:10/.test(d0)&&!/19:30/.test(d0),antes0+' → '+d0);
 T('1º turno não muda',d0.split(' | ')[0]===antes0.split(' | ')[0],d0.split(' | ')[0]);
-T('vale também nos outros setores, mesmo gravados sem almoço/saída (sem travar a tela)',/20:10/.test(p0)&&errs.length===0,p0+' '+errs.join(';'));
+T('build 212: fechamento é do setor — os outros setores não mudam (e a tela não trava)',!/20:10/.test(p0)&&errs.length===0,p0+' '+errs.join(';'));
 T('semana travada não muda',await turnos('frente-caixa',3)===antes3);
 T('aviso explica o que mudou',await A.evaluate(()=>__t.some(m=>/terminar no novo horário/.test(m))),await A.evaluate(()=>__t.join(' || ')));
 T('saída = entrada + 8h24 + 2h',await A.evaluate(()=>week().shifts.every(s=>mins(s.end)-mins(s.start)===504+120)));

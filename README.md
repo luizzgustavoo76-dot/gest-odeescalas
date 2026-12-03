@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 213 — Fechamento também por setor
+- O cartão "Horário de funcionamento · <setor>" em Regras passa a ser todo do setor: abertura e fechamento, segunda a sábado e domingo.
+- Mudar o fechamento grava só no setor aberto e leva junto só os turnos desse setor que fechavam no horário antigo. Os outros setores não mudam.
+- Setores que nunca tiveram o fechamento mudado seguem o horário geral da conta (o que valia antes), então nada muda sozinho.
 ## Build 212 — Turnos numerados (Turno 1, Turno 2…) nos cartões de domingo e feriado
 - Nos cartões de turno do domingo e do feriado, o nome agora é fixo e numerado: **Turno 1, Turno 2, Turno 3…**, em todos os modelos (Um turno só, 2 equipes, Todos o dia inteiro e Personalizado). Ao remover um turno, os outros são renumerados.
 - No celular, o campo **Saída** não passa mais da borda do cartão.

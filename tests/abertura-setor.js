@@ -11,7 +11,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:
  const sec=sector();delete sec.abertura;sec.weeks.forEach(w=>{w.shifts[0].start='07:00';w.shifts[0].lunchStart='11:00';sync(w.shifts[0],w.model,0,w);w.sunday={mode:'meio',start:'07:40',end:'12:00',lunchStart:'11:00'}});
  state.sectors['acougue-frios'].abertura={sem:'06:30',dom:'07:00'};render()});
 const set=(id,v)=>A.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('change',{bubbles:true}))},[id,v]);
-const v=await A.evaluate(()=>[document.getElementById('abSem')?.value,document.getElementById('abDom')?.value,document.getElementById('abSetorNome')?.textContent,!!document.querySelector('#funcCard #weekClose')&&!!document.querySelector('#funcCard #abSem')]);
+const v=await A.evaluate(()=>[document.getElementById('abSem')?.value,document.getElementById('abDom')?.value,document.getElementById('funcSetorNome')?.textContent,!!document.querySelector('#funcCard #weekClose')&&!!document.querySelector('#funcCard #abSem')]);
 T('abertura do setor e fechamento no mesmo cartão, com o nome do setor',v[2]==='Padaria'&&v[3]===true,v.join(' '));
 T('conta antiga: abertura começa igual à entrada do 1º turno e do domingo',v[0]==='07:00'&&v[1]==='07:40',v.join(' '));
 // trava a semana 3 e muda a abertura para 07:30
@@ -40,5 +40,17 @@ T('turno do domingo que abria acompanha; os outros não',dt[0]==='07:50-11:50,09
 await A.evaluate(()=>{state.selectedWeek=0;render()});
 const r0=await A.evaluate(()=>{const c=document.querySelector('#coverageBoard tbody tr th, #coverageBoard tbody tr td');return c&&c.textContent});
 T('Cobertura por hora começa na abertura do setor',/^07:30–08:00/.test((r0||'').trim()),r0);
+// fechamento por setor
+await A.evaluate(()=>{state.selectedWeek=0;render()});
+const fOutro0=await A.evaluate(()=>JSON.stringify(state.sectors['acougue-frios'].weeks[0].shifts.map(x=>x.end)));
+await set('weekClose','19:00');
+T('fechamento grava só neste setor',await A.evaluate(()=>sector().fechamento&&sector().fechamento.sem==='19:00'&&!state.sectors['acougue-frios'].fechamento&&fechaSem(state.sectors['acougue-frios'])===state.settings.weekClose));
+T('outro setor não muda os turnos',fOutro0===await A.evaluate(()=>JSON.stringify(state.sectors['acougue-frios'].weeks[0].shifts.map(x=>x.end))));
+T('neste setor nenhum turno passa do novo fechamento (+tolerância)',await A.evaluate(()=>sector().weeks.filter(w=>!w.travada).every(w=>w.shifts.every(x=>mins(x.end)<=mins('19:00')+TOL_FECH))));
+await A.evaluate(()=>{state.selectedSector='acougue-frios';render()});
+T('ao trocar de setor, o cartão mostra o horário daquele setor',await A.evaluate(()=>document.getElementById('weekClose').value===state.settings.weekClose&&document.getElementById('funcSetorNome').textContent==='Açougue e Frios'||document.getElementById('weekClose').value===state.settings.weekClose),await A.evaluate(()=>document.getElementById('funcSetorNome').textContent));
+await A.evaluate(()=>{state.selectedSector='padaria';render()});
+await set('sundayClose','12:30');
+T('fechamento do domingo também é do setor',await A.evaluate(()=>fechaDom()==='12:30'&&fechaDom(state.sectors['acougue-frios'])!=='12:30'));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

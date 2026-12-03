@@ -159,7 +159,21 @@ function workDuration(model, idx = state ? state.selectedWeek : 0) {
   return model === '6x1' ? l * 10 : Math.min(504, l * 12); /* 5x2: 42h semanais = 8h24 por dia (40h = 8h por dia) */
 }
 /* fechamento de segunda a sábado (a configuração só existe depois que o estado é carregado) */
-const closeMin = () => mins((typeof state !== 'undefined' && state && state.settings && state.settings.weekClose) || '19:30');
+/* build 212: fechamento POR SETOR (segunda a sábado e domingo). sector().fechamento = { sem, dom } só existe depois que o gerente muda
+   o fechamento daquele setor em Regras; até lá o setor segue o horário geral da conta (state.settings.weekClose / sundayClose). */
+function fechaSetor(s) {
+  try {
+    if (s === undefined) s = sector();
+  } catch (e) {
+    s = null;
+  }
+  const g = (typeof state !== 'undefined' && state && state.settings) || {},
+    f = (s && s.fechamento) || {};
+  return { sem: f.sem || g.weekClose || '19:30', dom: f.dom || g.sundayClose || '13:00' };
+}
+const fechaSem = (s) => fechaSetor(s).sem,
+  fechaDom = (s) => fechaSetor(s).dom;
+const closeMin = () => mins(fechaSem());
 /* a jornada (carga + 2h de almoço) tem que caber até o fechamento: esta é a entrada mais tarde permitida */
 const maxStart = (model, wi) => closeMin() - (workDuration(model, wi) + 120);
 /* tolerância: a jornada pode terminar até 15 min depois do fechamento (atendimento de quem ainda está na loja) */
@@ -256,7 +270,7 @@ function fitShifts(w, wi) {
    Segunda a sábado: quem saía no fechamento antigo passa a sair no novo (entrada, almoço e saída andam juntos);
    fechamento mais cedo também antecipa quem passaria do horário. Domingo: o horário do domingo anda junto.
    Semanas travadas (cadeado) ou já realizadas (ponto) não mudam. */
-function acompanhaFechamento(campo, antes, depois) {
+function acompanhaFechamento(campo, antes, depois, soSetor) {
   const a = mins(antes),
     b = mins(depois),
     d = b - a,
@@ -264,7 +278,7 @@ function acompanhaFechamento(campo, antes, depois) {
   let semanas = 0;
   Object.keys(state.sectors || {}).forEach((sk) => {
     const sec = state.sectors[sk];
-    if (!sec || !Array.isArray(sec.weeks)) return;
+    if (!sec || !Array.isArray(sec.weeks) || (soSetor && sk !== soSetor)) return;
     sec.weeks.forEach((w, k) => {
       if (!w || w.realizada || w.travada || !Array.isArray(w.shifts)) return;
       /* setores que não estão abertos ficam gravados compactos (sem almoço/saída): completa antes de mexer */
@@ -1611,8 +1625,8 @@ function render() {
     if (pi && document.activeElement !== pi) pi.value = pdvInicio();
   }
   document.getElementById('shiftCount').value = w.shifts.length;
-  document.getElementById('weekClose').value = state.settings.weekClose;
-  document.getElementById('sundayClose').value = state.settings.sundayClose;
+  document.getElementById('weekClose').value = fechaSem();
+  document.getElementById('sundayClose').value = fechaDom();
   {
     const fp = document.getElementById('feriadosPanel');
     if (fp && !fp.contains(document.activeElement)) fp.innerHTML = feriadosPanel();
@@ -1744,7 +1758,7 @@ function renderShifts() {
     week()
       .shifts.map(
         (s, i) =>
-          `<div class="shift-card"><h3>${escape(s.name)}</h3><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(week().model, state.selectedWeek))}" /></label><label>${autoSaida(week()) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(week()) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(state.settings.weekClose, TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label>${autoAlmoco(week()) ? `<label>Retorno automático (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label>` : ''}</div><p class="helper">Limite com hora extra (máx. 1h30): até ${plus(s.end, EXTRA_MAX)}.</p></div>`,
+          `<div class="shift-card"><h3>${escape(s.name)}</h3><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(week().model, state.selectedWeek))}" /></label><label>${autoSaida(week()) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(week()) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label>${autoAlmoco(week()) ? `<label>Retorno automático (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label>` : ''}</div><p class="helper">Limite com hora extra (máx. 1h30): até ${plus(s.end, EXTRA_MAX)}.</p></div>`,
       )
       .join('') +
     '</div>';
@@ -1767,7 +1781,7 @@ function renderRotation() {
     const a = aberturaSetor();
     abS.value = a.sem;
     document.getElementById('abDom').value = a.dom;
-    document.getElementById('abSetorNome').textContent = SECTORS[state.selectedSector];
+    document.getElementById('funcSetorNome').textContent = SECTORS[state.selectedSector];
   }
 }
 function renderCoverage() {
@@ -1958,7 +1972,7 @@ function renderOperators() {
 function active(e, d, at) {
   const s = week().shifts[e.shift],
     point = mins(at),
-    end = d[0] === 'domingo' ? Math.min(mins(s.end), sc()) : Math.min(mins(s.end), mins(state.settings.weekClose));
+    end = d[0] === 'domingo' ? Math.min(mins(s.end), sc()) : Math.min(mins(s.end), mins(fechaSem()));
   /* feriado aberto com escala própria: presença vem da escala do feriado */
   const fa = feriadoAberto(date(d[0]));
   if (fa) {
@@ -2014,7 +2028,7 @@ let modoAjuste = false,
 /* a colaboradora cobre a faixa se o turno dela cobre todos os horários dela (fora do almoço), independente de folga */
 function cobreFaixa(e, start, end) {
   const s = week().shifts[e.shift],
-    fim = Math.min(mins(s.end), mins(state.settings.weekClose));
+    fim = Math.min(mins(s.end), mins(fechaSem()));
   for (let n = mins(start); n < mins(end); n += 30) {
     if (n < mins(s.start) || n >= fim || (n >= mins(s.lunchStart) && n < Math.min(mins(s.lunchEnd), fim))) return false;
   }
@@ -2024,7 +2038,7 @@ const ctlBtns = (attrs, folga) =>
   `<span class="oa-ctl"><button type="button" class="oa-b" ${attrs} data-dl="-1" aria-label="menos 1" title="${folga ? 'Tirar 1 folga deste dia' : 'Tirar 1 pessoa deste dia'}">−</button><button type="button" class="oa-b" ${attrs} data-dl="1" aria-label="mais 1" title="${folga ? 'Colocar mais 1 folga neste dia' : 'Colocar mais 1 pessoa neste dia'}">+</button></span>`;
 function renderBoard() {
   const bands = [],
-    close = mins(state.settings.weekClose);
+    close = mins(fechaSem());
   /* começa na abertura do setor (a menor entre segunda a sábado e domingo); a 1ª faixa vai até a próxima hora cheia */
   const ab = aberturaSetor();
   for (let start = Math.min(mins(ab.sem), mins(ab.dom)), stop; start < close; start = stop) {
@@ -2036,9 +2050,9 @@ function renderBoard() {
   const emps = week().employees.filter((e) => !boardPosto || e.station === boardPosto);
   document.getElementById('boardNote').textContent =
     'Segunda a sábado até ' +
-    state.settings.weekClose +
+    fechaSem() +
     '; domingo até ' +
-    state.settings.sundayClose +
+    fechaDom() +
     '. O número é quantas estão na maior parte da hora; quando muda dentro da hora (entrada, almoço, saída), a linha pequena mostra o menor e o horário. Verde indica maior cobertura e vermelho a menor.' +
     (boardPosto ? ' Mostrando só: ' + POST_NAMES[boardPosto] + '.' : '');
   const table = document.getElementById('coverageBoard'),
@@ -2062,7 +2076,7 @@ function renderBoard() {
       det: DAYS.map((d) =>
         closedDay(d[0]) || (d[0] === 'domingo' && mins(start) >= sc())
           ? null
-          : coverDetalhe(d, start, d[0] === 'domingo' && mins(end) > sc() ? state.settings.sundayClose : end, emps),
+          : coverDetalhe(d, start, d[0] === 'domingo' && mins(end) > sc() ? fechaDom() : end, emps),
       ),
     })),
     _c = rows.forEach((r) => (r.counts = r.det.map((x) => (x ? x.n : null)))),
@@ -2301,7 +2315,7 @@ function aplicaCorrecao(id) {
     });
   } else if (f.k === 'domingoHora') {
     const pl = sundayPlan(w),
-      fim = mins(state.settings.sundayClose);
+      fim = mins(fechaDom());
     if (pl.len > 0 && pl.en > fim && (!pl.brk || pl.work <= 600)) w.sunday.end = time(fim);
     else w.sunday = normSunday(null, w.model, f.wi);
   } else if (f.k === 'fechamento') {
@@ -2511,7 +2525,7 @@ function setModel(m) {
   render();
   if (antes !== m && mudou.length)
     toast(
-      'Entrada ajustada em ' + mudou.join(', ') + ' para a jornada do ' + m + ' (' + hm(workDuration(m, wi)) + ' + 2h de almoço) terminar no fechamento, ' + state.settings.weekClose + '. Você pode alterar.',
+      'Entrada ajustada em ' + mudou.join(', ') + ' para a jornada do ' + m + ' (' + hm(workDuration(m, wi)) + ' + 2h de almoço) terminar no fechamento, ' + fechaSem() + '. Você pode alterar.',
       true,
     );
 }
@@ -2978,7 +2992,7 @@ function acompanhaAbertura(campo, antes, depois) {
         if (gapOf(w)) autoLunch(w, k, 0);
       }
     } else if (campo === 'dom') {
-      const fecha = mins(state.settings.sundayClose || '13:00');
+      const fecha = mins(fechaDom());
       if (w.sunday && w.sunday.start && mins(w.sunday.start) === a) {
         w.sunday.start = plus(w.sunday.start, d);
         if (w.sunday.lunchStart) w.sunday.lunchStart = plus(w.sunday.lunchStart, d);
@@ -3152,7 +3166,7 @@ function problemasDomingo(wi = state.selectedWeek) {
     if (n < min) out.push('Domingo ' + dia + ': turno "' + t.nome + '" com ' + n + ' pessoa' + (n === 1 ? '' : 's') + ' (mínimo ' + min + ').');
   });
   const ini = Math.min(...dt.map((t) => mins(t.ini))),
-    fim = Math.min(mins(state.settings.sundayClose || '13:00'), Math.max(...dt.map((t) => mins(t.fim)))),
+    fim = Math.min(mins(fechaDom()), Math.max(...dt.map((t) => mins(t.fim)))),
     vazio = [];
   for (let p = ini; p < fim; p += 30) {
     const n = quem.filter((e) => {
@@ -3181,7 +3195,7 @@ function seletorTurnoDom(e) {
 function lojaDomingo() {
   const sd = week().sunday || {};
   const abre = mins(aberturaSetor().dom),
-    fecha = mins(state.settings.sundayClose || sd.end || '13:00');
+    fecha = mins(fechaDom());
   return { abre, fecha };
 }
 function problemasTurnoDom(t) {
@@ -5364,7 +5378,7 @@ function lojaNoFeriado(d) {
   const he = horarioEspecial(d),
     w = week();
   const abre0 = Math.min(...(w.shifts || []).map((s) => mins(s.start)).filter((x) => x > 0), 7 * 60),
-    fecha0 = d.getDay() === 0 ? mins(state.settings.sundayClose || '13:00') : mins(state.settings.weekClose || '19:30');
+    fecha0 = d.getDay() === 0 ? mins(fechaDom()) : mins(fechaSem());
   return { abre: he && he.abre ? he.abre : abre0, fecha: he && he.fecha < 1440 ? he.fecha : fecha0 };
 }
 function escFeriado(isoD) {
@@ -5449,7 +5463,7 @@ function horarioDia(nome, d) {
     return { a: p.st, b: p.en };
   }
   const s = w.shifts[e.shift];
-  return s ? { a: mins(s.start), b: Math.min(mins(s.end), mins(state.settings.weekClose)) } : null;
+  return s ? { a: mins(s.start), b: Math.min(mins(s.end), mins(fechaSem())) } : null;
 }
 function bloqueioFeriado(e, d, t, wi, key) {
   if (ausente(e, key, wi)) return 'de férias/atestado nesse dia';
@@ -6244,13 +6258,13 @@ function compliance() {
     weeks = sector().weeks,
     all = weeks.map((_, i) => i);
   const add = (level, text, wk, fix) => out.push({ level, text, weeks: wk, fix });
-  if (cctId() === 'cm' && mins(S.weekClose) > 1320)
+  if (cctId() === 'cm' && mins(fechaSem()) > 1320)
     add(
       'atenção',
       'Fechamento de segunda a sábado após 22h: acima do horário permitido aos mercados pela CCT (8h às 22h).',
       [],
     );
-  if (!cctIvai() && mins(S.sundayClose) > 1080)
+  if (!cctIvai() && mins(fechaDom()) > 1080)
     add(
       'atenção',
       'Fechamento aos domingos após 18h: acima do horário permitido aos mercados pela ' + (cctCia() ? 'CCT de Cianorte e Região (8h às 18h, cl. 34)' : 'CCT (8h às 18h)') + '.',
@@ -6303,7 +6317,7 @@ function compliance() {
       if (endAbs > closeMin() + TOL_FECH)
         add(
           'erro',
-          L + nm + ': a jornada termina às ' + s.end + ', depois do fechamento (' + S.weekClose + '); a colaboradora ficaria devendo ' + hm(endAbs - closeMin()) + ' de carga. Entrada máxima: ' + time(maxStart(w.model, wi)) + '.',
+          L + nm + ': a jornada termina às ' + s.end + ', depois do fechamento (' + fechaSem() + '); a colaboradora ficaria devendo ' + hm(endAbs - closeMin()) + ' de carga. Entrada máxima: ' + time(maxStart(w.model, wi)) + '.',
           [wi],
           'fechamento',
         );
@@ -6439,10 +6453,10 @@ function compliance() {
         );
       if (!pl.brk && pl.len > 360)
         add('erro', L + 'domingo: mais de 6h seguidas sem intervalo; use o tipo "Dia todo (com almoço)".', [wi], 'domingoHora');
-      if (pl.en > mins(S.sundayClose))
+      if (pl.en > mins(fechaDom()))
         add(
           'atenção',
-          L + 'domingo: a jornada termina às ' + time(pl.en) + ', depois do limite de domingo (' + S.sundayClose + ').',
+          L + 'domingo: a jornada termina às ' + time(pl.en) + ', depois do limite de domingo (' + fechaDom() + ').',
           [wi],
           'domingoHora',
         );
@@ -6652,17 +6666,20 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (t.id === 'weekClose' || t.id === 'sundayClose') {
-    const antes = state.settings[t.id];
-    if (t.value) state.settings[t.id] = t.value;
-    const r = t.value && antes && antes !== t.value ? acompanhaFechamento(t.id, antes, t.value) : { turnos: [], semanas: 0 };
+    /* fechamento é de cada setor: grava só neste setor e leva junto os turnos que fechavam, só neste setor */
+    const campo = t.id === 'weekClose' ? 'sem' : 'dom',
+      atual = fechaSetor(),
+      antes = atual[campo];
+    if (!t.value || t.value === antes) return;
+    sector().fechamento = { ...atual, [campo]: t.value };
+    const r = acompanhaFechamento(t.id, antes, t.value, state.selectedSector);
     render();
-    if (r.turnos.length)
-      toast(
-        (t.id === 'weekClose' ? 'Fechamento às ' + state.settings.weekClose + ': ' : 'Domingo até ' + state.settings.sundayClose + ': ') +
-          r.turnos.join(', ') +
-          ' passa' + (r.turnos.length > 1 ? 'm' : '') + ' a terminar no novo horário (entrada, almoço e saída recalculados) em ' + r.semanas + ' semana(s), em todos os setores. Semanas travadas 🔒 e já realizadas pelo ponto não mudam. Você pode alterar na aba Turnos.',
-        true,
-      );
+    toast(
+      (campo === 'sem' ? 'Fechamento de segunda a sábado' : 'Fechamento do domingo') + ' em ' + SECTORS[state.selectedSector] + ': ' + t.value + '.' +
+        (r.turnos.length ? ' ' + r.turnos.join(', ') + ' passa' + (r.turnos.length > 1 ? 'm' : '') + ' a terminar no novo horário em ' + r.semanas + ' semana(s). Semanas travadas 🔒 e já realizadas pelo ponto não mudam.' : '') +
+        ' Os outros setores não mudam.',
+      true,
+    );
     return;
   }
   if (t.id === 'pdvInicio') {
@@ -6828,7 +6845,7 @@ document.addEventListener('change', async (event) => {
   if (t.dataset.shift !== undefined && t.dataset.field === 'end') {
     const s = w.shifts[+t.dataset.shift];
     if (!t.value || mins(t.value) > closeMin() + TOL_FECH) {
-      toast('Saída depois de ' + plus(state.settings.weekClose, TOL_FECH) + ' (fechamento + tolerância de ' + TOL_FECH + ' min) não é permitida.');
+      toast('Saída depois de ' + plus(fechaSem(), TOL_FECH) + ' (fechamento + tolerância de ' + TOL_FECH + ' min) não é permitida.');
     } else s.end = t.value;
     render();
     return;
@@ -6846,7 +6863,7 @@ document.addEventListener('change', async (event) => {
     /* entrada tarde demais: a jornada passaria do fechamento e a pessoa ficaria devendo horas */
     if (f === 'start' && mins(t.value) > maxStartTol(w.model, wi)) {
       toast(
-        'Entrada das ' + t.value + ' não é permitida: com a jornada do ' + w.model + ' (' + hm(dur) + ' + 2h de almoço) o ' + s.name + ' terminaria às ' + plus(t.value, dur + 120) + ', depois do fechamento (' + state.settings.weekClose + '), e a colaboradora ficaria devendo horas. Entrada máxima: ' + time(maxStartTol(w.model, wi)) + ' (já com a tolerância de ' + TOL_FECH + ' min após o fechamento).',
+        'Entrada das ' + t.value + ' não é permitida: com a jornada do ' + w.model + ' (' + hm(dur) + ' + 2h de almoço) o ' + s.name + ' terminaria às ' + plus(t.value, dur + 120) + ', depois do fechamento (' + fechaSem() + '), e a colaboradora ficaria devendo horas. Entrada máxima: ' + time(maxStartTol(w.model, wi)) + ' (já com a tolerância de ' + TOL_FECH + ' min após o fechamento).',
       );
       render();
       return;
@@ -7628,7 +7645,7 @@ function pdvSundayPanel() {
     .join('');
   return `<div class="pdv-dom"><div class="pdv-dom-head"><label>PDVs no domingo <small>${(() => {
     const sd = w.sunday || {};
-    return sd.start ? 'entrada ' + sd.start + (sd.mode === 'dia' && sd.lunchStart ? ' · almoço ' + sd.lunchStart : '') + ' · saída ' + (sd.end || state.settings.sundayClose) : '';
+    return sd.start ? 'entrada ' + sd.start + (sd.mode === 'dia' && sd.lunchStart ? ' · almoço ' + sd.lunchStart : '') + ' · saída ' + (sd.end || fechaDom()) : '';
   })()}</small></label><span class="pdv-dom-badge${n && sel.length === n ? ' ok' : ''}">${n} operadora${n === 1 ? '' : 's'} de caixa no domingo · ${sel.length} de ${n} PDV${n === 1 ? '' : 's'} marcado${sel.length === 1 ? '' : 's'}</span></div><div class="pdv-chips">${chips}</div><p class="helper">Marque quais PDVs abrem no domingo (até ${n}); cada operadora escalada assume um deles, na ordem da numeração. Sem marcar, cada uma usa o PDV da semana.</p>${sel.length ? '<button class="link-btn" id="clearPdvSunday" type="button">Limpar escolha (automático)</button>' : ''}</div>`;
 }
 document.addEventListener('change', (e) => {
