@@ -927,3 +927,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-card-top .fer-tnome-fixo{flex:1;min-width:0;border:0;background:transparent;color:var(--navy);font-weight:bold;font-size:14px;padding:5px 2px}
 .fer-cards .time-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .fer-cards .time-grid label{min-width:0}
+/* build 214: Horário de funcionamento — "Segunda a sábado" e "Domingo" em cima de cada campo, em Abertura e em Fechamento */
+.func-grid .fc{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:800;text-transform:uppercase;color:#697386}
+.func-grid .fc input[type=time]{display:block;-webkit-appearance:none;appearance:none;min-width:0;width:100%;max-width:100%;box-sizing:border-box;text-align:center}
+.func-grid .fr{margin-top:10px}

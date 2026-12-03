@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 214 — Horário de funcionamento: dia em cima de cada campo
+- No cartão "Horário de funcionamento", "Segunda a sábado" e "Domingo" aparecem em cima de cada campo, tanto em Abertura quanto em Fechamento. Os campos não passam mais da borda do cartão no iPhone.
+
 ## Build 213 — Fechamento também por setor
 - O cartão "Horário de funcionamento · <setor>" em Regras passa a ser todo do setor: abertura e fechamento, segunda a sábado e domingo.
 - Mudar o fechamento grava só no setor aberto e leva junto só os turnos desse setor que fechavam no horário antigo. Os outros setores não mudam.
