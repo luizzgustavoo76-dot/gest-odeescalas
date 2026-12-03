@@ -939,3 +939,6 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .settings [data-panel="rules"]>.rules-col>.setting-block>*:first-child{margin-top:0}
 .settings [data-panel="rules"]>.rules-col>.setting-block>*:last-child{margin-bottom:0}
 @media(max-width:760px){.settings [data-panel="rules"]>.rules-col>.setting-block{padding:12px}}
+/* build 218: seletor de turno da prévia do domingo igual ao da prévia da semana (arredondado, com a bolinha da cor do turno) */
+#sundaySchedule .tbl-sel{font:inherit;font-size:12px;padding:4px 6px;border:1px solid #c5ccd6;border-radius:6px;background:#fff;max-width:150px;margin:2px 4px 2px 0;color:var(--ink)}
+#sundaySchedule td .shift-pill{vertical-align:middle}

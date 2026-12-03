@@ -3231,9 +3231,11 @@ function problemasDomingo(wi = state.selectedWeek) {
 function seletorTurnoDom(e) {
   const dt = turnosDomingo();
   /* build 217: igual à prévia da semana — nome do turno e, do lado, a entrada (ex.: "Turno 1 · 07:40") */
-  if (!dt || dt.length < 2) return dt ? escape(dt[0].nome) + ' · ' + dt[0].ini : 'Domingo · ' + time(sundayPlan(week(), e).st);
+  /* bolinha colorida do turno (mesmas cores dos turnos da semana), como na prévia da semana */
+  const pill = (k) => `<i class="shift-pill" style="background:${COLORS[k % COLORS.length]}"></i>`;
+  if (!dt || dt.length < 2) return pill(0) + (dt ? escape(dt[0].nome) + ' · ' + dt[0].ini : 'Domingo · ' + time(sundayPlan(week(), e).st));
   const cur = turnoDomDe(e.name);
-  return `<select class="tbl-sel dom-turno" data-dom-turno="${escape(e.name)}" aria-label="Turno de domingo de ${escape(e.name)}">${dt.map((t, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${escape(t.nome)} · ${t.ini}</option>`).join('')}</select>`;
+  return pill(cur) + `<select class="tbl-sel dom-turno" data-dom-turno="${escape(e.name)}" aria-label="Turno de domingo de ${escape(e.name)}">${dt.map((t, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${escape(t.nome)} · ${t.ini}</option>`).join('')}</select>`;
 }
 function lojaDomingo() {
   const sd = week().sunday || {};

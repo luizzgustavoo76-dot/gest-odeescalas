@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 218 — Prévia do domingo: seletor de turno igual ao da semana
+- O seletor de turno da prévia do domingo ficou igual ao da prévia da semana (arredondado) e ganhou a bolinha com a cor do turno (Turno 1 vermelho, Turno 2 amarelo, Turno 3 azul…), para ver de longe quem cobre cada turno.
+
 ## Build 217 — Prévia do domingo: turno com o horário do lado
 - Na coluna Turno da prévia do domingo aparece o nome do turno e, do lado, a entrada (ex.: "Turno 1 · 07:40"), igual à prévia da semana.
 
