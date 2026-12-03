@@ -11,8 +11,8 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:
  const sec=sector();delete sec.abertura;sec.weeks.forEach(w=>{w.shifts[0].start='07:00';w.shifts[0].lunchStart='11:00';sync(w.shifts[0],w.model,0,w);w.sunday={mode:'meio',start:'07:40',end:'12:00',lunchStart:'11:00'}});
  state.sectors['acougue-frios'].abertura={sem:'06:30',dom:'07:00'};render()});
 const set=(id,v)=>A.evaluate(([id,v])=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('change',{bubbles:true}))},[id,v]);
-const v=await A.evaluate(()=>[document.getElementById('abSem')?.value,document.getElementById('abDom')?.value,document.querySelector('#aberturaPanel label')?.textContent]);
-T('Regras tem "Abertura do setor" com o nome do setor',/Abertura do setor · /.test(v[2]||''),v[2]);
+const v=await A.evaluate(()=>[document.getElementById('abSem')?.value,document.getElementById('abDom')?.value,document.getElementById('abSetorNome')?.textContent,!!document.querySelector('#funcCard #weekClose')&&!!document.querySelector('#funcCard #abSem')]);
+T('abertura do setor e fechamento no mesmo cartão, com o nome do setor',v[2]==='Padaria'&&v[3]===true,v.join(' '));
 T('conta antiga: abertura começa igual à entrada do 1º turno e do domingo',v[0]==='07:00'&&v[1]==='07:40',v.join(' '));
 // trava a semana 3 e muda a abertura para 07:30
 await A.evaluate(()=>{sector().weeks[2].travada=true;state.selectedWeek=0;render()});

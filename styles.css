@@ -915,3 +915,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 
 /* build 210: os dois horários lado a lado não passam da borda do cartão no celular */
 .close-grid input[type=time]{min-width:0;width:100%;box-sizing:border-box}
+/* build 211: Horário de funcionamento num cartão só (abertura do setor + fechamento da loja) */
+.func-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:center}
+.func-grid .fh{font-size:12px;font-weight:800;text-transform:uppercase;color:#697386}
+.func-grid .fr{grid-column:1/-1;font-weight:800;color:var(--navy);margin-top:6px}
+.func-grid .fr small{font-size:12px;font-weight:600;color:#697386;margin-left:6px}
+.func-grid .fr small::before{content:'· '}
+.func-grid input[type=time]{min-width:0;width:100%;box-sizing:border-box;font-size:18px;font-weight:700;color:var(--navy);max-width:none!important}
+.close-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}

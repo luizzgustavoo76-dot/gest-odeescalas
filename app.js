@@ -1761,8 +1761,14 @@ function renderRotation() {
   if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
-  const abp = document.getElementById('aberturaPanel');
-  if (abp) abp.innerHTML = aberturaPanel();
+  /* abertura do setor fica no mesmo cartão do fechamento (Horário de funcionamento) */
+  const abS = document.getElementById('abSem');
+  if (abS) {
+    const a = aberturaSetor();
+    abS.value = a.sem;
+    document.getElementById('abDom').value = a.dom;
+    document.getElementById('abSetorNome').textContent = SECTORS[state.selectedSector];
+  }
 }
 function renderCoverage() {
   document.getElementById('coverageCards').innerHTML = week()
@@ -2947,10 +2953,6 @@ function aberturaSetor(s = sector()) {
     s.abertura = { sem: (s.abertura && s.abertura.sem) || sem, dom: (s.abertura && s.abertura.dom) || dom };
   }
   return s.abertura;
-}
-function aberturaPanel() {
-  const a = aberturaSetor();
-  return `<label>Abertura do setor · ${escape(SECTORS[state.selectedSector])}</label><div class="close-grid"><label for="abSem">Segunda a sábado<input id="abSem" type="time" value="${a.sem}" /></label><label for="abDom">Domingo<input id="abDom" type="time" value="${a.dom}" /></label></div><p class="helper">Vale só para este setor (cada setor abre no seu horário); o fechamento é o da loja toda. Mudar aqui leva junto a entrada do turno que abria e o início do domingo, da semana aberta em diante. Semanas travadas 🔒 e já realizadas pelo ponto não mudam. O app avisa quem entra antes da abertura.</p>`;
 }
 /* muda a abertura e leva junto quem abria no horário antigo (da semana aberta em diante) */
 function acompanhaAbertura(campo, antes, depois) {

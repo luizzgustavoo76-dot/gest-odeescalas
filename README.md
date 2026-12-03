@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 211 — Horário de funcionamento num cartão só
+- Em Regras, abertura (do setor) e fechamento ficam no mesmo cartão "Horário de funcionamento", com segunda a sábado e domingo lado a lado.
+
 ## Build 210 — Abertura do setor
 - Em Regras, cada setor tem a sua **Abertura do setor** (segunda a sábado e domingo). O fechamento continua da loja toda.
 - Mudar a abertura leva junto o turno que abria no horário antigo (entrada e almoço; a saída também quando não é automática) e o início do domingo (horário único ou o turno de domingo que abria), da semana aberta em diante. Semanas travadas e do ponto não mudam.
