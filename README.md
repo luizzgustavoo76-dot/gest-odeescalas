@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 1 — CCT de Terra Boa (Cianorte e Região 2026/2027)
+- Terra Boa deixa de usar a CCT de Campo Mourão e passa a usar a **CCT dos Comerciários de Cianorte e Região 2026/2027** (registrada em 18/09/2026). Sai o aviso "CCT a confirmar".
+- Feriados: sem atendimento em Natal, Ano-Novo, Sexta-feira da Paixão e 1º de Maio (em 2027 o 1º de Maio é sábado e pode abrir das 8h às 18h). Páscoa vira domingo comum. Nos outros feriados a loja pode abrir das 8h às 18h (sexta ou sábado até 20h); fora disso aparece aviso.
+- Domingo até 18h; de segunda a sábado sem limite de horário pela CCT. Folga pelo domingo trabalhado não pode cair em feriado (cl. 34). Sem a regra de estudante/mãe após 18h e sem a compensação natalina, que são da CCT de Campo Mourão.
+- Painel de conformidade com o resumo das cláusulas da CCT de Cianorte.
+
 ## Build 109 — Folga fixa
 - Caixinha **Folga fixa** junto das folgas de cada colaboradora: os dias de folga marcados ficam travados em todas as semanas (salva no cadastro do setor).
 - Com a caixinha marcada, o gerador (Completar, Sugerir, Corrigir, trocar modelo) não muda esses dias; as caixas dos dias travados ficam desabilitadas.

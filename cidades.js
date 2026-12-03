@@ -1,7 +1,7 @@
 /* Cidades atendidas e a convenção coletiva (CCT) de cada uma.
    Base confirmada na pesquisa: Sindiempresarial de Campo Mourão e Região (Campo Mourão, Araruna, Engenheiro Beltrão, Peabiru).
    São Pedro do Ivaí: CCT dos Comerciários de Ivaiporã e Região 2026/2027 (regra 'ivaipora').
-   Terra Boa: CCT ainda a confirmar — até lá valem as regras de Campo Mourão, avisando na tela. */
+   Terra Boa: CCT dos Comerciários de Cianorte e Região 2026/2027 (regra 'cianorte'). */
 (function(){
   const LISTA=[
     {id:'campo-mourao',nome:'Campo Mourão',cct:'CCT Comerciários – Campo Mourão e Região',ok:true,regra:'cm'},
@@ -9,7 +9,7 @@
     {id:'engenheiro-beltrao',nome:'Engenheiro Beltrão',cct:'CCT Comerciários – Campo Mourão e Região',ok:true,regra:'cm'},
     {id:'peabiru',nome:'Peabiru',cct:'CCT Comerciários – Campo Mourão e Região',ok:true,regra:'cm'},
     {id:'sao-pedro-do-ivai',nome:'São Pedro do Ivaí',cct:'CCT Comerciários – Ivaiporã e Região 2026/2027',ok:true,regra:'ivaipora'},
-    {id:'terra-boa',nome:'Terra Boa',cct:'CCT a confirmar (usando regras de Campo Mourão)',ok:false,regra:'cm'}
+    {id:'terra-boa',nome:'Terra Boa',cct:'CCT Comerciários – Cianorte e Região 2026/2027',ok:true,regra:'cianorte'}
   ];
   window.CIDADES=LISTA;
   window.cidadeInfo=id=>LISTA.find(c=>c.id===id)||null;

@@ -4974,20 +4974,30 @@ function toast(msg, ok) {
 function textosCct() {
   const f = document.getElementById('fechaHelp'),
     d = document.getElementById('domRegraHelp');
-  if (f) f.textContent = cctIvai() ? 'CCT de Ivaiporã e Região: não limita o horário de funcionamento. Feriado só com acordo coletivo.' : 'CCT dos mercados: funcionamento até 22h de segunda a sábado e até 18h aos domingos.';
+  if (f) f.textContent = cctIvai() ? 'CCT de Ivaiporã e Região: não limita o horário de funcionamento. Feriado só com acordo coletivo.' : cctCia() ? 'CCT de Cianorte e Região: domingos e feriados das 8h às 18h (feriado em sexta ou sábado até 20h). De segunda a sábado a CCT não limita o horário.' : 'CCT dos mercados: funcionamento até 22h de segunda a sábado e até 18h aos domingos.';
   if (d)
-    d.textContent = cctIvai()
+    d.textContent = cctCia()
+      ? 'Regra fixa: ninguém trabalha dois domingos seguidos e cada pessoa tem no mínimo 2 domingos de folga por mês (CCT de Cianorte, cl. 34, para homens e mulheres). A folga pelo domingo fica na semana anterior ou seguinte e não pode cair em feriado.'
+      : cctIvai()
       ? 'Regra fixa: ninguém trabalha dois domingos seguidos e cada pessoa tem no mínimo 2 domingos de folga por mês (CCT de Ivaiporã: 2 alternados para as mulheres, ao menos 1 para os homens — o app usa a regra mais protetora para todos). A folga pelo domingo não pode cair em feriado.'
       : 'Regra fixa: ninguém trabalha dois domingos seguidos (CCT e art. 386 da CLT) e cada pessoa tem no mínimo 2 domingos de folga por mês.';
 }
 /* ===== v9: conformidade CLT, EC 141/2026 e CCT da cidade da conta ===== */
-/* CCT da conta (pela cidade no Painel ADM): 'cm' = Campo Mourão e Região (padrão); 'ivaipora' = Ivaiporã e Região (São Pedro do Ivaí) */
+/* CCT da conta (pela cidade no Painel ADM): 'cm' = Campo Mourão e Região (padrão); 'ivaipora' = Ivaiporã e Região (São Pedro do Ivaí); 'cianorte' = Cianorte e Região (Terra Boa) */
 function cctId() {
   const c = typeof window !== 'undefined' && window.cidadeInfo ? window.cidadeInfo(window.cidadeConta) : null;
   return (c && c.regra) || 'cm';
 }
 function cctIvai() {
   return cctId() === 'ivaipora';
+}
+/* CCT dos Comerciários de Cianorte e Região 2026/2027 (Terra Boa) */
+function cctCia() {
+  return cctId() === 'cianorte';
+}
+/* nome curto da CCT da conta, para os avisos */
+function cctNomeCurto() {
+  return cctIvai() ? 'CCT de Ivaiporã e Região' : cctCia() ? 'CCT de Cianorte e Região' : 'CCT dos mercados';
 }
 const HOL = {};
 function easterDate(y) {
@@ -5011,14 +5021,16 @@ function holidays(y) {
   const ck = y + '|' + cctId();
   if (HOL[ck]) return HOL[ck];
   /* CCT de Ivaiporã (cl. 28): é proibido trabalhar em qualquer feriado, salvo acordo coletivo → todos vêm como loja fechada */
-  const todos = cctIvai();
+  const todos = cctIvai(),
+    cia = cctCia();
   const m = {},
     add = (mo, d, name, closed) => {
       m[y + '-' + pad(mo) + '-' + pad(d)] = { name, closed: !!closed || todos };
     };
   add(1, 1, 'Ano-Novo', 1);
   add(4, 21, 'Tiradentes');
-  add(5, 1, 'Dia do Trabalhador', 1);
+  /* CCT de Cianorte (cl. 29, §3º): 1º de maio de 2027 cai num sábado e pode abrir das 8h às 18h (100% + abono de R$ 95) */
+  add(5, 1, 'Dia do Trabalhador', !(cia && y === 2027));
   add(9, 7, 'Independência');
   add(10, 12, 'N. Sra. Aparecida');
   add(11, 2, 'Finados');
@@ -5032,8 +5044,9 @@ function holidays(y) {
       t.setDate(t.getDate() + n);
       return t;
     };
-  m[iso(shiftDate(-2))] = { name: 'Sexta-feira Santa', closed: todos };
-  m[iso(easter)] = { name: 'Páscoa', closed: true };
+  /* CCT de Cianorte (cl. 29, §3º): Sexta-feira da Paixão sem atendimento; a Páscoa não está na lista, vale como domingo comum */
+  m[iso(shiftDate(-2))] = { name: 'Sexta-feira Santa', closed: todos || cia };
+  if (!cia) m[iso(easter)] = { name: 'Páscoa', closed: true };
   return (HOL[ck] = m);
 }
 function extraHoliday(d) {
@@ -5801,7 +5814,7 @@ function feriadosPanel() {
   return beta + `<label>Feriados e horários especiais</label>
   <div class="fer-lista">${linhas || '<p class="helper">Nenhum feriado nos próximos meses.</p>'}</div>
   <div class="fer-add"><input type="date" id="ferNovaData" aria-label="Data" /><input type="text" id="ferNovoNome" maxlength="40" placeholder="Nome (ex.: Aniversário da cidade, Véspera de Natal)" /><label class="check-row"><input type="checkbox" id="ferNovoEhFeriado" checked /> é feriado</label><button type="button" class="button outline" id="ferAdd">Adicionar data</button></div>
-  <p class="helper">${cctIvai() ? 'Pela CCT de Ivaiporã e Região (cláusula 28), é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo: todos vêm como loja fechada. Se a loja tem acordo coletivo para abrir num feriado, mude para Horário normal ou Horário especial.' : 'Natal, Ano-Novo, 1º de Maio e Páscoa já vêm como loja fechada (CCT dos mercados); os demais feriados nacionais e o do Paraná, como horário normal.'} <b>Horário especial</b>: a loja abre e fecha no horário informado (ex.: feriado até 18:00, véspera até 12:00). Quem tem turno até depois sai no fechamento; quem entraria depois do fechamento não trabalha nesse dia (aparece o aviso para você decidir). Para datas que não são feriado (24/12, 31/12), desmarque “é feriado”.</p>`;
+  <p class="helper">${cctCia() ? 'Pela CCT de Cianorte e Região (cl. 29), Natal, Ano-Novo, Sexta-feira da Paixão e 1º de Maio vêm como loja fechada (em 2027 o 1º de Maio cai num sábado e pode abrir das 8h às 18h); nos demais feriados a loja pode abrir das 8h às 18h (sexta ou sábado até 20h), com 100% sobre as horas.' : cctIvai() ? 'Pela CCT de Ivaiporã e Região (cláusula 28), é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo: todos vêm como loja fechada. Se a loja tem acordo coletivo para abrir num feriado, mude para Horário normal ou Horário especial.' : 'Natal, Ano-Novo, 1º de Maio e Páscoa já vêm como loja fechada (CCT dos mercados); os demais feriados nacionais e o do Paraná, como horário normal.'} <b>Horário especial</b>: a loja abre e fecha no horário informado (ex.: feriado até 18:00, véspera até 12:00). Quem tem turno até depois sai no fechamento; quem entraria depois do fechamento não trabalha nesse dia (aparece o aviso para você decidir). Para datas que não são feriado (24/12, 31/12), desmarque “é feriado”.</p>`;
 }
 function setFeriado(k, patch) {
   const f = { ...(state.settings.feriados || {}) };
@@ -5819,7 +5832,7 @@ document.addEventListener('change', (ev) => {
       d = new Date(k + 'T12:00:00'),
       base = holidays(d.getFullYear())[k];
     setFeriado(k, { tipo: t.value, ...(t.value === 'especial' && !(state.settings.feriados || {})[k]?.fecha ? { fecha: '18:00' } : {}) });
-    if (t.value === 'normal' && base && base.closed) toast(cctIvai() ? 'Atenção: pela CCT de Ivaiporã e Região só dá para abrir em ' + base.name + ' com acordo coletivo de trabalho (cláusula 28). Confirme se a loja tem o acordo.' : 'Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
+    if (t.value === 'normal' && base && base.closed) toast(cctCia() ? 'Atenção: pela CCT de Cianorte e Região é vedado atender ao público em ' + base.name + ' (cl. 29, §3º), com multa por empregado. Confirme se a loja vai mesmo abrir.' : cctIvai() ? 'Atenção: pela CCT de Ivaiporã e Região só dá para abrir em ' + base.name + ' com acordo coletivo de trabalho (cláusula 28). Confirme se a loja tem o acordo.' : 'Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
   } else if (t.dataset.ferAbre) setFeriado(t.dataset.ferAbre, { abre: t.value });
   else if (t.dataset.ferFecha) setFeriado(t.dataset.ferFecha, { fecha: t.value });
 });
@@ -5838,7 +5851,7 @@ document.addEventListener('click', (ev) => {
     if (fp) fp.innerHTML = feriadosPanel();
     toast(
       base
-        ? base.name + ' (' + brData(k) + ') excluído: vira dia normal de trabalho. Dá para desfazer na lista.' + (base.closed ? (cctIvai() ? ' Atenção: pela CCT de Ivaiporã e Região só dá para trabalhar em feriado com acordo coletivo.' : ' Atenção: pela CCT dos mercados o comércio fica fechado nesse feriado.') : '')
+        ? base.name + ' (' + brData(k) + ') excluído: vira dia normal de trabalho. Dá para desfazer na lista.' + (base.closed ? (cctCia() ? ' Atenção: pela CCT de Cianorte e Região o atendimento ao público é vedado nesse feriado (cl. 29, §3º).' : cctIvai() ? ' Atenção: pela CCT de Ivaiporã e Região só dá para trabalhar em feriado com acordo coletivo.' : ' Atenção: pela CCT dos mercados o comércio fica fechado nesse feriado.') : '')
         : 'Data ' + brData(k) + ' apagada da lista.',
       !(base && base.closed),
     );
@@ -5891,7 +5904,7 @@ function compliance() {
     weeks = sector().weeks,
     all = weeks.map((_, i) => i);
   const add = (level, text, wk, fix) => out.push({ level, text, weeks: wk, fix });
-  if (!cctIvai() && mins(S.weekClose) > 1320)
+  if (cctId() === 'cm' && mins(S.weekClose) > 1320)
     add(
       'atenção',
       'Fechamento de segunda a sábado após 22h: acima do horário permitido aos mercados pela CCT (8h às 22h).',
@@ -5900,7 +5913,7 @@ function compliance() {
   if (!cctIvai() && mins(S.sundayClose) > 1080)
     add(
       'atenção',
-      'Fechamento aos domingos após 18h: acima do horário permitido aos mercados pela CCT (8h às 18h).',
+      'Fechamento aos domingos após 18h: acima do horário permitido aos mercados pela ' + (cctCia() ? 'CCT de Cianorte e Região (8h às 18h, cl. 34)' : 'CCT (8h às 18h)') + '.',
       [],
     );
   weeks.forEach((w, wi) => {
@@ -5965,7 +5978,7 @@ function compliance() {
             names.join(', ') +
             ' (estudante/mãe com restrição) escalada até ' +
             s.end +
-            (cctIvai() ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A CCT de Ivaiporã não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
+            (cctId() !== 'cm' ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A ' + (cctCia() ? 'CCT de Cianorte' : 'CCT de Ivaiporã') + ' não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
           [wi],
           'restritas',
         );
@@ -5998,10 +6011,21 @@ function compliance() {
             h.name +
             ' (' +
             when +
-            '): ' + (cctIvai() ? 'loja fechada (CCT de Ivaiporã e Região, cl. 28: feriado só com acordo coletivo)' : 'comércio fechado (CCT dos mercados)') + ' — folga automática para todas, sem descontar das folgas obrigatórias.',
+            '): ' + (cctCia() ? 'sem atendimento ao público (CCT de Cianorte e Região, cl. 29, §3º)' : cctIvai() ? 'loja fechada (CCT de Ivaiporã e Região, cl. 28: feriado só com acordo coletivo)' : 'comércio fechado (CCT dos mercados)') + ' — folga automática para todas, sem descontar das folgas obrigatórias.',
           [wi],
         );
         return;
+      }
+      if (cctCia()) {
+        const dd = date(d[0], wi),
+          lj = lojaNoFeriado(dd),
+          lim = dd.getDay() === 5 || dd.getDay() === 6 ? 1200 : 1080;
+        if (lj.abre < 480 || lj.fecha > lim)
+          add(
+            'atenção',
+            L + h.name + ' (' + when + '): a loja está ' + time(lj.abre) + '–' + time(lj.fecha) + '. Pela CCT de Cianorte e Região (cl. 29) o trabalho em feriado vai das 8h às ' + (lim === 1200 ? '20h (feriado em sexta ou sábado)' : '18h') + ', com multa por empregado se passar. Ajuste o horário especial do feriado na aba Regras.',
+            [wi],
+          );
       }
       const n = w.employees.filter((e) => worksOn(e, d[0], wi)).length;
       if (!n) return;
@@ -6015,7 +6039,7 @@ function compliance() {
           n +
           ' escalada' +
           (n === 1 ? '' : 's') +
-          (cctIvai() ? '. Trabalho em feriado só com acordo coletivo de trabalho (CCT de Ivaiporã e Região, cl. 28).' : '. Trabalho em feriado nos mercados: horas com acréscimo de 100% (CCT).'),
+          (cctCia() ? '. Trabalho em feriado: das 8h às 18h (sexta ou sábado até 20h), horas com acréscimo de 100% (CCT de Cianorte e Região, cl. 29).' : cctIvai() ? '. Trabalho em feriado só com acordo coletivo de trabalho (CCT de Ivaiporã e Região, cl. 28).' : '. Trabalho em feriado nos mercados: horas com acréscimo de 100% (CCT).'),
         [wi],
       );
     });
@@ -6102,11 +6126,11 @@ function compliance() {
             rs.join(', ') +
             ' (estudante/mãe com restrição) escalada no domingo até ' +
             time(pl.en) +
-            (cctIvai() ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A CCT de Ivaiporã não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
+            (cctId() !== 'cm' ? '; está marcada na ficha para não trabalhar após 18h (Estudante/mãe). A ' + (cctCia() ? 'CCT de Cianorte' : 'CCT de Ivaiporã') + ' não tem essa regra: se ela não precisar, desmarque na ficha.' : '; a CCT protege contra escala após 18h.'),
           [wi],
         );
     }
-    if (cctIvai()) {
+    if (cctIvai() || cctCia()) {
       const comp = [];
       DAYS.forEach((d) => {
         if (d[0] === 'domingo') return;
@@ -6119,11 +6143,11 @@ function compliance() {
       if (comp.length)
         add(
           'erro',
-          L + 'folga pelo domingo trabalhado caindo em feriado: ' + comp.join('; ') + '. A CCT de Ivaiporã e Região proíbe dar a folga compensatória do domingo em dia de feriado (cl. 25, §1º): mude a folga para outro dia.',
+          L + 'folga pelo domingo trabalhado caindo em feriado: ' + comp.join('; ') + '. A ' + (cctCia() ? 'CCT de Cianorte e Região proíbe compensar o domingo trabalhado em feriado (cl. 34, b)' : 'CCT de Ivaiporã e Região proíbe dar a folga compensatória do domingo em dia de feriado (cl. 25, §1º)') + ': mude a folga para outro dia.',
           [wi],
         );
     }
-    if (!cctIvai()) NATAL_COMP.forEach((iso0) => {
+    if (cctId() === 'cm') NATAL_COMP.forEach((iso0) => {
       const day = DAYS.find((d) => iso(date(d[0], wi)) === iso0);
       if (day)
         add(
@@ -6232,7 +6256,7 @@ function renderCompliance() {
         .join('')
     : '<p class="empty-alert">Nenhuma pendência encontrada nas quatro semanas deste setor.</p>';
   document.getElementById('compliancePanel').innerHTML =
-    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
+    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
   <div class="legal-cards"><div><strong>${hm(dur * days)}</strong><span>Jornada semanal do modelo ${w.model} (limite ${limit}h)</span></div><div><strong>${hm(dur)}</strong><span>Jornada diária${dur > 480 ? ' — acima de 8h, exige compensação em norma coletiva (art. 59 da CLT)' : ''}</span></div><div><strong>${neededOff()}</strong><span>Dia${neededOff() === 1 ? '' : 's'} de folga por semana neste modelo</span></div><div><strong>${hm(dur + EXTRA_MAX)}</strong><span>Jornada máxima por dia com até 1h30 de hora extra (limite legal: 10h)</span></div></div>
   ${state.notice ? `<p class="notice-line">${escape(state.notice + (sector().weeks.some((x) => x.model === '6x1') ? SIX_NOTE : ''))}</p>` : ''}
   <div class="findings">${items}</div>
@@ -6241,7 +6265,8 @@ function renderCompliance() {
   <li><strong>CLT art. 67:</strong> descanso semanal de 24h consecutivas — o app aponta mais de 6 dias seguidos de trabalho, inclusive na virada de semana. O intervalo de 11h entre jornadas (art. 66) é respeitado porque o turno é fixo em cada semana.</li>
   <li><strong>CLT art. 73:</strong> trabalho entre 22h e 5h tem adicional noturno.</li>
   <li><strong>EC 141/2026:</strong> 44h e 1 dia de descanso até 15/12/2026; 42h e 2 dias a partir de 16/12/2026; 40h a partir de 16/12/2027. O app ajusta a saída calculada de cada semana pela data.</li>
-  ${cctIvai() ? `<li><strong>CCT dos Comerciários de Ivaiporã e Região 2026/2027</strong> (vale para São Pedro do Ivaí de 01/06/2026 a 31/05/2027): repouso em pelo menos 1 domingo por mês para os homens e 2 domingos por mês, alternados, para as mulheres (cl. 25) — o app aplica a regra mais protetora a todos: nunca 2 domingos seguidos e no mínimo 2 domingos de folga no ciclo; a folga compensatória do domingo trabalhado não pode ser dada em feriado (cl. 25, §1º); é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo (cl. 28); jornada conforme a lei (cl. 22); banco de horas por acordo individual escrito, compensado em até 6 meses (cl. 23); lanche de 15 min conta como tempo de serviço (cl. 24); horas extras com 55% (até 20 h no mês), 75% (de 20 a 40 h) e 90% (acima de 40 h) (cl. 9); quebra de caixa de 7,5% para quem trabalha no caixa (cl. 10). Esta CCT não limita o horário de funcionamento, não tem a regra de estudante/mãe após 18h nem abono de domingo.</li>
+  ${cctCia() ? `<li><strong>CCT dos Comerciários de Cianorte e Região 2026/2027</strong> (Terra Boa e outros municípios, de 01/06/2026 a 31/05/2027, cl. 2 e 48 — mercados, supermercados e atacarejos): jornada de 44h semanais (cl. 29); trabalho em feriado das 8h às 18h, até 20h quando o feriado cai em sexta ou sábado, com 100% sobre as horas (cl. 29, §§1º e 2º); sem atendimento ao público em Natal, Ano-Novo, Sexta-feira da Paixão e 1º de Maio — em 2027 o 1º de Maio (sábado) pode abrir das 8h às 18h com 100% e abono de R$ 95 (cl. 29, §3º); domingo das 8h às 18h, com no mínimo 2 domingos de folga por mês para todos, folga pelo domingo na semana anterior ou seguinte e nunca em feriado, abono de R$ 95 por domingo e 11h de descanso entre sábado e domingo (cl. 34); feriado trabalhado no domingo: vale a condição mais benéfica (cl. 29, §4º); lanche de 15 minutos conta como jornada (cl. 32); tolerância de 5 minutos no ponto (cl. 35); refeição ou 2,5% do piso para quem fizer pelo menos 45 min de hora extra após 19h (cl. 39); férias não podem começar em sábado, domingo ou feriado (cl. 40); Dia do Comerciário: 1 dia pago em outubro e mais 1 dia pago ou dado como folga até 31/05/2027 (cl. 15); horas extras com 50% até 30h no mês, 65% de 31 a 50h, 85% de 51 a 75h e 100% acima (cl. 10); adicional noturno de 30% (cl. 11). Descumprir as regras de feriado e domingo gera multa de um piso por empregado por dia.</li>
+  <li><strong>Fonte:</strong> Convenção Coletiva 2026/2027 entre o Sindicato dos Lojistas do Comércio e do Comércio Varejista de Cianorte e o Sindicato dos Empregados no Comércio de Cianorte, assinada em 09/09/2026 e registrada em cartório em Cianorte em 18/09/2026.</li>` : cctIvai() ? `<li><strong>CCT dos Comerciários de Ivaiporã e Região 2026/2027</strong> (vale para São Pedro do Ivaí de 01/06/2026 a 31/05/2027): repouso em pelo menos 1 domingo por mês para os homens e 2 domingos por mês, alternados, para as mulheres (cl. 25) — o app aplica a regra mais protetora a todos: nunca 2 domingos seguidos e no mínimo 2 domingos de folga no ciclo; a folga compensatória do domingo trabalhado não pode ser dada em feriado (cl. 25, §1º); é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo (cl. 28); jornada conforme a lei (cl. 22); banco de horas por acordo individual escrito, compensado em até 6 meses (cl. 23); lanche de 15 min conta como tempo de serviço (cl. 24); horas extras com 55% (até 20 h no mês), 75% (de 20 a 40 h) e 90% (acima de 40 h) (cl. 9); quebra de caixa de 7,5% para quem trabalha no caixa (cl. 10). Esta CCT não limita o horário de funcionamento, não tem a regra de estudante/mãe após 18h nem abono de domingo.</li>
   <li><strong>Fonte:</strong> texto da Convenção Coletiva 2026/2027 (solicitação MR067455/2026) entre o Sindicato dos Empregados no Comércio de Ivaiporã e o Sindicato Empresarial do Comércio Varejista de Ivaiporã. O documento diz “ainda não transmitido, passível de alteração”: confirme a versão registrada.</li>` : `<li><strong>CCT dos mercados (Campo Mourão, 2026/2027):</strong> domingos alternados para as trabalhadoras e no mínimo 2 domingos de descanso por mês; abono de R$ 94 por domingo; feriado com 100% de acréscimo; sem atendimento em Natal, Ano-Novo, Páscoa e 1º de maio; mercados de 8h às 22h (domingo até 18h); estudantes e mães sem escala após 18h mediante comprovação.</li>
   <li><strong>Aviso:</strong> o texto integral da CCT (intervalos, banco de horas) não foi consultado; os pontos da CCT vêm de reportagens sobre a assinatura. O sindicato negocia um aditivo para a jornada 5x2. Use como apoio e confirme com o Sindiempresarial/Sindecam ou com o jurídico.</li>
   <li>Fontes: <a href="https://crn1.com.br/2026/10/sindiempresarial-fecha-convencoes-coletivas-com-reajuste-de-55-e-define-horarios-do-comercio-ate-2027" target="_blank" rel="noopener">CRN1</a>, <a href="https://www.tribunadointerior.com.br/campo-mourao/convencoes-do-comercio-definem-novos-salarios-e-horarios-de-fim-de-ano/" target="_blank" rel="noopener">Tribuna do Interior</a>, <a href="https://www12.senado.leg.br/noticias/materias/2026/10/16/congresso-promulga-o-fim-da-escala-6x1-e-aposentadoria-de-agentes-de-saude" target="_blank" rel="noopener">Agência Senado</a>.</li>`}</ul></details>`;
