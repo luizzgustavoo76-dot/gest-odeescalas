@@ -728,6 +728,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 207 — "Domingo com vários turnos" opcional por setor
+- Nova chave na aba **Regras**: **"Domingo com vários turnos"**, vale para cada setor e qualquer usuário pode ligar/desligar. Vem **desligada**.
+- **Desligada**: o domingo tem um horário só (como antes): somem os botões de turnos do domingo, o "Distribuir nos turnos", a coluna Turno na impressão e os alertas de mínimo/hora sem ninguém; o Gerar não mexe em turnos de domingo e o feriado não oferece "usar os turnos do domingo".
+- **Ligada**: tudo do build 206.
+- Setor que já tinha turnos de domingo montados fica **ligado sozinho**. Ao desligar, os turnos ficam guardados e voltam se ligar de novo.
+
 ## Build 206 — Domingo e feriado com vários turnos liberados para todas as lojas
 - **Sem teste**: vários turnos no domingo e escala própria do feriado valem direto para todas as contas (saiu a opção "Teste (só administrador)" da aba Regras).
 - **Gerar distribui as pessoas nos turnos do domingo**: primeiro uma pessoa em cada turno (para não ficar hora sem ninguém), depois o mínimo de cada turno, depois cada posto dividido entre os turnos; mantém a pessoa no último turno dela quando dá, respeita as 11h de descanso depois do sábado e a restrição de quem não passa das 18h. Semanas travadas/realizadas não mudam. Botão **"Distribuir nos turnos"** no painel do domingo faz o mesmo a qualquer hora.

@@ -8,7 +8,7 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 // padaria com 8 pessoas nas 4 semanas; último turno sai 20:44 no sábado; domingo com 2 turnos: Manhã 07:40 (só 10h56 de descanso) e Tarde 08:00
-const prep=()=>A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:00';state.settings.betaDomTurnos=true;state.baseMonday='2026-12-06';state.selectedSector='padaria';state.selectedWeek=0;setActive(8);replicate('team');
+const prep=()=>A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:00';state.baseMonday='2026-12-06';state.selectedSector='padaria';sector().domVarios=true;state.selectedWeek=0;setActive(8);replicate('team');
  const sec=sector();delete sec.domTurnos;sec.domTurnoPref={};sec.weeks.forEach(w=>{w.domTurnos=[{nome:'Manhã',ini:'07:40',fim:'12:00',alm:''},{nome:'Tarde',ini:'08:00',fim:'13:00',alm:''}];delete w.domTurnoSel});
  sec.weeks.forEach(w=>{const s=w.shifts[w.shifts.length-1];s.start='10:20';s.lunchStart='14:00';s.lunchEnd='16:00';s.end='20:44';w.autoSaida=false});
  const n=sec.weeks[0].employees.length,ult=sec.weeks[0].shifts.length-1;
@@ -46,7 +46,7 @@ await A.evaluate(()=>{const ws=sector().weeks;ws[1].employees.forEach((e,i)=>e.s
 T('Copiar acerta o turno do domingo das semanas seguintes',(await quem()).length===0,JSON.stringify(await quem()));
 // sem vários turnos: nada muda, a correção antiga (trocar o domingo) continua
 await prep();
-await A.evaluate(()=>{sector().weeks.forEach(w=>{delete w.domTurnos;delete w.domTurnoSel});render()});
+await A.evaluate(()=>{sector().domVarios=false;render()});
 T('sem vários turnos: o erro continua aparecendo',(await quem()).length===3);
 T('sem vários turnos: não grava troca de turno',await A.evaluate(()=>ajustaTurnosDomDescanso(0)===0&&!sector().weeks[1].domTurnoSel));
 T('sem erros de script',!errs.length,errs.join(' | '));

@@ -1756,6 +1756,8 @@ function renderRotation() {
   if (sp) sp.innerHTML = pdvSundayPanel();
   const mp = document.getElementById('sundayMinPanel');
   if (mp) mp.innerHTML = sundayMinPanel();
+  const dv = document.getElementById('domVariosPanel');
+  if (dv) dv.innerHTML = domVariosPanel();
 }
 function renderCoverage() {
   document.getElementById('coverageCards').innerHTML = week()
@@ -2918,9 +2920,21 @@ function sundayPlan(w, e) {
    Turnos POR DOMINGO: semana.domTurnos = [{ nome, ini, fim, alm }] (o balão tem "Salvar e replicar nos próximos domingos").
    Quem fica em cada turno: semana.domTurnoSel[nome]; se não escolheu nesse domingo, vale o último turno dela (sector().domTurnoPref[nome])
    (quem fez a manhã volta na manhã no próximo domingo). Sem turnos cadastrados, vale o horário único do domingo. */
-/* liberado para todas as contas (build 202): sem opção de teste */
-function betaDomTurnos() {
-  return true;
+/* opcional por setor (build 207): chave "Domingo com vários turnos" na aba Regras, desligada no padrão.
+   Setor que já tinha turnos de domingo salvos fica ligado sozinho. Desligado, os turnos guardados são ignorados
+   (o domingo volta ao horário único) e voltam se ligar de novo. */
+function betaDomTurnos(s = sector()) {
+  if (!s) return false;
+  if (s.domVarios === undefined) s.domVarios = !!((Array.isArray(s.domTurnos) && s.domTurnos.length) || (s.weeks || []).some((w) => Array.isArray(w.domTurnos) && w.domTurnos.length));
+  return !!s.domVarios;
+}
+function domVariosPanel() {
+  const on = betaDomTurnos();
+  return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale para este setor. ${
+    on
+      ? 'Ligado: cada domingo pode ter vários turnos (botão "Turnos deste domingo" na escala do domingo), o Gerar distribui as pessoas nos turnos, a impressão mostra a coluna Turno e a semana avisa turno abaixo do mínimo e hora sem ninguém.'
+      : 'Desligado: o domingo tem um horário só para todo mundo. Ligue se este setor precisa dividir o domingo em turnos (ex.: manhã e tarde).'
+  }</p>`;
 }
 function turnosDomingo(w = week()) {
   if (!betaDomTurnos() || !w) return null;
@@ -6582,6 +6596,12 @@ document.addEventListener('change', async (event) => {
   if (t.id === 'postEarly') {
     if (t.value) state.settings.earlyBefore = t.value;
     render();
+    return;
+  }
+  if (t.id === 'domVarios') {
+    sector().domVarios = t.checked;
+    render();
+    toast(t.checked ? 'Domingo com vários turnos ligado neste setor. Monte os turnos na escala do domingo ("Usar vários turnos neste domingo").' : 'Domingo com vários turnos desligado neste setor: o domingo volta ao horário único. Os turnos montados ficam guardados e voltam se ligar de novo.', true);
     return;
   }
   if (t.id === 'usaPdv') {

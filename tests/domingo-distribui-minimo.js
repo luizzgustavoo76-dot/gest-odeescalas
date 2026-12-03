@@ -7,7 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
-await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='18:00';state.baseMonday='2026-12-06';state.selectedSector='padaria';setActive(8);replicate('team');state.selectedWeek=1;render()});
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='18:00';state.baseMonday='2026-12-06';state.selectedSector='padaria';sector().domVarios=true;setActive(8);replicate('team');state.selectedWeek=1;render()});
 await A.click('.tab[data-tab="shifts"]');await A.waitForTimeout(300);
 // dois turnos com mínimo de 2 cada, replicados
 await A.evaluate(()=>{sector().weeks.forEach((w,i)=>{if(i>=1)w.domTurnos=[{nome:'Manhã',ini:'07:00',fim:'13:00',alm:'',min:2},{nome:'Tarde',ini:'12:00',fim:'18:00',alm:'',min:2}]});render()});
@@ -50,5 +50,12 @@ if(await A.$('.fer-box [data-fx="1"]')){await A.click('.fer-box [data-fx="1"]');
 const sel=await A.$('#feriadoEscala select[data-fer-turno]');
 T('painel do feriado: trocar turno da pessoa por ali',!!sel);
 if(sel){const r=await A.evaluate(()=>{const s=document.querySelector('#feriadoEscala select[data-fer-turno]');const n=s.dataset.ferNome;const v=s.value==='0'?'1':'0';s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));return escFeriado('2026-12-19').pessoas[n]===+v});T('troca salva na escala do feriado',r)}
+// desligar a chave: domingo volta ao horário único, turnos guardados
+await A.evaluate(()=>{state.selectedWeek=1;render();document.querySelector('.tab[data-tab="rules"]').click()});await A.waitForTimeout(200);
+await A.click('#domVarios');await A.waitForTimeout(300);
+T('desligado: sem turnos, sem alertas, sem coluna Turno',await A.evaluate(async()=>!turnosDomingo()&&problemasDomingo().length===0&&!/<th[^>]*>Turno<\/th>/.test((String(await buildPrintHtml()).split('Escala de domingo')[1]||'').split('</table>')[0])));
+T('desligado: turnos ficam guardados',await A.evaluate(()=>week().domTurnos.length===2));
+await A.click('#domVarios');await A.waitForTimeout(300);
+T('ligou de novo: turnos voltam',await A.evaluate(()=>turnosDomingo().length===2));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
