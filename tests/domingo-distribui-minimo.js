@@ -39,7 +39,7 @@ await A.evaluate(()=>{state.settings.feriados={'2026-12-19':{tipo:'especial',abr
 await A.click('button[data-fer-abre="2026-12-19"]');await A.waitForTimeout(300);
 T('feriado: botão "Usar os turnos do domingo"',await A.isVisible('.fer-box [data-fer-dom]'));
 await A.click('.fer-box [data-fer-dom]');await A.waitForTimeout(200);
-T('feriado copiou os turnos do domingo (com mínimo)',await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.value).join()==='Manhã,Tarde'&&document.querySelector('.fer-box [data-c="min"]').value==='2'));
+T('feriado copiou os turnos do domingo (com mínimo)',await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.textContent).join()==='Turno 1,Turno 2'&&document.querySelector('.fer-box [data-c="min"]').value==='2'));
 await A.click('.fer-box [data-fer-aba="pessoas"]');await A.waitForTimeout(200);
 await A.evaluate(()=>{for(let i=0;i<4;i++){const c=[...document.querySelectorAll('.fer-box [data-fp]')].find(c=>!c.disabled&&!c.checked);if(!c)break;c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))}});await A.waitForTimeout(200);
 T('feriado: aviso de mínimo/buraco no balão',await A.evaluate(()=>/mínimo 2|sem ninguém/.test(document.querySelector('.fer-box').textContent)));

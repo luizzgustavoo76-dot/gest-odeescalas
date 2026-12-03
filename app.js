@@ -3254,7 +3254,7 @@ ${rasc.modo === 'inteiro' ? `<label class="fer-nalm">Horários de almoço (leque
 <div class="fer-cards">${rasc.turnos
       .map((t, i) => {
         const comAlm = mins(t.fim) - mins(t.ini) > 360 || t.alm;
-        return `<div class="shift-card fer-card${probs[i].length ? ' fer-card-erro' : ''}"><div class="fer-card-top"><input type="text" class="fer-tnome" data-dt="${i}" data-c="nome" value="${escape(t.nome)}" aria-label="Nome do turno">${
+        return `<div class="shift-card fer-card${probs[i].length ? ' fer-card-erro' : ''}"><div class="fer-card-top"><span class="fer-tnome fer-tnome-fixo">${escape((t.nome = 'Turno ' + (i + 1)))}</span>${
           rasc.turnos.length > 1 ? `<button type="button" class="fer-card-del" data-dt-del="${i}" title="Remover este turno" aria-label="Remover ${escape(t.nome)}">✕</button>` : ''
         }</div><div class="time-grid"><label>Entrada<input type="time" data-dt="${i}" data-c="ini" value="${t.ini}"></label><label>Saída<input type="time" data-dt="${i}" data-c="fim" value="${t.fim}"></label>${
           comAlm
@@ -5819,7 +5819,7 @@ function abreEscalaFeriado(isoD) {
   rasc.min = rasc.min || {};
   let avisoMin = false; /* salvar abaixo do mínimo pede um segundo clique */
   const lojaToda = !window.SETOR_TRAVADO && setoresDoFeriado(wi).length > 1;
-  rasc.turnos.forEach((t, i) => (t.nome = t.nome || 'T' + (i + 1)));
+  rasc.turnos.forEach((t, i) => (t.nome = 'Turno ' + (i + 1)));
   const domModelo = turnosDomingo(sector().weeks[wi]);
   let aba = atual ? 'pessoas' : 'turnos';
   const ov = document.createElement('div');
@@ -5852,7 +5852,7 @@ function abreEscalaFeriado(isoD) {
       .map((t, i) => {
         const longo = mins(t.fim) - mins(t.ini) > 360,
           comAlm = longo || t.alm;
-        return `<div class="shift-card fer-card${probs[i].length ? ' fer-card-erro' : ''}"><div class="fer-card-top"><input type="text" class="fer-tnome" data-ft="${i}" data-c="nome" value="${escape(t.nome)}" aria-label="Nome do turno">${
+        return `<div class="shift-card fer-card${probs[i].length ? ' fer-card-erro' : ''}"><div class="fer-card-top"><span class="fer-tnome fer-tnome-fixo">${escape((t.nome = 'Turno ' + (i + 1)))}</span>${
           rasc.turnos.length > 1 ? `<button type="button" class="fer-card-del" data-ft-del="${i}" title="Remover este turno" aria-label="Remover ${escape(t.nome)}">✕</button>` : ''
         }</div><div class="time-grid"><label>Entrada<input type="time" data-ft="${i}" data-c="ini" value="${t.ini}"></label><label>Saída<input type="time" data-ft="${i}" data-c="fim" value="${t.fim}"></label>${
           comAlm
@@ -5961,7 +5961,7 @@ function abreEscalaFeriado(isoD) {
       desenha();
     } else if (b.dataset.ftAdd) {
       const ult = rasc.turnos[rasc.turnos.length - 1];
-      rasc.turnos.push({ nome: 'T' + (rasc.turnos.length + 1), ini: ult ? ult.ini : time(loja.abre), fim: ult ? ult.fim : time(Math.min(loja.fecha, loja.abre + 360)), alm: ult ? ult.alm : '' });
+      rasc.turnos.push({ nome: 'Turno ' + (rasc.turnos.length + 1), ini: ult ? ult.ini : time(loja.abre), fim: ult ? ult.fim : time(Math.min(loja.fecha, loja.abre + 360)), alm: ult ? ult.alm : '' });
       rasc.modo = 'livre';
       desenha();
     } else if (b.dataset.ftDel !== undefined) {

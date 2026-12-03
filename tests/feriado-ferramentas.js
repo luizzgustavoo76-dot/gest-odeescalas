@@ -26,7 +26,7 @@ await A.selectOption('#ferCopiaDe','frente-caixa|2026-11-15');await A.click('[da
 let r=await A.evaluate(()=>({t:[...document.querySelectorAll('.fer-box [data-ft]')].length,quem:[...document.querySelectorAll('.fer-box [data-fp]:checked')].map(x=>x.dataset.fp)}));
 T('copiou as pessoas do outro feriado',r.quem.join()==='Caixa 1,Caixa 2',JSON.stringify(r));
 await A.click('[data-fer-aba="turnos"]');await A.waitForTimeout(200);
-T('copiou os turnos do outro feriado',await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.value).join()==='Manhã do feriado,Tarde do feriado'));
+T('copiou os turnos do outro feriado',await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.textContent).join()==='Turno 1,Turno 2'));
 await A.click('[data-fer-aba="pessoas"]');await A.waitForTimeout(200);
 // contador de feriados por pessoa
 const cont=await A.evaluate(()=>{const o={};document.querySelectorAll('.fer-pessoa').forEach(p=>{o[p.querySelector('[data-fp]').dataset.fp]=p.querySelector('.fer-cont').textContent});return o});
@@ -52,12 +52,12 @@ await A.click('[data-fer-aba="loja"]');await A.waitForTimeout(200);
 T('aba Loja toda mostra Loja e Depósito faltando',await A.evaluate(()=>/Loja e Depósito[\s\S]*falta escalar/.test(document.querySelector('.fer-loja').textContent)));
 await A.click('[data-fer-loja]');await A.waitForTimeout(400);
 r=await A.evaluate(()=>{const ef=state.sectors['loja-deposito'].feriadoEscala&&state.sectors['loja-deposito'].feriadoEscala['2026-12-19'];return ef&&{ok:ef.ok,n:Object.keys(ef.pessoas).length,t:ef.turnos.map(t=>t.nome).join()}});
-T('Loja e Depósito escalado com os turnos da Frente de Caixa e pessoas sugeridas',r&&r.ok&&r.n>0&&r.t==='Manhã do feriado,Tarde do feriado',JSON.stringify(r));
+T('Loja e Depósito escalado com os turnos da Frente de Caixa e pessoas sugeridas',r&&r.ok&&r.n>0&&r.t==='Turno 1,Turno 2',JSON.stringify(r));
 T('Frente de Caixa continua como estava',await A.evaluate(()=>Object.keys(escFeriado('2026-12-19').pessoas).length===3));
 // folha própria
 await A.click('#feriadoEscala [data-fer-print][data-todos="1"]');await A.waitForTimeout(800);
 const html=await A.evaluate(()=>window.ULTIMA_FOLHA_FERIADO||'');
-T('folha do feriado (loja toda) tem os dois setores, turnos e nomes',/Escala do feriado/.test(html)&&/Frente de Caixa/.test(html)&&/Loja e Depósito/.test(html)&&/Manhã do feriado · 08:00 às 13:00/.test(html)&&/Caixa \d/.test(html)&&/Loja \d/.test(html));
+T('folha do feriado (loja toda) tem os dois setores, turnos e nomes',/Escala do feriado/.test(html)&&/Frente de Caixa/.test(html)&&/Loja e Depósito/.test(html)&&/(Manhã do feriado|Turno 1) · 08:00 às 13:00/.test(html)&&/Caixa \d/.test(html)&&/Loja \d/.test(html));
 await A.click('#feriadoEscala [data-fer-print]:not([data-todos])');await A.waitForTimeout(800);
 const h2=await A.evaluate(()=>window.ULTIMA_FOLHA_FERIADO||'');
 T('"Imprimir feriado" (só o setor) não traz a Loja e Depósito',/Frente de Caixa/.test(h2)&&!/Loja e Depósito<\/h2>|Loja \d/.test(h2));

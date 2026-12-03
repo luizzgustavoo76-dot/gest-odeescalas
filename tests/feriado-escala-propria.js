@@ -28,12 +28,12 @@ const blq=await A.evaluate(()=>{const w=sector().weeks[1];const e=w.employees[0]
 T('quem passaria do limite de dias seguidos fica bloqueado',/dias seguidos/.test(blq),blq);
 // modelos de turno
 await A.evaluate(()=>{const r=document.querySelector('input[name=ferModo][value=inteiro]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
-const inteiro=await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.value));
-T('"Todos o dia inteiro": mesmo horário com almoço em leque',inteiro.length>=2&&inteiro.every(n=>/Dia inteiro · almoço/.test(n))&&new Set(inteiro).size===inteiro.length,JSON.stringify(inteiro));
+const inteiro=await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.textContent));
+T('"Todos o dia inteiro": mesmo horário com almoço em leque',inteiro.length>=2&&inteiro.every((n,k)=>n==='Turno '+(k+1))&&new Set(inteiro).size===inteiro.length,JSON.stringify(inteiro));
 await A.evaluate(()=>{const s=document.getElementById('ferNAlm');s.value='2';s.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
 T('escolher 2 horários de almoço',await A.evaluate(()=>document.querySelectorAll('.fer-tnome').length===2));
 await A.evaluate(()=>{const r=document.querySelector('input[name=ferModo][value=duas]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
-T('"2 equipes": equipe da entrada e equipe da saída',await A.evaluate(()=>{const n=[...document.querySelectorAll('.fer-tnome')].map(x=>x.value);return n.join()==='Equipe da entrada,Equipe da saída'}));
+T('"2 equipes": equipe da entrada e equipe da saída',await A.evaluate(()=>{const n=[...document.querySelectorAll('.fer-tnome')].map(x=>x.textContent);return n.join()==='Turno 1,Turno 2'}));
 await A.click('.fer-box [data-ft-add]');await A.waitForTimeout(200);
 T('"+ Adicionar turno" vira personalizado',await A.evaluate(()=>document.querySelectorAll('.fer-tnome').length===3&&document.querySelector('input[name=ferModo][value=livre]').checked));
 await A.click('.fer-box [data-fx="0"]');await A.waitForTimeout(200);

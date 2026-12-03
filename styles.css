@@ -923,3 +923,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .func-grid .fr small::before{content:'· '}
 .func-grid input[type=time]{min-width:0;width:100%;box-sizing:border-box;font-size:18px;font-weight:700;color:var(--navy);max-width:none!important}
 .close-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* cartões de turno (domingo/feriado): nome fixo "Turno 1, 2…" e campos sem estourar no celular */
+.fer-card-top .fer-tnome-fixo{flex:1;min-width:0;border:0;background:transparent;color:var(--navy);font-weight:bold;font-size:14px;padding:5px 2px}
+.fer-cards .time-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fer-cards .time-grid label{min-width:0}

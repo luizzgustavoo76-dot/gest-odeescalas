@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 212 — Turnos numerados (Turno 1, Turno 2…) nos cartões de domingo e feriado
+- Nos cartões de turno do domingo e do feriado, o nome agora é fixo e numerado: **Turno 1, Turno 2, Turno 3…**, em todos os modelos (Um turno só, 2 equipes, Todos o dia inteiro e Personalizado). Ao remover um turno, os outros são renumerados.
+- No celular, o campo **Saída** não passa mais da borda do cartão.
+
 ## Build 211 — Horário de funcionamento num cartão só
 - Em Regras, abertura (do setor) e fechamento ficam no mesmo cartão "Horário de funcionamento", com segunda a sábado e domingo lado a lado.
 

@@ -20,7 +20,7 @@ T('ligado sem turnos: um cartão só (Tipo de domingo com o botão "Dividir este
 await A.click('[data-dom-turnos]');await A.waitForTimeout(300);
 await A.evaluate(()=>{const a=document.getElementById('domAbre');a.value='07:00';a.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(150);
 await A.evaluate(()=>{const r=document.querySelector('input[name=domModo][value=duas]');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
-const nomes=await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.value));
+const nomes=await A.evaluate(()=>[...document.querySelectorAll('.fer-tnome')].map(x=>x.textContent));
 T('"2 equipes" no domingo cria dois turnos',nomes.length===2,JSON.stringify(nomes));
 await A.click('.fer-box [data-dx="rep"]');await A.waitForTimeout(400);
 T('salvar e replicar: turnos neste domingo e nos próximos',await A.evaluate(()=>{const w=sector().weeks;return w[1].domTurnos.length===2&&w[2].domTurnos.length===2&&w[3].domTurnos.length===2&&!w[0].domTurnos}));
