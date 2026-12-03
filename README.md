@@ -728,6 +728,8 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 208 — Aviso de descanso sábado/domingo aponta o turno do domingo
+- Quando o domingo tem vários turnos e um deles dá as 11h de descanso, o aviso diz: passar para o turno "X" do domingo (entra HH:MM), e o Corrigir faz isso para todas daquele domingo. As outras sugestões (entrar mais tarde, sair mais cedo no sábado, trocar o domingo) só aparecem quando nenhum turno resolve.
 ## Build 207 — "Domingo com vários turnos" opcional por setor
 - Nova chave na aba **Regras**: **"Domingo com vários turnos"**, vale para cada setor e qualquer usuário pode ligar/desligar. Vem **desligada**.
 - **Desligada**: o domingo tem um horário só (como antes): somem os botões de turnos do domingo, o "Distribuir nos turnos", a coluna Turno na impressão e os alertas de mínimo/hora sem ninguém; o Gerar não mexe em turnos de domingo e o feriado não oferece "usar os turnos do domingo".

@@ -1408,8 +1408,11 @@ function issues0(fixes) {
   interjornadaDomingo(state.selectedWeek).forEach((c) => {
     list.push(
       nomeCurto(c.e) + ': sai sábado ' + short(date('sábado', c.wi - 1)).slice(0, 5) + ' às ' + time(c.sai) + ' e entra domingo ' + short(date('domingo', c.wi)).slice(0, 5) + ' às ' + time(c.entra) +
-        ' — só ' + Math.floor(c.descanso / 60) + 'h' + String(c.descanso % 60).padStart(2, '0') + ' de descanso (mínimo 11h, art. 66 da CLT). Para resolver: entrar às ' + time(c.sai + 660 - 1440) +
-        ' no domingo, sair às ' + time(c.entra + 1440 - 660) + ' no sábado, ou trocar o domingo com uma colega do turno da manhã.',
+        ' — só ' + Math.floor(c.descanso / 60) + 'h' + String(c.descanso % 60).padStart(2, '0') + ' de descanso (mínimo 11h, art. 66 da CLT). ' +
+        ((t) =>
+          t
+            ? 'Para resolver: passar para o turno "' + t.t.nome + '" do domingo (entra ' + t.t.ini + '). O Corrigir faz isso para todas deste domingo.'
+            : 'Para resolver: entrar às ' + time(c.sai + 660 - 1440) + ' no domingo, sair às ' + time(c.entra + 1440 - 660) + ' no sábado, ou trocar o domingo com uma colega do turno da manhã.')(turnoDomQueResolve(c.wi, c.i)),
     );
     fixes[list.length - 1] = { k: 'interjornada', wi: c.wi, i: c.i };
   });
@@ -2966,17 +2969,30 @@ function ajustaTurnoDomDescanso(wi, i) {
   if (!dt || dt.length < 2 || !e) return false;
   const a = ant && ant.employees[i];
   if (!e.sundayWork || ausente(e, 'domingo', wi) || closedDay('domingo', wi) || !a || closedDay('sábado', wi - 1) || !worksOn(a, 'sábado', wi - 1) || !ant.shifts[a.shift]) return true;
-  const sai = mins(ant.shifts[a.shift].end),
-    ok = (k) => 1440 - sai + turnoFerMin(dt[k]).a >= 660;
-  if (ok(turnoDomDe(e.name, w))) return true;
-  const c = dt
-    .map((t, k) => ({ k, m: turnoFerMin(t) }))
-    .filter((x) => ok(x.k) && !(e.restricted && x.m.b > 1080))
-    .sort((x, y) => x.m.a - y.m.a)[0];
+  const sai = mins(ant.shifts[a.shift].end);
+  if (1440 - sai + turnoFerMin(dt[turnoDomDe(e.name, w)]).a >= 660) return true;
+  const c = turnoDomQueResolve(wi, i);
   if (!c) return false;
   w.domTurnoSel = w.domTurnoSel || {};
   w.domTurnoSel[e.name] = c.k;
   return true;
+}
+/* turno de domingo que dá 11h de descanso depois do sábado (o que entra mais cedo entre eles), sem mexer em nada: { k, t } ou null */
+function turnoDomQueResolve(wi, i) {
+  const weeks = sector().weeks,
+    w = weeks[wi],
+    ant = weeks[wi - 1],
+    e = w && w.employees[i],
+    a = ant && e && ant.employees[i],
+    dt = w && turnosDomingo(w);
+  if (!dt || dt.length < 2 || !a || !ant.shifts[a.shift]) return null;
+  const sai = mins(ant.shifts[a.shift].end);
+  return (
+    dt
+      .map((t, k) => ({ k, t, m: turnoFerMin(t) }))
+      .filter((x) => 1440 - sai + x.m.a >= 660 && !(e.restricted && x.m.b > 1080))
+      .sort((x, y) => x.m.a - y.m.a)[0] || null
+  );
 }
 /* roda em todas as semanas a partir de "desde" (semanas travadas e as que vieram do ponto não mudam); devolve quantas pessoas mudaram de turno */
 function ajustaTurnosDomDescanso(desde = 0) {

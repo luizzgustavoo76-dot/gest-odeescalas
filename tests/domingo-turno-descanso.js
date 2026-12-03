@@ -18,6 +18,8 @@ await prep();
 const quem=()=>A.evaluate(()=>interjornadaDomingo(1).map(c=>c.i));
 const q0=await quem();
 T('sem a troca: 3 pessoas com menos de 11h entre sábado e domingo',q0.length===3,JSON.stringify(q0));
+const msg=await A.evaluate(()=>{state.selectedWeek=1;render();const t=issues().filter(x=>/de descanso \(mínimo 11h/.test(x));state.selectedWeek=0;render();return t});
+T('o aviso já diz qual turno resolve',msg.length===3&&msg.every(x=>x.includes('passar para o turno "Tarde" do domingo (entra 08:00)')),msg[0]);
 const sab0=await A.evaluate(()=>JSON.stringify(sector().weeks[0].employees.map(e=>[e.shift,e.offDays])));
 // Corrigir (botão do erro): passa para o turno da Tarde só nesse domingo
 const ok=await A.evaluate(()=>corrigeInterjornada(1,interjornadaDomingo(1)[0].i));
