@@ -24,5 +24,6 @@ T('por entrada: 07:00 antes de 08:30 (empate por nome)',JSON.stringify(await nom
 await A.click('#sundaySchedule [data-dom-sort="start"]');
 T('entrada invertida',JSON.stringify(await nomes())===JSON.stringify([N[0],N[1],N[2],N[3]]),(await nomes()).join(','));
 T('fica gravado na semana',await A.evaluate(()=>JSON.stringify(week().domSort)==='{"f":"start","dir":"desc"}'));
+T('coluna Turno igual à da semana: nome · entrada',await A.evaluate(()=>[...document.querySelectorAll('#sundaySchedule select.dom-turno option')].slice(0,2).map(o=>o.textContent).join('|')==='Turno 1 · 07:00|Turno 2 · 08:30'));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();
