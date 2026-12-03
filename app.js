@@ -1037,7 +1037,7 @@ async function cicloVai(dir) {
      (ao avançar de novo ele era guardado com a data errada e o ciclo era refeito, perdendo o cadeado). Agora não deixa. */
   const temPlano = Object.values(state.sectors).some((x) => x && ((x.planos && x.planos[alvo]) || (x.realizado && Object.keys(x.realizado).length)));
   if (dir < 0 && !temPlano) {
-    toast('Não existe ciclo anterior a ' + cicloTxt(state.baseMonday) + ' guardado. Para mudar a data de início do ciclo, use "Alterar a data".');
+    toast('Não existe ciclo anterior a ' + cicloTxt(state.baseMonday) + ' guardado.' + (podeAlterarData() ? ' Para mudar a data de início do ciclo, use "Alterar a data".' : ' Se a data de início precisar mudar, fale com o administrador.'));
     return;
   }
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
@@ -1560,6 +1560,14 @@ function render() {
   document.getElementById('sectorSelect').value = state.selectedSector;
   atualizaDesfazer();
   document.getElementById('weekStart').value = monday(state.baseMonday);
+  {
+    /* "Alterar a data" só para o administrador (ele usa "Ver como" para mudar na conta de um gerente) */
+    const av = document.querySelector('.ciclo-avancado');
+    if (av) {
+      av.hidden = !podeAlterarData();
+      if (av.hidden) av.open = false;
+    }
+  }
   {
     const nt = document.getElementById('cicloNavTxt');
     if (nt) nt.innerHTML = '<b>Ciclo ' + cicloTxt(state.baseMonday) + '</b><small>4 semanas · domingo a sábado</small>';
@@ -6063,6 +6071,11 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (t.id === 'weekStart') {
+    if (!podeAlterarData()) {
+      t.value = monday(state.baseMonday);
+      toast('Só o administrador pode alterar a data de início do ciclo.');
+      return;
+    }
     if (window.afdRealizado) window.afdRealizado.troca(monday(t.value));
     else state.baseMonday = monday(t.value);
     render();
@@ -7883,6 +7896,10 @@ function migraSemanaDomingo() {
   return true;
 }
 
+/* só o administrador muda a data de início do ciclo; sem login (uso local/testes antigos) continua liberado */
+function podeAlterarData() {
+  return typeof window.souAdmin !== 'function' || !!window.souAdmin();
+}
 /* "Alterar a data": a janelinha fecha ao escolher a data ou ao clicar fora */
 document.addEventListener('click', (ev) => {
   const d = document.querySelector('.ciclo-avancado[open]');

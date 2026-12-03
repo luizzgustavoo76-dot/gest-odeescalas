@@ -647,6 +647,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 ## Build 183 — Domingo fixo fora do "Adicionar ao domingo"
 - Quem tem o domingo como folga fixa não aparece mais na lista "Adicionar ao domingo" (nem como desativada). Embaixo do painel aparece: "🔒 Domingo é folga fixa (não entram no domingo e o gerador não escala): Fulano · Açougue".
 
+## Build 198 — "Alterar a data" do ciclo só para o administrador
+- O link **"Alterar a data"** (embaixo das setas do ciclo) só aparece para o **administrador**. Gerente não vê e não consegue mudar a data de início do ciclo.
+- Para corrigir a data de uma conta, o administrador entra nela com **"Ver como"** e altera ali.
+- A seta **◀** continua sem voltar para ciclo que não existe; para o gerente, o aviso agora diz para falar com o administrador.
+- Novo teste `alterar-data-so-admin.js`.
+
 ## Build 197 — Até 5 dias seguidos como padrão para todos + botão Recalcular
 - **Regras → Dias seguidos de trabalho:** o padrão de todas as contas agora é **até 5 dias seguidos** (o 6º dia é folga). "Até 6 dias" (mínimo da lei) continua disponível para quem marcar. Desmarcar as duas volta para 5.
 - Setor em **6x1** fica sempre com limite 6 (com 1 folga por semana não dá para folgar a cada 5), e o quadro avisa.
