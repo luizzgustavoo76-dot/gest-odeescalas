@@ -480,7 +480,9 @@ function normalize() {
     normalizeWeek(x);
     sortShifts(x);
     /* almoços coincidentes (dados antigos ou edição): refaz a cascata para sempre haver alguém trabalhando */
-    if (gapOf(x)) autoLunch(x, k, 0);
+    /* build 220: se o gerente deixou os almoços coincidirem de propósito (alerta amarelo), não desfaz */
+    if (gapOf(x) && !x.almocoLivre) autoLunch(x, k, 0);
+    if (x.almocoLivre && !gapOf(x)) delete x.almocoLivre;
   });
   const r = roster();
   sector().weeks.forEach((w, wk) =>
@@ -5273,11 +5275,14 @@ let toastMudo = false;
 function toast(msg, ok) {
   if (toastMudo) return;
   /* o balão vermelho de erro prevalece: uma confirmação verde que chegue logo depois não o substitui */
-  if (ok && Date.now() - toastErroEm < 1500) return;
+  /* ok === 'aviso': balão amarelo (alerta que não bloqueia) */
+  const aviso = ok === 'aviso';
+  if (ok && !aviso && Date.now() - toastErroEm < 1500) return;
   toastEm = Date.now();
-  if (!ok) toastErroEm = toastEm;
+  if (!ok || aviso) toastErroEm = toastEm;
   const t = document.getElementById('toast');
-  t.style.background = ok ? '#14845a' : '';
+  t.style.background = aviso ? '#f0a919' : ok ? '#14845a' : '';
+  t.style.color = aviso ? '#1d2433' : '';
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
@@ -6349,7 +6354,7 @@ function compliance() {
       add('atenção', L + iniDom.join(', ') + ': começa antes da abertura do setor no domingo (' + abS.dom + ', aba Regras).', [wi]);
     const buraco = gapOf(w);
     if (buraco)
-      add('erro', L + 'das ' + time(buraco[0]) + ' às ' + time(buraco[1]) + ' nenhum turno está trabalhando (almoços coincidem). Deixe o almoço de um turno quando o outro voltar.', [wi], 'almoco');
+      add('atenção', L + 'das ' + time(buraco[0]) + ' às ' + time(buraco[1]) + ' nenhum turno está trabalhando (almoços coincidem). Se não for de propósito, deixe o almoço de um turno quando o outro voltar.', [wi], 'almoco');
     w.shifts.forEach((s) => {
       const startM = mins(s.start),
         before = mins(s.lunchStart) - startM,
@@ -6939,22 +6944,20 @@ document.addEventListener('change', async (event) => {
     const endAntes = s.end;
     sync(s, w.model, wi, w);
     if (!autoSaida(w) && f === 'start') s.end = plus(endAntes, mins(s.start) - mins(oldStart));
-    if (w.shifts.length === 2 && f === 'lunchStart' && w.shifts.indexOf(s) === 1 && mins(s.lunchStart) < mins(w.shifts[0].lunchEnd) - 5) {
-      s.lunchStart = w.shifts[0].lunchEnd;
-      toast('Almoço do 2º turno ajustado para ' + s.lunchStart + ': ele só pode sair quando o 1º turno volta do almoço (' + w.shifts[0].lunchEnd + '), para a loja não ficar sem ninguém.');
-    }
+    /* build 220: não força mais o almoço do 2º turno para depois da volta do 1º; o alerta amarelo abaixo avisa se a loja ficar sem ninguém */
     s.lunchEnd = plus(s.lunchStart, 120);
     /* os turnos seguintes acompanham o almoço deste (1h de diferença; com 2 turnos, quando o 1º volta) */
     sortShifts(w);
     autoLunch(w, wi, w.shifts.indexOf(s));
     const gap = gapOf(w);
-    if (gap && !gap0) {
-      w.shifts = snap.shifts;
-      w.employees = snap.employees;
+    /* build 220: não bloqueia mais — só alerta (amarelo) que a loja fica sem ninguém nesse intervalo */
+    if (gap) w.almocoLivre = true;
+    else delete w.almocoLivre;
+    if (gap && !gap0)
       toast(
-        'Não é permitido: das ' + time(gap[0]) + ' às ' + time(gap[1]) + ' ficaria sem nenhuma colaboradora trabalhando (todos os turnos em almoço ou sem cobertura). Ajuste o almoço de outro turno antes.',
+        'Atenção: das ' + time(gap[0]) + ' às ' + time(gap[1]) + ' fica sem nenhuma colaboradora trabalhando (todos os turnos em almoço ou sem cobertura). O horário foi gravado; se não for isso, ajuste o almoço de outro turno.',
+        'aviso',
       );
-    }
     render();
     return;
   }

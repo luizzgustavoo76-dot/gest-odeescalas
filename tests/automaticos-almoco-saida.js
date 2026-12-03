@@ -21,7 +21,7 @@ await A.evaluate(()=>{const w=week();w.shifts[0].lunchStart='11:00';w.shifts[0].
 await A.evaluate(()=>{const e=document.querySelector('[data-shift="1"][data-field=lunchStart]');e.value='12:56';e.dispatchEvent(new Event('change',{bubbles:true}))});await W(200);
 T('2º turno pode sair 4 min antes do retorno do 1º (tolerância)',await A.evaluate(()=>week().shifts[1].lunchStart==='12:56'),await A.evaluate(()=>week().shifts[1].lunchStart));
 await A.evaluate(()=>{const e=document.querySelector('[data-shift="1"][data-field=lunchStart]');e.value='12:30';e.dispatchEvent(new Event('change',{bubbles:true}))});await W(200);
-T('mais cedo que isso volta para o retorno do 1º',await A.evaluate(()=>week().shifts[1].lunchStart==='13:00'));
+T('build 220: mais cedo que isso fica como o gerente pôs (só alerta amarelo)',await A.evaluate(()=>week().shifts[1].lunchStart==='12:30'&&/^Atenção: das 12:30 às 13:00/.test(document.getElementById('toast').textContent)),await A.evaluate(()=>week().shifts[1].lunchStart+' | '+document.getElementById('toast').textContent));
 // desligar almoço automático: não recascateia
 await A.evaluate(()=>setShiftCount(3));
 await A.evaluate(()=>document.querySelector('[data-autoflag=autoAlmoco]').click());await W(200);

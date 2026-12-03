@@ -38,11 +38,13 @@ T('com 2 turnos o 2º almoça quando o 1º volta',l2.l[1].split('-')[0]===l2.l[0
 await A.fill('input[data-shift="0"][data-field=lunchStart]','11:30');await A.dispatchEvent('input[data-shift="0"][data-field=lunchStart]','change');await A.waitForTimeout(300);
 const l3=await A.evaluate(()=>{const s=sector().weeks[0].shifts;return s.map(x=>x.lunchStart+'-'+x.lunchEnd)});
 T('almoço do 1º às 11:30 leva o 2º para 13:30',l3[0]==='11:30-13:30'&&l3[1].startsWith('13:30'),JSON.stringify(l3));
-// almoço do 2º coincidente (buraco) é recusado
+// almoço do 2º coincidente (buraco): build 220 grava e só alerta
 await A.evaluate(()=>{toastErroEm=0});
 await A.fill('input[data-shift="1"][data-field=lunchStart]','12:00');await A.dispatchEvent('input[data-shift="1"][data-field=lunchStart]','change');await A.waitForTimeout(300);
-const l4=await A.evaluate(()=>({l:sector().weeks[0].shifts.map(x=>x.lunchStart),t:document.getElementById('toast').textContent}));
-T('com 2 turnos o 2º não pode almoçar antes do retorno do 1º',l4.l[1]==='13:30'&&/só pode sair quando o 1º turno volta/.test(l4.t),JSON.stringify(l4));
+const l4=await A.evaluate(()=>({l:sector().weeks[0].shifts.map(x=>x.lunchStart),t:document.getElementById('toast').textContent,bg:getComputedStyle(document.getElementById('toast')).backgroundColor}));
+T('build 220: almoço coincidente não é mais recusado — grava e mostra alerta amarelo',l4.l[1]==='12:00'&&/^Atenção: das .* fica sem nenhuma colaboradora/.test(l4.t)&&l4.bg==='rgb(240, 169, 25)',JSON.stringify(l4));
+T('o painel mostra atenção (não erro) para o horário sem ninguém',await A.evaluate(()=>{const c=compliance().filter(x=>/nenhum turno está trabalhando/.test(x.text));return c.length>0&&c.every(x=>x.level==='atenção')}));
+await A.evaluate(()=>{const w=sector().weeks[0];w.shifts[1].lunchStart='13:30';sync(w.shifts[1],w.model,0,w);w.shifts[1].lunchEnd='15:30';render()});
 // ida e volta de modelo: turnos ancorados no fechamento sobem e descem
 await A.evaluate(()=>{setShiftCount(3);setModel('6x1')});
 const up=await A.evaluate(()=>sector().weeks[0].shifts.map(x=>x.start+'-'+x.end));

@@ -728,6 +728,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 220 — Almoços coincidentes: alerta amarelo em vez de bloqueio
+- Colocar o almoço de um turno de forma que a loja fique sem ninguém (todos os turnos em almoço) não é mais recusado: o horário fica gravado e aparece um alerta amarelo dizendo de que horas a que horas fica sem ninguém. O app não desfaz depois (nem ao abrir de novo).
+- O almoço do 2º turno não é mais empurrado para depois da volta do 1º.
+- No painel, "nenhum turno está trabalhando (almoços coincidem)" passou de erro para atenção.
+
 ## Build 219 — Corrigir da caixinha de erros resolve o descanso de sábado → domingo
 - **Bug:** o botão **Corrigir** dentro da caixinha de erros não levava junto **quem** era a pessoa (nem o posto e o dia, no aviso de posto vazio). No aviso de descanso de 11h entre sábado e domingo, o app não sabia quem mudar e respondia "Não achei colega do mesmo posto…".
 - **Agora:** o Corrigir da caixinha passa a pessoa para o turno do domingo que dá 11h de descanso (ex.: Turno 2, 08:30), só naquele domingo, sem mexer no posto, no turno da semana, nas folgas nem em quem trabalha no domingo. Só se não houver esse turno ele tenta trocar o domingo com uma colega do mesmo posto.
