@@ -912,3 +912,6 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .fer-loja{min-width:0}.fer-loja td{white-space:normal}.fer-ok{color:#12633f;font-weight:bold}.fer-nao{color:#a1161a;font-weight:bold}
 .fer-refaz{display:flex;gap:6px;align-items:center;margin:10px 0;font-size:13px}.fer-refaz input{width:auto}
 @media(max-width:620px){.fer-botoes{justify-content:stretch}.fer-botoes .button{flex:1 1 100%}}
+
+/* build 210: os dois horários lado a lado não passam da borda do cartão no celular */
+.close-grid input[type=time]{min-width:0;width:100%;box-sizing:border-box}

@@ -287,6 +287,13 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 210 — Abertura do setor
+- Em Regras, cada setor tem a sua **Abertura do setor** (segunda a sábado e domingo). O fechamento continua da loja toda.
+- Mudar a abertura leva junto o turno que abria no horário antigo (entrada e almoço; a saída também quando não é automática) e o início do domingo (horário único ou o turno de domingo que abria), da semana aberta em diante. Semanas travadas e do ponto não mudam.
+- O quadro "Turnos do domingo" já abre na abertura do setor; a "Cobertura por hora" começa na abertura.
+- Aviso (atenção) quando um turno com gente ou o domingo começa antes da abertura do setor.
+- Contas antigas: a abertura começa igual à entrada do 1º turno e ao início do domingo de hoje, então nada muda sozinho.
+
 ## Build 109 — Folga fixa
 - Caixinha **Folga fixa** junto das folgas de cada colaboradora: os dias de folga marcados ficam travados em todas as semanas (salva no cadastro do setor).
 - Com a caixinha marcada, o gerador (Completar, Sugerir, Corrigir, trocar modelo) não muda esses dias; as caixas dos dias travados ficam desabilitadas.

@@ -1761,6 +1761,8 @@ function renderRotation() {
   if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
+  const abp = document.getElementById('aberturaPanel');
+  if (abp) abp.innerHTML = aberturaPanel();
 }
 function renderCoverage() {
   document.getElementById('coverageCards').innerHTML = week()
@@ -2017,8 +2019,10 @@ const ctlBtns = (attrs, folga) =>
 function renderBoard() {
   const bands = [],
     close = mins(state.settings.weekClose);
-  for (let start = 420; start < close; start += 60) {
-    const stop = Math.min(start + 60, close);
+  /* começa na abertura do setor (a menor entre segunda a sábado e domingo); a 1ª faixa vai até a próxima hora cheia */
+  const ab = aberturaSetor();
+  for (let start = Math.min(mins(ab.sem), mins(ab.dom)), stop; start < close; start = stop) {
+    stop = Math.min(Math.floor(start / 60) * 60 + 60, close);
     bands.push([time(start) + '–' + time(stop), time(start), time(stop)]);
   }
   const keys = hasPosts() ? postKeys().filter((k) => week().employees.some((e) => e.station === k)) : [];
@@ -2931,6 +2935,66 @@ function betaDomTurnos(s = sector()) {
   if (s.domVarios === undefined) s.domVarios = !!((Array.isArray(s.domTurnos) && s.domTurnos.length) || (s.weeks || []).some((w) => Array.isArray(w.domTurnos) && w.domTurnos.length));
   return !!s.domVarios;
 }
+/* ===== build 210: abertura do setor (segunda a sábado e domingo), cada setor com a sua; o fechamento continua da loja toda =====
+   sector().abertura = { sem, dom }. Contas antigas: começa igual à entrada do 1º turno e ao início do domingo de hoje (nada muda sozinho). */
+function aberturaSetor(s = sector()) {
+  if (!s) return { sem: '07:00', dom: '07:00' };
+  if (!s.abertura || !s.abertura.sem || !s.abertura.dom) {
+    const ws = s.weeks || [],
+      w = ws[state.selectedWeek] || ws[0];
+    const sem = w && Array.isArray(w.shifts) && w.shifts.some((x) => x && x.start) ? time(Math.min(...w.shifts.filter((x) => x && x.start).map((x) => mins(x.start)))) : '07:00',
+      dom = w ? time(Math.min(mins((w.sunday && w.sunday.start) || '07:40'), ...(Array.isArray(w.domTurnos) ? w.domTurnos.map((t) => mins(t.ini)) : []))) : '07:40';
+    s.abertura = { sem: (s.abertura && s.abertura.sem) || sem, dom: (s.abertura && s.abertura.dom) || dom };
+  }
+  return s.abertura;
+}
+function aberturaPanel() {
+  const a = aberturaSetor();
+  return `<label>Abertura do setor · ${escape(SECTORS[state.selectedSector])}</label><div class="close-grid"><label for="abSem">Segunda a sábado<input id="abSem" type="time" value="${a.sem}" /></label><label for="abDom">Domingo<input id="abDom" type="time" value="${a.dom}" /></label></div><p class="helper">Vale só para este setor (cada setor abre no seu horário); o fechamento é o da loja toda. Mudar aqui leva junto a entrada do turno que abria e o início do domingo, da semana aberta em diante. Semanas travadas 🔒 e já realizadas pelo ponto não mudam. O app avisa quem entra antes da abertura.</p>`;
+}
+/* muda a abertura e leva junto quem abria no horário antigo (da semana aberta em diante) */
+function acompanhaAbertura(campo, antes, depois) {
+  const a = mins(antes),
+    d = mins(depois) - a;
+  let semanas = 0;
+  if (!d) return 0;
+  sector().weeks.forEach((w, k) => {
+    if (k < state.selectedWeek || !w || w.realizada || w.travada) return;
+    let mexeu = false;
+    if (campo === 'sem' && Array.isArray(w.shifts)) {
+      w.shifts.forEach((x) => (!x.end || !x.lunchEnd) && x.start && x.lunchStart && sync(x, w.model, k, w));
+      w.shifts.forEach((x) => {
+        if (mins(x.start) !== a) return;
+        x.start = plus(x.start, d);
+        x.lunchStart = plus(x.lunchStart, d);
+        if (!autoSaida(w)) x.end = plus(x.end, d);
+        sync(x, w.model, k, w);
+        mexeu = true;
+      });
+      if (mexeu) {
+        fitShifts(w, k);
+        if (gapOf(w)) autoLunch(w, k, 0);
+      }
+    } else if (campo === 'dom') {
+      const fecha = mins(state.settings.sundayClose || '13:00');
+      if (w.sunday && w.sunday.start && mins(w.sunday.start) === a) {
+        w.sunday.start = plus(w.sunday.start, d);
+        if (w.sunday.lunchStart) w.sunday.lunchStart = plus(w.sunday.lunchStart, d);
+        if (w.sunday.end) w.sunday.end = time(Math.min(mins(w.sunday.end) + d, fecha));
+        mexeu = true;
+      }
+      (Array.isArray(w.domTurnos) ? w.domTurnos : []).forEach((t) => {
+        if (mins(t.ini) !== a) return;
+        t.ini = plus(t.ini, d);
+        t.fim = time(Math.min(mins(t.fim) + d, fecha));
+        if (t.alm) t.alm = plus(t.alm, d);
+        mexeu = true;
+      });
+    }
+    if (mexeu) semanas++;
+  });
+  return semanas;
+}
 function domVariosPanel() {
   const on = betaDomTurnos();
   return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale para este setor. ${
@@ -3114,7 +3178,7 @@ function seletorTurnoDom(e) {
 }
 function lojaDomingo() {
   const sd = week().sunday || {};
-  const abre = Math.min(mins(sd.start || '07:00'), ...((week().domTurnos || []).map((t) => mins(t.ini)))),
+  const abre = mins(aberturaSetor().dom),
     fecha = mins(state.settings.sundayClose || sd.end || '13:00');
   return { abre, fecha };
 }
@@ -6206,6 +6270,15 @@ function compliance() {
       if (m > limit * 60)
         add('erro', L + e.name + ': carga semanal de ' + hm(m) + ' acima do limite de ' + limit + 'h' + (e.offDays.filter((d) => !diaFeriado(d, wi)).length < offLimit(e, w.model, wi) ? ' (está sem folga suficiente nesta semana — ex.: voltou de férias/atestado)' : '') + '.', [wi], 'folgas');
     });
+    /* ninguém entra antes da abertura do setor (aba Regras) */
+    const abS = aberturaSetor(),
+      cedoSem = w.shifts.filter((x, si) => x && x.start && mins(x.start) < mins(abS.sem) && w.employees.some((e) => e.shift === si));
+    if (cedoSem.length)
+      add('atenção', L + cedoSem.map((x) => x.name + ' (' + x.start + ')').join(', ') + ': entra antes da abertura do setor (' + abS.sem + ', aba Regras).', [wi]);
+    const tdW = turnosDomingo(w),
+      iniDom = tdW ? tdW.filter((t) => mins(t.ini) < mins(abS.dom)).map((t) => t.nome + ' (' + t.ini + ')') : w.sunday && w.sunday.start && mins(w.sunday.start) < mins(abS.dom) ? ['Domingo (' + w.sunday.start + ')'] : [];
+    if (iniDom.length && w.employees.some((e) => e.sundayWork))
+      add('atenção', L + iniDom.join(', ') + ': começa antes da abertura do setor no domingo (' + abS.dom + ', aba Regras).', [wi]);
     const buraco = gapOf(w);
     if (buraco)
       add('erro', L + 'das ' + time(buraco[0]) + ' às ' + time(buraco[1]) + ' nenhum turno está trabalhando (almoços coincidem). Deixe o almoço de um turno quando o outro voltar.', [wi], 'almoco');
@@ -6614,6 +6687,21 @@ document.addEventListener('change', async (event) => {
   if (t.id === 'postEarly') {
     if (t.value) state.settings.earlyBefore = t.value;
     render();
+    return;
+  }
+  if (t.id === 'abSem' || t.id === 'abDom') {
+    const campo = t.id === 'abSem' ? 'sem' : 'dom',
+      ab = aberturaSetor(),
+      antes = ab[campo];
+    if (!t.value || t.value === antes) return;
+    ab[campo] = t.value;
+    const n = acompanhaAbertura(campo, antes, t.value);
+    render();
+    toast(
+      'Abertura ' + (campo === 'sem' ? 'de segunda a sábado' : 'do domingo') + ' em ' + SECTORS[state.selectedSector] + ': ' + t.value + '.' +
+        (n ? ' ' + (campo === 'sem' ? 'O turno que abria às ' : 'O domingo que começava às ') + antes + ' passou para ' + t.value + ' em ' + n + ' semana(s), da semana aberta em diante. Semanas travadas 🔒 e do ponto não mudam.' : ''),
+      true,
+    );
     return;
   }
   if (t.id === 'domVarios') {
