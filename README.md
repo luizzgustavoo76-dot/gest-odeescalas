@@ -735,6 +735,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - A dica do botão (passar o mouse) agora explica isso.
 - Novo teste `caixinha-corrigir-descanso-domingo.js` (caso da Maristela, conta do Fabiano).
 
+## Build 219 — Prévia do domingo: "Turno 1 · 07:40" inteiro
+- O seletor de turno do domingo mostra sempre "Turno N · entrada" (numerado, igual aos cartões), e não o nome comprido gerado automaticamente (ex.: "Dia inteiro · almoço 11:00"), que ficava cortado. O seletor não corta mais o texto.
+
 ## Build 218 — Prévia do domingo: seletor de turno igual ao da semana
 - O seletor de turno da prévia do domingo ficou igual ao da prévia da semana (arredondado) e ganhou a bolinha com a cor do turno (Turno 1 vermelho, Turno 2 amarelo, Turno 3 azul…), para ver de longe quem cobre cada turno.
 
