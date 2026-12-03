@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 215 — Prévia do domingo com ordenar no cabeçalho
+- Na prévia do domingo, os títulos das colunas (Colaboradora, Turno, Posto, Entrada, Intervalo, Saída) ordenam igual à prévia da semana: toque para ordenar, toque de novo para inverter (↑/↓). Fica gravado por semana; enquanto não escolher, segue a ordem da prévia da semana. A impressão do domingo sai na mesma ordem.
+
 ## Build 214 — Horário de funcionamento: dia em cima de cada campo
 - No cartão "Horário de funcionamento", "Segunda a sábado" e "Domingo" aparecem em cima de cada campo, tanto em Abertura quanto em Fechamento. Os campos não passam mais da borda do cartão no iPhone.
 

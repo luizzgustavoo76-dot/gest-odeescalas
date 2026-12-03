@@ -1889,10 +1889,47 @@ function renderSchedule() {
   });
   document.getElementById('scheduleTable').innerHTML = `${heading()}<tbody>${linhas.join('')}</tbody>`;
 }
+/* build 215: prévia do domingo com o mesmo cabeçalho de ordenar da prévia da semana (toque no título da coluna; de novo inverte).
+   Fica gravado por semana em week().domSort = { f, dir }; enquanto não escolher, segue a ordem da prévia da semana. */
+function domSortAtual() {
+  const w = week(),
+    validos = ['name', 'shift', 'station', 'start', 'lunch', 'end'];
+  if (w.domSort && validos.includes(w.domSort.f)) return w.domSort;
+  const f = validos.includes(w.sortField) ? (w.sortField === 'station' && !hasPosts() ? 'start' : w.sortField) : 'start';
+  return { f, dir: w.sortDirection === 'desc' ? 'desc' : 'asc' };
+}
+function ordenaDomingo(list) {
+  const { f, dir } = domSortAtual(),
+    w = week(),
+    v = (e) => {
+      const pl = sundayPlan(w, e);
+      if (f === 'name') return e.name.toLocaleLowerCase('pt-BR');
+      if (f === 'shift') return (turnosDomingo(w) ? turnoDomDe(e.name, w) : 0) * 2000 + pl.st;
+      if (f === 'station') {
+        const i = postKeys().indexOf(e.station),
+          p = e.station === 'caixa' && hasPdv() ? pdvsDomingo().get(e) : null;
+        return (i < 0 ? 99 : i) * 10000000 + (p ? pdvN(p) : 0) * 2000 + pl.st;
+      }
+      if (f === 'lunch') return pl.brk ? pl.brk[0] : 99999;
+      if (f === 'end') return pl.en;
+      return pl.st;
+    },
+    s = dir === 'desc' ? -1 : 1;
+  return list.slice().sort((a, b) => {
+    const x = v(a),
+      y = v(b);
+    return (x < y ? -s : x > y ? s : 0) || a.name.localeCompare(b.name, 'pt-BR');
+  });
+}
+function setDomSort(f) {
+  const a = domSortAtual();
+  week().domSort = { f, dir: a.f === f && a.dir === 'asc' ? 'desc' : 'asc' };
+  render();
+}
 function renderSunday() {
-  const list = sundayWorkers(),
+  const list = ordenaDomingo(sundayWorkers()),
     minimum = sundayMin(),
-    head = hasPosts() ? '<th>Posto</th>' : '',
+    head = '',
     rows = list
       .map((e) => {
         const pl = sundayPlan(week(), e),
@@ -1903,7 +1940,12 @@ function renderSunday() {
       .join('');
   const columns = (ehCaixa() ? 6 : 5) + 1;
   document.getElementById('sundaySchedule').innerHTML =
-    `<div class="print-brand"><img src="logo.png" alt="" /><b>${escape(SECTORS[state.selectedSector])}</b><span>Escala de domingo · ${short(date('domingo'))}</span></div><div class="section-heading"><div><p class="eyebrow">ESCALA DE DOMINGO</p><h2>Domingo · ${short(date('domingo'))}</h2><p>${SECTORS[state.selectedSector]} · mínimo de ${minimum} colaboradora${minimum === 1 ? '' : 's'}.</p></div><span class="tag">${list.length} programada${list.length === 1 ? '' : 's'}</span></div><div class="table-wrap"><table><thead><tr><th>Colaboradora</th><th>Turno</th>${head}<th>Entrada</th><th>Intervalo</th><th>Saída</th><th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. ${cctIvai() ? 'CCT de Ivaiporã: no mínimo 1 domingo de descanso por mês para os homens e 2, alternados, para as mulheres; a folga pelo domingo trabalhado não pode cair em feriado.' : 'CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).'}</p>`;
+    `<div class="print-brand"><img src="logo.png" alt="" /><b>${escape(SECTORS[state.selectedSector])}</b><span>Escala de domingo · ${short(date('domingo'))}</span></div><div class="section-heading"><div><p class="eyebrow">ESCALA DE DOMINGO</p><h2>Domingo · ${short(date('domingo'))}</h2><p>${SECTORS[state.selectedSector]} · mínimo de ${minimum} colaboradora${minimum === 1 ? '' : 's'}.</p></div><span class="tag">${list.length} programada${list.length === 1 ? '' : 's'}</span></div><div class="table-wrap"><table><thead><tr>${[['name', 'Colaboradora'], ['shift', 'Turno'], ...(hasPosts() ? [['station', 'Posto']] : []), ['start', 'Entrada'], ['lunch', 'Intervalo'], ['end', 'Saída']]
+      .map(([f, n]) => {
+        const a = domSortAtual();
+        return `<th><button class="sort-button" data-dom-sort="${f}" type="button">${n} <span>${a.f === f ? (a.dir === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
+      })
+      .join('')}<th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. ${cctIvai() ? 'CCT de Ivaiporã: no mínimo 1 domingo de descanso por mês para os homens e 2, alternados, para as mulheres; a folga pelo domingo trabalhado não pode cair em feriado.' : 'CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).'}</p>`;
 }
 function ausNota(e) {
   const vistos = [];
@@ -7052,6 +7094,7 @@ document.addEventListener('change', async (event) => {
 document.addEventListener('click', (event) => {
   const wb = event.target.closest('[data-week]'),
     sb = event.target.closest('[data-sort]'),
+    dsb = event.target.closest('[data-dom-sort]'),
     jump = event.target.closest('[data-jump]'),
     tab = event.target.closest('.tab'),
     model = event.target.closest('[data-model]'),
@@ -7072,6 +7115,10 @@ document.addEventListener('click', (event) => {
   }
   if (sb) {
     setSort(sb.dataset.sort);
+    return;
+  }
+  if (dsb) {
+    setDomSort(dsb.dataset.domSort);
     return;
   }
   if (jump) {
