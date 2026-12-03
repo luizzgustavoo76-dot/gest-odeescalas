@@ -728,6 +728,13 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 219 — Corrigir da caixinha de erros resolve o descanso de sábado → domingo
+- **Bug:** o botão **Corrigir** dentro da caixinha de erros não levava junto **quem** era a pessoa (nem o posto e o dia, no aviso de posto vazio). No aviso de descanso de 11h entre sábado e domingo, o app não sabia quem mudar e respondia "Não achei colega do mesmo posto…".
+- **Agora:** o Corrigir da caixinha passa a pessoa para o turno do domingo que dá 11h de descanso (ex.: Turno 2, 08:30), só naquele domingo, sem mexer no posto, no turno da semana, nas folgas nem em quem trabalha no domingo. Só se não houver esse turno ele tenta trocar o domingo com uma colega do mesmo posto.
+- O mesmo vale para o Corrigir de "posto sem ninguém no dia" dentro da caixinha.
+- A dica do botão (passar o mouse) agora explica isso.
+- Novo teste `caixinha-corrigir-descanso-domingo.js` (caso da Maristela, conta do Fabiano).
+
 ## Build 218 — Prévia do domingo: seletor de turno igual ao da semana
 - O seletor de turno da prévia do domingo ficou igual ao da prévia da semana (arredondado) e ganhou a bolinha com a cor do turno (Turno 1 vermelho, Turno 2 amarelo, Turno 3 azul…), para ver de longe quem cobre cada turno.
 

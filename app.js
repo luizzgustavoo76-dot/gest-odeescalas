@@ -785,9 +785,16 @@ function corrigeInterjornada(wi, i) {
   const weeks = sector().weeks,
     w = weeks[wi],
     ant = weeks[wi - 1],
-    e = w.employees[i],
-    entra = mins((w.sunday || normSunday(null, w.model, wi)).start),
+    e = w && w.employees[i],
+    entra = w && mins((w.sunday || normSunday(null, w.model, wi)).start),
     trab = (k, q) => !!(weeks[k] && weeks[k].employees[q] && weeks[k].employees[q].sundayWork);
+  if (w && ant && !Number.isInteger(i)) {
+    /* veio sem a pessoa: corrige todas as pessoas desse domingo */
+    const lista = interjornadaDomingo(wi);
+    if (!lista.length) return true;
+    lista.forEach((c) => corrigeInterjornada(wi, c.i));
+    return !interjornadaDomingo(wi).length;
+  }
   if (!w || !e || !ant) return false; /* pessoa ou semana anterior não existe mais (botão de um erro antigo) */
   /* com vários turnos no domingo: primeiro tenta só passar a pessoa para o turno de domingo que entra mais tarde
      (já acerta todas as pessoas desse domingo com o mesmo problema, num clique só) */
@@ -2189,7 +2196,7 @@ function fixBtn(f, text) {
   if (!f) return '';
   const id = 'f' + ++fixSeq;
   FIXES[id] = { ...f, text };
-  const dica = { postoVazio: 'Muda a folga de uma delas para outro dia, sem deixar o posto vazio e sem passar do limite de dias seguidos', interjornada: 'Troca o domingo com uma colega do mesmo posto que pode trabalhar (descanso de 11h, sem domingo seguido)', pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
+  const dica = { postoVazio: 'Muda a folga de uma delas para outro dia, sem deixar o posto vazio e sem passar do limite de dias seguidos', interjornada: 'Passa a pessoa para o turno do domingo que dá 11h de descanso; sem esse turno, troca o domingo com uma colega do mesmo posto (descanso de 11h, sem domingo seguido)', pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
   return ` <button type="button" class="fix-btn" data-fix="${id}" title="${escape(dica)}">Corrigir</button>`;
 }
 /* art. 67: no máximo 6 dias seguidos de trabalho. Para quem passa disso (inclusive na virada de uma semana para a outra),
@@ -2439,7 +2446,7 @@ function renderErrChip() {
           .map((l, k) =>
             l.length
               ? `<div class="ep-sem${k === wi ? ' atual' : ''}"><div class="ep-semt">Semana ${k + 1} <small>${range(k)}</small>${k === wi ? '' : ` <button type="button" class="ep-ir" data-errsem="${k}">abrir</button>`}</div>` +
-                l.map((x) => `<div class="ep-item">${escape(x.t)}${fixBtn(x.fix && { k: x.fix.k, wi: k }, x.t)}</div>`).join('') +
+                l.map((x) => `<div class="ep-item">${escape(x.t)}${fixBtn(x.fix && { ...x.fix, wi: k }, x.t) /* leva junto quem/qual posto (i, posto, dia) */}</div>`).join('') +
                 '</div>'
               : '',
           )
