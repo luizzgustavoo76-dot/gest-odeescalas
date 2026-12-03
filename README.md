@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 216 — Regras: Feriados embaixo de Domingos
+- Os cartões de baixo da aba Regras ficam em 3 colunas que se empilham sem buraco: (Dias seguidos + Domingo com vários turnos) · (Horário de funcionamento) · (Domingos + Feriados e horários especiais). No celular continua uma coluna só.
+
 ## Build 215 — Prévia do domingo com ordenar no cabeçalho
 - Na prévia do domingo, os títulos das colunas (Colaboradora, Turno, Posto, Entrada, Intervalo, Saída) ordenam igual à prévia da semana: toque para ordenar, toque de novo para inverter (↑/↓). Fica gravado por semana; enquanto não escolher, segue a ordem da prévia da semana. A impressão do domingo sai na mesma ordem.
 

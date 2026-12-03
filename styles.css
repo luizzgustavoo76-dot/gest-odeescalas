@@ -931,3 +931,11 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .func-grid .fc{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:800;text-transform:uppercase;color:#697386}
 .func-grid .fc input[type=time]{display:block;-webkit-appearance:none;appearance:none;min-width:0;width:100%;max-width:100%;box-sizing:border-box;text-align:center}
 .func-grid .fr{margin-top:10px}
+/* build 216: Regras — 3 colunas embaixo: (dias seguidos + domingo com vários turnos) · (horário de funcionamento) · (domingos + feriados).
+   Cada coluna empilha os cartões sem buraco embaixo do menor. */
+.settings [data-panel="rules"]>.rules-col{display:grid;gap:16px;align-content:start;border:0!important;background:none!important;padding:0!important;margin:0;min-width:0}
+.settings [data-panel="rules"]>.rules-col>.setting-block{border:1px solid var(--line);border-radius:10px;background:#fff;padding:16px;margin:0;min-width:0}
+.settings [data-panel="rules"]>.rules-col>.setting-block:empty{display:none}
+.settings [data-panel="rules"]>.rules-col>.setting-block>*:first-child{margin-top:0}
+.settings [data-panel="rules"]>.rules-col>.setting-block>*:last-child{margin-bottom:0}
+@media(max-width:760px){.settings [data-panel="rules"]>.rules-col>.setting-block{padding:12px}}
