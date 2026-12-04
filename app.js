@@ -237,10 +237,23 @@ function newWeek() {
    com 3 ou mais, cada almoço começa 1h depois do anterior. A partir do turno "from" (0 = todos depois do 1º). */
 function autoLunch(w, wi, from = 0) {
   if (!autoAlmoco(w)) return;
-  const n = w.shifts.length;
+  if (w.shifts.some((s) => s.posto)) {
+    /* turnos por posto: a cascata dos almoços é dentro de cada posto */
+    const de = w.shifts[from] && w.shifts[from].posto;
+    [...new Set(w.shifts.map((s) => s.posto))].forEach((p) => {
+      const g = w.shifts.filter((s) => s.posto === p),
+        f = de === p ? g.indexOf(w.shifts[from]) : 0;
+      cascataAlmoco(g, w, wi, Math.max(0, f));
+    });
+    return;
+  }
+  cascataAlmoco(w.shifts, w, wi, from);
+}
+function cascataAlmoco(lista, w, wi, from) {
+  const n = lista.length;
   for (let j = Math.max(1, from + 1); j < n; j++) {
-    const prev = w.shifts[j - 1],
-      s = w.shifts[j],
+    const prev = lista[j - 1],
+      s = lista[j],
       target = n === 2 ? mins(prev.lunchStart) + 120 : mins(prev.lunchStart) + 60,
       [lo, hi] = lunchWin(mins(s.start), w.model, wi);
     s.lunchStart = time(Math.min(hi, Math.max(lo, target)));
@@ -330,7 +343,18 @@ function acompanhaFechamento(campo, antes, depois, soSetor) {
 }
 /* primeiro intervalo do dia em que nenhum turno (com gente escalada) está trabalhando; null = sem buraco */
 function gapOf(w) {
-  const on = w.shifts;
+  if (w.shifts.some((s) => s.posto)) {
+    /* turnos por posto: cada posto (que não pode ficar vazio) precisa de alguém trabalhando */
+    for (const p of [...new Set(w.shifts.map((s) => s.posto))]) {
+      if (podeVazio(p)) continue;
+      const g = gapDe(w.shifts.filter((s) => s.posto === p));
+      if (g) return Object.assign(g, { posto: p });
+    }
+    return null;
+  }
+  return gapDe(w.shifts);
+}
+function gapDe(on) {
   if (on.length < 1) return null;
   const a = Math.min(...on.map((s) => mins(s.start))),
     b = Math.max(...on.map((s) => mins(s.start) + (mins(s.end) - mins(s.start) + 1440) % 1440));
@@ -464,10 +488,14 @@ function normalizeWeek(w) {
 /* nomes "Nº turno" seguem a ordem das entradas (nomes personalizados ficam como estão) */
 function renameShifts(w) {
   const padrao = (n) => /^\d+º turno$/.test(n);
-  if (w.shifts.every((s) => padrao(s.name))) w.shifts.forEach((s, i) => (s.name = i + 1 + 'º turno'));
+  if (!w.shifts.every((s) => padrao(s.name))) return;
+  /* turnos por posto: numera dentro de cada posto */
+  const cnt = {};
+  w.shifts.forEach((s) => (s.name = (cnt[s.posto || ''] = (cnt[s.posto || ''] || 0) + 1) + 'º turno'));
 }
 function sortShifts(w = week()) {
-  const items = w.shifts.map((s, i) => ({ s, i })).sort((a, b) => mins(a.s.start) - mins(b.s.start)),
+  const ordP = (s) => (s.posto ? (postKeys().indexOf(s.posto) + 1 || 99) : 0),
+    items = w.shifts.map((s, i) => ({ s, i })).sort((a, b) => ordP(a.s) - ordP(b.s) || mins(a.s.start) - mins(b.s.start)),
     map = new Map(items.map((x, i) => [x.i, i]));
   w.shifts = items.map((x) => x.s);
   w.employees = w.employees.map((e) => ({ ...e, shift: map.get(+e.shift) ?? 0 }));
@@ -476,9 +504,11 @@ function sortShifts(w = week()) {
 function normalize() {
   registraPostos();
   state.settings = { ...DEFAULTS, ...state.settings };
+  const pp = porPosto();
   sector().weeks.forEach((x, k) => {
     normalizeWeek(x);
     sortShifts(x);
+    if (pp) postoDoTurnoOk(x);
     /* almoços coincidentes (dados antigos ou edição): refaz a cascata para sempre haver alguém trabalhando */
     /* build 220: se o gerente deixou os almoços coincidirem de propósito (alerta amarelo), não desfaz */
     if (gapOf(x) && !x.almocoLivre) autoLunch(x, k, 0);
@@ -1634,6 +1664,8 @@ function render() {
     if (pi && document.activeElement !== pi) pi.value = pdvInicio();
   }
   document.getElementById('shiftCount').value = w.shifts.length;
+  /* turnos por posto: a quantidade de turnos é de cada posto (na janela do posto) */
+  document.getElementById('shiftCount').closest('.setting-block').hidden = porPosto();
   document.getElementById('weekClose').value = fechaSem();
   document.getElementById('sundayClose').value = fechaDom();
   {
@@ -1757,20 +1789,208 @@ function renderWeekSticky() {
     '</div>';
   if (bar.confere) bar.confere();
 }
+/* ===== build 225: TURNOS POR POSTO (opcional, por setor) =====
+   Desligado: tudo como sempre (turnos gerais do setor).
+   Ligado: cada semana guarda em w.shifts a lista de TODOS os turnos de todos os postos, cada um com s.posto; a pessoa só usa os turnos do posto dela.
+   Os turnos gerais ficam guardados (w.shiftsGeral + e.shiftGeral) e voltam ao desligar; os por posto também ficam guardados
+   (w.shiftsPostoSalvo + e.shiftPostoSalvo) e voltam ao ligar de novo. O domingo não muda. */
+function porPosto(s) {
+  try {
+    if (s === undefined) s = sector();
+  } catch (e) {
+    return false;
+  }
+  return !!(s && s.turnoPorPosto && hasPosts());
+}
+function grupoPosto(w, p) {
+  return w.shifts.map((s, i) => ({ s, i })).filter((x) => x.s.posto === p);
+}
+function postoDoTurnoOk(w) {
+  /* rede de segurança: todo posto em uso tem turno; quem estiver num turno de outro posto volta para um do seu posto */
+  const ps = postKeys();
+  ps.forEach((p) => {
+    if (!w.shifts.some((s) => s.posto === p)) {
+      const base = (w.shiftsGeral && w.shiftsGeral.length ? w.shiftsGeral : w.shifts.filter((s) => !s.posto)).map(clone);
+      (base.length ? base : [clone(w.shifts[0])]).forEach((s) => w.shifts.push({ ...s, posto: p }));
+    }
+  });
+  w.shifts.forEach((s) => !s.posto && (s.posto = ps[0]));
+  sortShifts(w);
+  w.employees.forEach((e) => {
+    const cur = w.shifts[e.shift];
+    if (cur && cur.posto === e.station) return;
+    const g = grupoPosto(w, e.station);
+    if (!g.length) return;
+    const rank = cur ? grupoPosto(w, cur.posto).findIndex((x) => x.i === e.shift) : 0;
+    e.shift = g[Math.max(0, Math.min(rank, g.length - 1))].i;
+  });
+}
+function setPorPosto(on) {
+  snapDesfazer();
+  const sec = sector(),
+    ps = postKeys();
+  sec.weeks.forEach((w) => {
+    if (on) {
+      if (w.shifts.some((s) => s.posto)) return;
+      w.shiftsGeral = clone(w.shifts);
+      w.employees.forEach((e) => (e.shiftGeral = e.shift));
+      const salvo = w.shiftsPostoSalvo || {},
+        lista = [],
+        inicio = {};
+      ps.forEach((p) => {
+        inicio[p] = lista.length;
+        (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).forEach((s) => lista.push({ ...clone(s), posto: p }));
+      });
+      w.shifts = lista;
+      w.employees.forEach((e) => {
+        const p = ps.includes(e.station) ? e.station : ps[0],
+          n = (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).length,
+          loc = Number.isInteger(e.shiftPostoSalvo) && salvo[p] ? e.shiftPostoSalvo : e.shiftGeral;
+        e.shift = inicio[p] + Math.max(0, Math.min(+loc || 0, n - 1));
+      });
+      sortShifts(w);
+    } else {
+      if (!w.shifts.some((s) => s.posto)) return;
+      const salvo = {};
+      w.shifts.forEach((s) => {
+        const { posto, ...resto } = s;
+        (salvo[posto] = salvo[posto] || []).push(clone(resto));
+      });
+      w.employees.forEach((e) => {
+        const cur = w.shifts[e.shift];
+        if (cur) e.shiftPostoSalvo = w.shifts.filter((s) => s.posto === cur.posto).indexOf(cur);
+      });
+      w.shiftsPostoSalvo = salvo;
+      w.shifts = w.shiftsGeral && w.shiftsGeral.length ? clone(w.shiftsGeral) : Object.values(salvo)[0] || w.shifts;
+      w.employees.forEach((e) => (e.shift = Math.max(0, Math.min(Number.isInteger(e.shiftGeral) ? e.shiftGeral : 0, w.shifts.length - 1))));
+    }
+  });
+  if (on) sec.turnoPorPosto = true;
+  else delete sec.turnoPorPosto;
+}
+function turnosPorPostoPanel() {
+  const w = week();
+  return (
+    '<div class="pp-list">' +
+    postKeys()
+      .map((p) => {
+        const g = grupoPosto(w, p),
+          nP = w.employees.filter((e) => e.station === p && !foraSemana(e, state.selectedWeek)).length;
+        return `<div class="shift-card pp-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><p>${g
+          .map(({ s, i }) => {
+            const q = w.employees.filter((e) => e.shift === i).length;
+            return `<i class="shift-pill" style="background:${s.color}"></i><b>${escape(s.name)}</b> ${s.start}–${s.end} · almoço ${s.lunchStart} · <small>${q} pessoa${q === 1 ? '' : 's'}</small>`;
+          })
+          .join('<br>')}</p><button type="button" class="button outline" data-pp-edit="${p}">Editar turnos deste posto</button></div>`;
+      })
+      .join('') +
+    '</div>'
+  );
+}
+let ppAberto = null;
+function ppModalHtml(p) {
+  const w = week(),
+    g = grupoPosto(w, p),
+    wi = state.selectedWeek;
+  const cards = g
+    .map(
+      ({ s, i }) =>
+        `<div class="shift-card"><div class="fer-card-top"><h3><i class="shift-pill" style="background:${s.color}"></i>${escape(s.name)}</h3>${g.length > 1 ? `<button type="button" class="button outline pp-del" data-pp-del="${i}">Remover</button>` : ''}</div><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(w.model, wi))}" /></label><label>${autoSaida(w) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(w) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label><label>Retorno (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label></div></div>`,
+    )
+    .join('');
+  return `<div class="ask-box pp-box" role="dialog" aria-modal="true"><h3>Turnos de ${escape(POST_NAMES[p] || p)} · Semana ${wi + 1}</h3><p class="helper">Valem só para quem está no posto ${escape(POST_NAMES[p] || p)}. As mudanças são gravadas na hora, nesta semana; use "Replicar" para levar às próximas.</p><div class="pp-cards">${cards}</div><button type="button" class="button outline" data-pp-add="${p}">+ Adicionar turno</button><div class="ask-actions">${wi < sector().weeks.length - 1 ? `<button type="button" class="button outline" data-pp-rep="${p}">Replicar nas próximas semanas</button>` : ''}<button type="button" class="button" data-pp-close="1">Fechar</button></div></div>`;
+}
+function abrePpModal(p) {
+  ppAberto = p;
+  let ov = document.getElementById('ppModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'ppModal';
+    ov.className = 'ask-overlay';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = ppModalHtml(p);
+}
+function fechaPpModal() {
+  ppAberto = null;
+  const ov = document.getElementById('ppModal');
+  if (ov) ov.remove();
+}
+function ppAddTurno(p) {
+  snapDesfazer();
+  const w = week(),
+    wi = state.selectedWeek,
+    g = grupoPosto(w, p),
+    ult = g.length ? g[g.length - 1].s : w.shifts[0],
+    mx = maxStart(w.model, wi),
+    st = Math.min(mx, mins(ult.start) + 60),
+    s = { ...clone(ult), posto: p, name: g.length + 1 + 'º turno', start: time(st), color: COLORS[g.length % COLORS.length] };
+  const [lo, hi] = lunchWin(st, w.model, wi);
+  s.lunchStart = time(Math.min(hi, Math.max(lo, mins(ult.lunchStart) + 60)));
+  s.lunchEnd = plus(s.lunchStart, 120);
+  sync(s, w.model, wi, w);
+  w.shifts.push(s);
+  sortShifts(w);
+  render();
+}
+function ppDelTurno(idx) {
+  snapDesfazer();
+  const w = week(),
+    s = w.shifts[idx];
+  if (!s) return;
+  const g = grupoPosto(w, s.posto);
+  if (g.length < 2) return toast('O posto precisa de pelo menos 1 turno.');
+  const outro = g.find((x) => x.i !== idx).i;
+  w.employees.forEach((e) => {
+    if (e.shift === idx) e.shift = outro;
+  });
+  w.shifts.splice(idx, 1);
+  w.employees.forEach((e) => {
+    if (e.shift > idx) e.shift--;
+  });
+  sortShifts(w);
+  render();
+  toast('Turno removido de ' + (POST_NAMES[s.posto] || s.posto) + '. Quem estava nele foi para o ' + (w.shifts[outro > idx ? outro - 1 : outro] || {}).name + '.', true);
+}
+function ppReplica(p) {
+  snapDesfazer();
+  const ws = sector().weeks,
+    wi = state.selectedWeek,
+    fonte = grupoPosto(ws[wi], p).map((x) => clone(x.s));
+  let n = 0;
+  ws.forEach((w, k) => {
+    if (k <= wi || w.travada || w.realizada || !w.shifts.some((s) => s.posto)) return;
+    const antigo = w.shifts.slice(),
+      rank = w.employees.map((e) => (antigo[e.shift] && antigo[e.shift].posto === p ? antigo.filter((s) => s.posto === p).indexOf(antigo[e.shift]) : null)),
+      ref = w.employees.map((e) => antigo[e.shift]);
+    w.shifts = antigo.filter((s) => s.posto !== p).concat(fonte.map(clone));
+    w.employees.forEach((e, q) => {
+      if (rank[q] === null) e.shift = w.shifts.indexOf(ref[q]);
+      else e.shift = w.shifts.indexOf(w.shifts.filter((s) => s.posto === p)[Math.min(rank[q], fonte.length - 1)]);
+    });
+    sortShifts(w);
+    n++;
+  });
+  render();
+  toast(n ? 'Turnos de ' + (POST_NAMES[p] || p) + ' replicados em ' + n + ' semana(s). Semanas travadas 🔒 e do ponto não mudam.' : 'Nenhuma semana seguinte para replicar.', true);
+}
 function renderShifts() {
   document.getElementById('shiftsEditor').innerHTML =
     loadInfo() +
     '<div class="shifts-top">' +
-    `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>(os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min)</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>(entrada + jornada + 2h de almoço)</small></label></div>` +
+    `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>(os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min)</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>(entrada + jornada + 2h de almoço)</small></label>${hasPosts() ? `<label class="check-row pp-toggle"><input type="checkbox" data-porposto="1" ${porPosto() ? 'checked' : ''} /> <b>Turnos por posto</b> <small>(cada posto com os seus horários e almoços; os turnos gerais ficam guardados e voltam ao desmarcar)</small></label>` : ''}</div>` +
     sundayCard() +
-    '</div><div class="shifts-list">' +
+    '</div>' +
+    (porPosto()
+      ? turnosPorPostoPanel()
+      : '<div class="shifts-list">' +
     week()
       .shifts.map(
         (s, i) =>
           `<div class="shift-card"><h3>${escape(s.name)}</h3><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(week().model, state.selectedWeek))}" /></label><label>${autoSaida(week()) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(week()) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label>${autoAlmoco(week()) ? `<label>Retorno automático (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label>` : ''}</div><p class="helper">Limite com hora extra (máx. 1h30): até ${plus(s.end, EXTRA_MAX)}.</p></div>`,
       )
       .join('') +
-    '</div>';
+    '</div>');
 }
 function renderRotation() {
   document.getElementById('rotationPanel').innerHTML = periodoPanel() + postsPanel();
@@ -1819,7 +2039,7 @@ function row(e) {
     s = w.shifts[e.shift],
     i = w.employees.indexOf(e),
     ae = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const shiftSel = `<select class="tbl-sel" data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled title="Turno fixo: desmarque \'Turno fixo\' na ficha para trocar"' : ''} aria-label="Turno de ${ae(e.name)}">${w.shifts.map((sh, k) => `<option value="${k}" ${k === e.shift ? 'selected' : ''}>${escape(sh.name)} · ${sh.start}</option>`).join('')}</select><label class="fixa-tbl" title="Mantém a colaboradora neste turno em todas as semanas e no gerador"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo</label>`;
+  const shiftSel = `<select class="tbl-sel" data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled title="Turno fixo: desmarque \'Turno fixo\' na ficha para trocar"' : ''} aria-label="Turno de ${ae(e.name)}">${w.shifts.map((sh, k) => (sh.posto && sh.posto !== e.station ? '' : `<option value="${k}" ${k === e.shift ? 'selected' : ''}>${escape(sh.name)} · ${sh.start}</option>`)).join('')}</select><label class="fixa-tbl" title="Mantém a colaboradora neste turno em todas as semanas e no gerador"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo</label>`;
   const stSel = hasPosts()
     ? `<select class="tbl-sel" data-employee="${i}" data-field="station" aria-label="Posto de ${ae(e.name)}">${postKeys()
         .map((k) => `<option value="${k}" ${k === e.station ? 'selected' : ''}>${POST_NAMES[k]}</option>`)
@@ -1995,7 +2215,7 @@ document.addEventListener(
 );
 function renderOperators() {
   const w = week(),
-    options = w.shifts.map((s, i) => `<option value="${i}">${escape(s.name)} · ${s.start}–${s.end}</option>`).join(''),
+    optionsDe = (e) => w.shifts.map((s, i) => (s.posto && s.posto !== e.station ? '' : `<option value="${i}">${escape(s.name)} · ${s.start}–${s.end}</option>`)).join(''),
     pdv = Array.from({ length: w.pdvCount }, (_, i) => `<option value="${i + 1}">PDV ${pdvN(i + 1)}</option>`).join(''),
     stations = postKeys()
       .map((k) => `<option value="${k}">${POST_NAMES[k]}</option>`)
@@ -2004,7 +2224,7 @@ function renderOperators() {
   document.getElementById('operatorsList').innerHTML = w.employees
     .map(
       (e, i) =>
-        `<article class="operator-card" id="operator-${e.id}"><h3>Colaboradora ${e.id} <button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${options}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
+        `<article class="operator-card" id="operator-${e.id}"><h3>Colaboradora ${e.id} <button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${optionsDe(e)}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
           (d) => d[0] !== 'domingo',
         )
           .map(
@@ -6354,7 +6574,7 @@ function compliance() {
       add('atenção', L + iniDom.join(', ') + ': começa antes da abertura do setor no domingo (' + abS.dom + ', aba Regras).', [wi]);
     const buraco = gapOf(w);
     if (buraco)
-      add('atenção', L + 'das ' + time(buraco[0]) + ' às ' + time(buraco[1]) + ' nenhum turno está trabalhando (almoços coincidem). Se não for de propósito, deixe o almoço de um turno quando o outro voltar.', [wi], 'almoco');
+      add('atenção', L + 'das ' + time(buraco[0]) + ' às ' + time(buraco[1]) + (buraco.posto ? ' (' + (POST_NAMES[buraco.posto] || buraco.posto) + ')' : '') + ' nenhum turno está trabalhando (almoços coincidem). Se não for de propósito, deixe o almoço de um turno quando o outro voltar.', [wi], 'almoco');
     w.shifts.forEach((s) => {
       const startM = mins(s.start),
         before = mins(s.lunchStart) - startM,
@@ -6900,6 +7120,18 @@ document.addEventListener('change', async (event) => {
     render();
     return;
   }
+  if (t.dataset.porposto) {
+    const on = t.checked;
+    setPorPosto(on);
+    render();
+    toast(
+      on
+        ? 'Turnos por posto ligados em ' + SECTORS[state.selectedSector] + ': cada posto começou com uma cópia dos turnos atuais (ninguém mudou de horário). Ajuste em "Editar turnos deste posto". Os turnos gerais ficaram guardados.'
+        : 'Turnos por posto desligados: voltaram os turnos gerais que estavam guardados. Os turnos de cada posto também ficaram guardados para quando ligar de novo.',
+      true,
+    );
+    return;
+  }
   if (t.dataset.autoflag) {
     const k = t.dataset.autoflag;
     snapDesfazer();
@@ -6968,7 +7200,7 @@ document.addEventListener('change', async (event) => {
     else delete w.almocoLivre;
     if (gap && !gap0)
       toast(
-        'Atenção: das ' + time(gap[0]) + ' às ' + time(gap[1]) + ' fica sem nenhuma colaboradora trabalhando (todos os turnos em almoço ou sem cobertura). O horário foi gravado; se não for isso, ajuste o almoço de outro turno.',
+        'Atenção: das ' + time(gap[0]) + ' às ' + time(gap[1]) + (gap.posto ? ' o posto ' + (POST_NAMES[gap.posto] || gap.posto) : '') + ' fica sem nenhuma colaboradora trabalhando (todos os turnos em almoço ou sem cobertura). O horário foi gravado; se não for isso, ajuste o almoço de outro turno.',
         'aviso',
       );
     render();
@@ -7140,6 +7372,7 @@ document.addEventListener('change', async (event) => {
 document.addEventListener('click', (event) => {
   const wb = event.target.closest('[data-week]'),
     sb = event.target.closest('[data-sort]'),
+    ppb = event.target.closest('[data-pp-edit],[data-pp-add],[data-pp-del],[data-pp-rep],[data-pp-close]'),
     dsb = event.target.closest('[data-dom-sort]'),
     jump = event.target.closest('[data-jump]'),
     tab = event.target.closest('.tab'),
@@ -7161,6 +7394,15 @@ document.addEventListener('click', (event) => {
   }
   if (sb) {
     setSort(sb.dataset.sort);
+    return;
+  }
+  if (ppb) {
+    const d = ppb.dataset;
+    if (d.ppEdit) abrePpModal(d.ppEdit);
+    else if (d.ppAdd) ppAddTurno(d.ppAdd);
+    else if (d.ppDel !== undefined) ppDelTurno(+d.ppDel);
+    else if (d.ppRep) ppReplica(d.ppRep);
+    else fechaPpModal();
     return;
   }
   if (dsb) {
@@ -8408,6 +8650,17 @@ document.addEventListener('keydown', (e) => {
   }
 });
 afterRender.push(renderRegras);
+afterRender.push(() => {
+  if (!ppAberto) return;
+  if (!porPosto() || !postKeys().includes(ppAberto)) return fechaPpModal();
+  const ov = document.getElementById('ppModal'),
+    foco = document.activeElement && ov && ov.contains(document.activeElement) ? [document.activeElement.dataset.shift, document.activeElement.dataset.field] : null;
+  if (ov) ov.innerHTML = ppModalHtml(ppAberto);
+  if (foco && foco[0] !== undefined) {
+    const el = ov.querySelector(`[data-shift="${foco[0]}"][data-field="${foco[1]}"]`);
+    if (el) el.focus();
+  }
+});
 afterRender.push(renderSeguidos);
 /* "Recalcular as semanas": refaz as folgas das 4 semanas do setor aberto com o limite de dias seguidos atual (com Desfazer) */
 document.addEventListener('click', (e) => {

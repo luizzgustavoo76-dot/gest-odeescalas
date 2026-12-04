@@ -944,3 +944,12 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 #sundaySchedule td .shift-pill{vertical-align:middle}
 /* build 219: nomes de turno de domingo compridos (ex.: "Dia inteiro · almoço 11:00 · 07:40") aparecem inteiros */
 #sundaySchedule .tbl-sel{max-width:none;width:auto}
+/* build 225: turnos por posto */
+.pp-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.pp-card h3 small{font-size:12px;font-weight:600;color:#697386;margin-left:6px}
+.pp-card p{font-size:13px;line-height:1.7;margin:6px 0 10px}
+.pp-box{max-width:640px;width:calc(100vw - 32px);max-height:calc(100vh - 40px);overflow:auto}
+.pp-box .pp-cards{display:grid;gap:10px;margin:10px 0}
+.pp-box .fer-card-top{display:flex;justify-content:space-between;align-items:center}
+.pp-toggle b{color:var(--navy)}
+.pp-box .pp-del{min-height:30px;padding:0 10px;font-size:12px}

@@ -728,6 +728,13 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 225 — Turnos por posto (etapa 1)
+- Na aba Turnos, a caixinha **"Turnos por posto"** (por setor, só onde há postos). Ligada: cada posto tem os seus turnos (entrada, almoço, saída), editados na janela "Editar turnos deste posto" (igual à do domingo), com "+ Adicionar turno", "Remover" e "Replicar nas próximas semanas". Valem por semana.
+- Cada pessoa só escolhe entre os turnos do posto dela; trocou de posto, vai para um turno do novo posto. O Gerar não tira ninguém do posto.
+- Almoços: a cascata automática e o alerta amarelo de "fica sem ninguém" passam a ser por posto (postos marcados "Pode ficar sem ninguém" não alertam).
+- Ao ligar, cada posto começa com uma cópia dos turnos atuais (ninguém muda de horário). Os turnos gerais ficam guardados e voltam ao desligar; os por posto também ficam guardados e voltam ao ligar de novo. O domingo não muda.
+- Etapa 2 (depois): rodízio de turnos e Cobertura por hora por posto.
+
 ## Build 224 — 6x1: 7 dias seguidos viram alerta amarelo
 - No 6x1, folgar no domingo, trabalhar a semana e o domingo seguinte e folgar na segunda (7 dias seguidos) não é mais erro: aparece como alerta amarelo (atenção), lembrando o risco de pagamento em dobro (OJ 410 do TST). 8 dias ou mais continuam erro. O Gerar/Corrigir aceitam até 7 no 6x1.
 - No 5x2 nada muda (limite de 5 ou 6 escolhido em Regras).
