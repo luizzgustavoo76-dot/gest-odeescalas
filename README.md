@@ -730,7 +730,7 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 
 ## Build 221 — Folga fixa para quem só folga no domingo
 - No 6x1, quem folga no domingo fica com 0 folga na semana; antes, marcar "Folga fixa" dava erro ("marque primeiro os dias de folga"). Agora o app pergunta se fixa o domingo como folga em todas as semanas e, se sim, tira a pessoa dos domingos em que estava escalada.
-- Quem trabalha no domingo e não tem folga marcada recebe um aviso mais claro.
+- Build 222: a pergunta só aparece quando a pessoa realmente tem 0 folga na semana (6x1 com folga no domingo). No 5x2, sem dia marcado, continua o aviso de marcar os dias primeiro.
 
 ## Build 220 — Almoços coincidentes: alerta amarelo em vez de bloqueio
 - Colocar o almoço de um turno de forma que a loja fique sem ninguém (todos os turnos em almoço) não é mais recusado: o horário fica gravado e aparece um alerta amarelo dizendo de que horas a que horas fica sem ninguém. O app não desfaz depois (nem ao abrir de novo).

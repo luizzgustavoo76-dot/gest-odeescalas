@@ -19,6 +19,6 @@ T('sai do domingo em que estava escalada (semana 3)',await A.evaluate(()=>sector
 T('cadeado 🔒 e caixinha marcada',await A.evaluate(()=>document.querySelector('#scheduleTable input[data-field="folgaFixa"][data-employee="0"]').checked));
 // quem trabalha no domingo e não tem folga marcada continua recebendo o aviso
 await clica(1);await A.waitForTimeout(300);
-T('sem folga nenhuma na semana: aviso claro',await A.evaluate(()=>/não tem nenhuma folga marcada nesta semana/.test(document.getElementById('toast').textContent)&&!roster()[1].folgaFixa));
+T('sem folga nenhuma na semana: aviso claro',await A.evaluate(()=>/marque primeiro os dias de folga/.test(document.getElementById('toast').textContent)&&!roster()[1].folgaFixa));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();
