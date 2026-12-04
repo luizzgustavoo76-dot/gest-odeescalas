@@ -21,7 +21,7 @@ T('ligado: cada posto ganha uma cópia dos turnos (2 por posto)',on.n===2*P.leng
 T('cada pessoa fica num turno do seu posto',on.ok);
 T('ninguém muda de horário ao ligar',JSON.stringify(on.hor)===JSON.stringify(horAntes),JSON.stringify([on.hor,horAntes]));
 T('quantidade de turnos geral some (é por posto)',await A.evaluate(()=>document.getElementById('shiftCount').closest('.setting-block').hidden));
-T('um cartão por posto com "Editar turnos deste posto"',await A.evaluate((n)=>document.querySelectorAll('.pp-card [data-pp-edit]').length===n,P.length));
+T('um cartão por posto com "Editar turnos deste posto"',await A.evaluate((n)=>document.querySelectorAll('.ppt-card [data-pp-edit]').length===n,P.length));
 const F=P.find(p=>p!=='caixa');
 await A.click(`[data-pp-edit="${F}"]`);await A.waitForTimeout(200);
 T('abre a janela do posto',await A.evaluate(()=>!!document.querySelector('#ppModal .pp-box')));

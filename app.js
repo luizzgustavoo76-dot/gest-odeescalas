@@ -1170,7 +1170,13 @@ function avancaCiclo() {
           S = w.shifts.length;
         w.employees.forEach((e, i) => {
           const a = ancora && ancora.employees[i];
-          if (a && e.fixo === undefined && S > 1) e.shift = (a.shift + passo) % S;
+          if (a && e.fixo === undefined && w.shifts.some((x) => x.posto)) {
+            /* build 226: turnos por posto — gira só entre os turnos do posto da pessoa */
+            const g = w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === e.station),
+              ga = ancora.shifts.map((x, q) => q).filter((q) => ancora.shifts[q].posto === e.station),
+              r = Math.max(0, ga.indexOf(a.shift));
+            if (g.length > 1) e.shift = g[(r + passo) % g.length];
+          } else if (a && e.fixo === undefined && S > 1) e.shift = (a.shift + passo) % S;
         });
       });
     }
@@ -1876,7 +1882,7 @@ function turnosPorPostoPanel() {
       .map((p) => {
         const g = grupoPosto(w, p),
           nP = w.employees.filter((e) => e.station === p && !foraSemana(e, state.selectedWeek)).length;
-        return `<div class="shift-card pp-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><p>${g
+        return `<div class="shift-card ppt-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><p>${g
           .map(({ s, i }) => {
             const q = w.employees.filter((e) => e.shift === i).length;
             return `<i class="shift-pill" style="background:${s.color}"></i><b>${escape(s.name)}</b> ${s.start}–${s.end} · almoço ${s.lunchStart} · <small>${q} pessoa${q === 1 ? '' : 's'}</small>`;
@@ -4076,7 +4082,7 @@ function postShiftsCustom(k) {
 function autoShiftCounts(k, w) {
   /* o cedo/tarde automático distribuído pelos turnos (1º, 2º…) em sequência */
   const c = postCfg()[k],
-    ix = periodIdx(w),
+    ix = periodIdx(w, k),
     out = w.shifts.map(() => 0);
   [
     ['cedo', c.cedo],
@@ -4090,6 +4096,11 @@ function shiftCounts(k, w) {
   /* posto sem ninguém na semana: tudo zerado, mesmo que haja valores guardados */
   if (!w.employees.some((e) => e.station === k)) return w.shifts.map(() => 0);
   const cu = postShiftsCustom(k);
+  if (cu && w.shifts.some((s) => s.posto)) {
+    /* turnos por posto: as vagas guardadas (1º, 2º…) valem para os turnos do próprio posto */
+    const g = w.shifts.map((s, i) => i).filter((i) => w.shifts[i].posto === k);
+    return w.shifts.map((_, i) => (g.includes(i) ? Math.max(0, Math.floor(+cu[g.indexOf(i)]) || 0) : 0));
+  }
   return w.shifts.map((_, i) => (cu ? Math.max(0, Math.floor(+cu[i]) || 0) : autoShiftCounts(k, w)[i]));
 }
 function setPostShift(k, i, v) {
@@ -4098,7 +4109,8 @@ function setPostShift(k, i, v) {
   s.postShifts = s.postShifts || {};
   const cur = postShiftsCustom(k) ? shiftCounts(k, w) : autoShiftCounts(k, w);
   cur[i] = Math.min(30, Math.max(0, Math.floor(+v) || 0));
-  s.postShifts[k] = cur;
+  /* turnos por posto: guarda as vagas na ordem dos turnos do próprio posto (1º, 2º…) */
+  s.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => cur[q]) : cur;
 }
 /* reparte as vagas escolhidas entre as M pessoas do posto (maior resto), mantendo a proporção entre os turnos */
 function scaleCounts(counts, M) {
@@ -4118,9 +4130,10 @@ function scaleCounts(counts, M) {
     });
   return out;
 }
-function periodIdx(w) {
+function periodIdx(w, k) {
+  /* build 226: com turnos por posto, o cedo/tarde de um posto olha só os turnos dele */
   const early = mins(state.settings.earlyBefore || '09:00'),
-    all = w.shifts.map((s, i) => i);
+    all = w.shifts.map((s, i) => i).filter((i) => !k || !w.shifts.some((x) => x.posto) || w.shifts[i].posto === k);
   return {
     cedo: all.filter((i) => mins(w.shifts[i].start) < early),
     tarde: all.filter((i) => mins(w.shifts[i].start) >= early),
@@ -4316,7 +4329,7 @@ function applyPostPlan(silent, ext) {
       if (!pessoas.length) return true;
       const atual = W0.shifts.map((_, i) => pessoas.filter((e) => e.shift === i).length);
       if (postShiftsCustom(k)) return scaleCounts(shiftCounts(k, W0), pessoas.length).every((n, i) => n === atual[i]);
-      const cedo = pessoas.filter((e) => ixA.cedo.includes(e.shift)).length,
+      const cedo = pessoas.filter((e) => periodIdx(W0, k).cedo.includes(e.shift)).length,
         c = postCfg()[k],
         M = pessoas.length,
         alvo = c.tarde === 0 ? M : c.cedo === 0 ? 0 : Math.min(M - 1, Math.max(1, Math.round((M * c.cedo) / (c.cedo + c.tarde))));
@@ -4328,10 +4341,16 @@ function applyPostPlan(silent, ext) {
   postKeys().forEach((k) => (ancMantida[k] = mantemAnc(k)));
   weeks.forEach((w, wi) => {
     if (w.realizada || w.travada) return;
-    const ix = periodIdx(w),
-      cnt = { cedo: 0, tarde: 0 };
+    const ixG = periodIdx(w),
+      cntG = { cedo: 0, tarde: 0 };
     postKeys().forEach((k) => {
       if (wi <= anc && ancMantida[k]) return;
+      /* build 226: turnos por posto — rodízio só entre os turnos do próprio posto */
+      const pp = w.shifts.some((s) => s.posto),
+        ix = pp ? periodIdx(w, k) : ixG,
+        cnt = pp ? { cedo: 0, tarde: 0 } : cntG,
+        ixA = periodIdx(W0, pp ? k : undefined),
+        seg = pp ? (w.shifts.map((s, i) => i).filter((i) => w.shifts[i].posto === k)[1] ?? -1) : 1;
       const ordena = (lista) => (ancMantida[k] && wi > anc ? ordAnc(lista, postShiftsCustom(k) ? (a) => a.shift : (a) => (ixA.cedo.includes(a.shift) ? 0 : 1)) : lista);
       if (postShiftsCustom(k)) {
         const allP = w.employees.filter((e) => e.station === k && !foraSemana(e, wi)).sort((a, b) => a.id - b.id),
@@ -4362,8 +4381,8 @@ function applyPostPlan(silent, ext) {
             if (o) [a.sh, o.sh] = [o.sh, a.sh];
           }
         });
-        if (w.shifts.length > 1 && counts[1] > 0)
-          voltaNoSegundo(w, wi, assign, (b) => b.sh === 1, (b) => (b.sh = 1), (o, a) => (o.sh = a.sh));
+        if (seg >= 0 && counts[seg] > 0)
+          voltaNoSegundo(w, wi, assign, (b) => b.sh === seg, (b) => (b.sh = seg), (o, a) => (o.sh = a.sh));
         assign.forEach((a) => (a.e.shift = a.sh));
         return;
       }
@@ -4417,8 +4436,8 @@ function applyPostPlan(silent, ext) {
         if (list.length) a.e.shift = list[cnt[a.per]++ % list.length];
       });
       /* sem regra por turno: quem volta de férias/atestado vai para o 2º turno, trocando com alguém que estava nele */
-      if (w.shifts.length > 1)
-        voltaNoSegundo(w, wi, assign, (b) => b.e.shift === 1, (b) => (b.e.shift = 1), (o, a) => (o.e.shift = a.e.shift));
+      if (seg >= 0 && seg < w.shifts.length)
+        voltaNoSegundo(w, wi, assign, (b) => b.e.shift === seg, (b) => (b.e.shift = seg), (o, a) => (o.e.shift = a.e.shift));
     });
   });
   if (!silent && hasPdv()) weeks.forEach((w, wi) => assignPdvs(w, wi, true));
@@ -4476,7 +4495,7 @@ function postsPanel() {
         return `<div class="pp-card${vazio ? ' vazio' : ''}"><div class="pp-head"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${aviso}${fora ? ' · ' + fora + ' de férias/atestado' : ''}</small></div>${w.shifts
           .map(
             (sh, i) =>
-              `<label class="pp-row"><span>${escape(sh.name)} <small>${horarioTurno(sh)}</small></span><input type="number" min="0" max="30" data-pshift="${i}" data-ppost="${k}" value="${cnt[k][i]}" ${vazio ? 'disabled title="Nenhuma colaboradora neste posto"' : ''} aria-label="${POST_NAMES[k]} no ${escape(sh.name)}" /></label>`,
+              sh.posto && sh.posto !== k ? '' : `<label class="pp-row"><span>${escape(sh.name)} <small>${horarioTurno(sh)}</small></span><input type="number" min="0" max="30" data-pshift="${i}" data-ppost="${k}" value="${cnt[k][i]}" ${vazio ? 'disabled title="Nenhuma colaboradora neste posto"' : ''} aria-label="${POST_NAMES[k]} no ${escape(sh.name)}" /></label>`,
           )
           .join('')}</div>`;
       })

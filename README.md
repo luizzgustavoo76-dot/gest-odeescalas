@@ -728,6 +728,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 226 — Turnos por posto (etapa 2): rodízio por posto
+- Com "Turnos por posto" ligado, o rodízio de turnos (Aplicar rodízio, Gerar, ciclo novo) gira cada pessoa só entre os turnos do próprio posto, nas 4 semanas.
+- No painel "Rodízio de turnos dos postos", cada posto mostra só os turnos dele para escolher as vagas (1º, 2º…), e as vagas ficam guardadas na ordem dos turnos do posto. O automático cedo/tarde também olha só os turnos do posto.
+- A "Cobertura por hora" com o filtro do posto usa os horários dos turnos daquele posto.
+
 ## Build 225 — Turnos por posto (etapa 1)
 - Na aba Turnos, a caixinha **"Turnos por posto"** (por setor, só onde há postos). Ligada: cada posto tem os seus turnos (entrada, almoço, saída), editados na janela "Editar turnos deste posto" (igual à do domingo), com "+ Adicionar turno", "Remover" e "Replicar nas próximas semanas". Valem por semana.
 - Cada pessoa só escolhe entre os turnos do posto dela; trocou de posto, vai para um turno do novo posto. O Gerar não tira ninguém do posto.
