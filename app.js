@@ -8405,7 +8405,7 @@ function textoWhats() {
   w.shifts.forEach((s, si) => {
     const grupo = w.employees.filter((e) => e.shift === si && !foraSemana(e));
     if (!grupo.length) return;
-    linhas.push('', '*' + s.name + '* · ' + s.start + ' às ' + s.end + ' (almoço ' + s.lunchStart + '–' + s.lunchEnd + ')');
+    linhas.push('', '*' + (s.posto ? (POST_NAMES[s.posto] || s.posto) + ' · ' : '') + s.name + '* · ' + s.start + ' às ' + s.end + ' (almoço ' + s.lunchStart + '–' + s.lunchEnd + ')');
     grupo.forEach((e) => {
       const posto = hasPosts() ? ' (' + stationText(e) + ')' : '';
       linhas.push('• ' + e.name + (e.fixo !== undefined ? ' 🔒' : '') + posto + ' — folgas: ' + offText(e));

@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 227 — WhatsApp com o posto no nome do turno
+- Com "Turnos por posto" ligado, o texto do WhatsApp mostra "Operadora Caixa · 1º turno", "Fiscal · 1º turno"… (antes aparecia só "1º turno" repetido para cada posto).
+
 ## Build 226 — Turnos por posto (etapa 2): rodízio por posto
 - Com "Turnos por posto" ligado, o rodízio de turnos (Aplicar rodízio, Gerar, ciclo novo) gira cada pessoa só entre os turnos do próprio posto, nas 4 semanas.
 - No painel "Rodízio de turnos dos postos", cada posto mostra só os turnos dele para escolher as vagas (1º, 2º…), e as vagas ficam guardadas na ordem dos turnos do posto. O automático cedo/tarde também olha só os turnos do posto.

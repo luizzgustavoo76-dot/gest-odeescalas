@@ -69,5 +69,6 @@ await A.evaluate((F)=>{const w=week();w.employees[0].station=F;roster()[0].stati
 T('trocou de posto: vai para um turno do novo posto',await A.evaluate((F)=>week().shifts[week().employees[0].shift].posto===F,F));
 // impressão e WhatsApp sem erro
 await A.evaluate(async()=>{await buildPrintHtml(false);textoWhats()});
+T('WhatsApp mostra o posto junto do turno',await A.evaluate(()=>textoWhats().split('\n').filter(l=>/º turno\*/.test(l)).every(l=>/\* ?[^*]+ · \d+º turno\*/.test(l)||/^\*[A-ZÀ-ú][^*]* · \dº turno\*/.test(l))));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();
