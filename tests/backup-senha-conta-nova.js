@@ -34,7 +34,7 @@ const nome=dl.suggestedFilename();const caminho=require('os').tmpdir()+'/bk.json
 T('baixou backup .json',/^backup-bom-dia_\d{2}-\d{2}-\d{4}-a-\d{2}-\d{2}-\d{4}_salvo-\d{2}-\d{2}-\d{4}_\d{2}h\d{2}\.json$/.test(nome)&&bk.sistema==='bom-dia-gestao-escalas'&&bk.escalas.length>0,nome+' · '+bk.escalas.length+' linhas');
 T('mensagem de backup gerado',/Backup gerado/.test(await A.textContent('#admMsg')));
 const [dc]=await Promise.all([A.waitForEvent('download'),A.click('#bkConta')]);const nc=dc.suggestedFilename();const per=await A.evaluate(()=>periodoArquivo(state.baseMonday));
-T('backup da conta traz o período do ciclo no nome',nc.startsWith('escala-bom-dia_'+per+'_salvo-')&&/^\d{2}-\d{2}-\d{4}-a-\d{2}-\d{2}-\d{4}$/.test(per),nc);
+T('backup da conta traz o período do ciclo no nome',nc.startsWith('backup-bom-dia_'+per+'_salvo-')&&/^\d{2}-\d{2}-\d{4}-a-\d{2}-\d{2}-\d{4}$/.test(per),nc);
 await A.setInputFiles('#bkArq',caminho);await A.waitForTimeout(300);
 T('pede confirmação antes de restaurar',await A.evaluate(()=>!!document.getElementById('bkOk')));
 await A.click('#bkOk');await A.waitForTimeout(500);

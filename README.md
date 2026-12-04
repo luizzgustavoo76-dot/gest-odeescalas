@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 230 — Backup da própria conta para qualquer gerente
+- No menu do usuário (toque no nome, no topo) há "💾 Baixar backup da minha conta": baixa um arquivo .json com todas as escalas e configurações da conta para a pasta Downloads do computador ou celular. Nome: backup-bom-dia_<nome>_<período>_salvo-<data>.json.
+- Restaurar continua só pelo administrador (Painel ADM → Backup → Restaurar).
+
 ## Build 229 — Turnos por posto lado a lado e no mesmo padrão dos outros balões
 - Aba **Turnos** com turnos por posto: os quadros dos postos ficam **lado a lado** (ocupam a largura toda), em vez de um embaixo do outro. Cada turno numa linha, com o número de pessoas à direita (não quebra no celular).
 - Botão **"✎ Editar turnos"** arredondado; "Replicar turnos nas outras semanas" também arredondado.

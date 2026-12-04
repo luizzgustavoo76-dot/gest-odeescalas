@@ -1285,7 +1285,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 /* backup em arquivo */
-function exportBackup() {
+function exportBackup(nome) {
   state.lastBackup = new Date().toISOString();
   save();
   const data = {
@@ -1297,13 +1297,19 @@ function exportBackup() {
     blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
     a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'escala-bom-dia_' + periodoArquivo(state.baseMonday) + '_salvo-' + iso(new Date()).split('-').reverse().join('-') + '.json';
+  const quem = String(nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  a.download = 'backup-bom-dia' + (quem ? '_' + quem : '') + '_' + periodoArquivo(state.baseMonday) + '_salvo-' + iso(new Date()).split('-').reverse().join('-') + '.json';
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   render();
-  toast('Backup exportado. Guarde o arquivo em local seguro (nuvem ou pen drive).', true);
+  toast('Backup salvo na pasta Downloads deste aparelho (' + a.download + '). Ele tem todas as escalas desta conta. Guarde uma cópia em local seguro (pen drive ou nuvem). Para restaurar, fale com o administrador.', true);
 }
 function importBackup(file) {
   const rd = new FileReader();
