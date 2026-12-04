@@ -24,7 +24,7 @@ T('marcar 6 desmarca a de 5',await A.evaluate(()=>maxSeguidos()===6&&document.qu
 await A.evaluate(()=>{const c=document.querySelector('[data-max-seg="6"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
 T('desmarcar as duas volta para o padrão (5)',await A.evaluate(()=>maxSeguidos()===5&&document.querySelector('[data-max-seg="5"]').checked));
 await A.evaluate(()=>{sector().weeks.forEach(w=>w.model='6x1');render()});await A.waitForTimeout(200);
-T('build 223: setor em 6x1 fica com limite 6 e o quadro some (a regra é só do 5x2)',await A.evaluate(()=>maxSeguidos()===6&&document.getElementById('seguidosPanel').innerHTML===''&&getComputedStyle(document.getElementById('seguidosPanel')).display==='none'));
+T('build 224: setor em 6x1 fica com limite 7 e o quadro some (a regra é só do 5x2)',await A.evaluate(()=>maxSeguidos()===7&&document.getElementById('seguidosPanel').innerHTML===''&&getComputedStyle(document.getElementById('seguidosPanel')).display==='none'));
 await A.evaluate(()=>{sector().weeks.forEach(w=>w.model='5x2');render()});await A.waitForTimeout(200);
 T('voltando ao 5x2 o quadro aparece de novo',await A.evaluate(()=>/Dias seguidos de trabalho/.test(document.getElementById('seguidosPanel').innerHTML)&&/só para os setores em <b>5x2<\/b>/.test(document.getElementById('seguidosPanel').innerHTML)));
 await A.evaluate(()=>{sector().weeks.forEach(w=>w.model='6x1');render()});await A.waitForTimeout(200);

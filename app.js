@@ -6641,9 +6641,22 @@ function compliance() {
             '); ' +
             (maxSeguidos() === 5
               ? 'regra da loja: no máximo 5 dias seguidos (o 6º dia é folga).'
-              : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
+              : maxSeguidos() === 7
+                ? 'no 6x1, no máximo 7 dias seguidos (ex.: folga no domingo, trabalha a semana e o domingo seguinte, folga na segunda).'
+                : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
           ws,
           'sequencia:' + i,
+        );
+      } else if ((!v || di === seq.length - 1) && run === 7 && setor6x1()) {
+        /* build 224: no 6x1 os 7 dias seguidos (folga no domingo → trabalha a semana e o domingo seguinte → folga na segunda) não são erro,
+           mas ficam como alerta amarelo: o TST (OJ 410) manda pagar em dobro a folga dada depois do 7º dia seguido */
+        const endDay = v ? di : di - 1,
+          ws = [];
+        for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);
+        add(
+          'atenção',
+          name + ': 7 dias seguidos de trabalho (semanas ' + (ws[0] + 1) + (ws.length > 1 ? ' a ' + (ws[ws.length - 1] + 1) : '') + (startDay < 0 ? ', contando o fim do ciclo anterior' : '') + '). Permitido no 6x1, mas há risco de a folga ser cobrada em dobro (OJ 410 do TST): se der, folgue antes do domingo trabalhado.',
+          ws,
         );
       }
       if (!v) run = 0;
@@ -8221,7 +8234,7 @@ function renderRegras() {
 function renderSeguidos() {
   const el = document.getElementById('seguidosPanel');
   if (!el) return;
-  /* build 223: a escolha de dias seguidos é só do 5x2 — no setor em 6x1 o quadro some (lá vale o limite da lei: 6 dias, o 7º é folga) */
+  /* build 223/224: a escolha de dias seguidos é só do 5x2 — no setor em 6x1 o quadro some (lá o limite é 7 dias seguidos) */
   if (setor6x1()) {
     el.innerHTML = '';
     return;
@@ -8231,7 +8244,7 @@ function renderSeguidos() {
     nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
   el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
     `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
-    `<p class="helper">Vale só para os setores em <b>5x2</b>: erros, Corrigir, Completar e ciclo novo. No 6x1 o limite é sempre o da lei (6 dias). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
+    `<p class="helper">Vale só para os setores em <b>5x2</b>: erros, Corrigir, Completar e ciclo novo. No 6x1 o limite é 7 dias seguidos (folga no domingo e, na semana seguinte, na segunda). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
 /* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher).
    No setor em 6x1 o limite é sempre 6: com 1 folga por semana não dá para folgar a cada 5 dias. */
@@ -8242,8 +8255,11 @@ function setor6x1() {
   const s = sector();
   return !!(s && s.weeks && s.weeks.some((w) => w && w.model === '6x1'));
 }
+/* build 224: no 6x1 o limite é 7 dias seguidos — folga no domingo, trabalha a semana, trabalha o domingo seguinte e folga na segunda
+   (pedido da gerência em 04/12/2026; fica como alerta amarelo por causa da OJ 410 do TST). No 5x2 continua a escolha da Regras (5 ou 6). */
 function maxSeguidos() {
-  return escolhaSeguidos() === 6 || setor6x1() ? 6 : 5;
+  if (setor6x1()) return 7;
+  return escolhaSeguidos() === 6 ? 6 : 5;
 }
 function regraDoSetor(s = state.selectedSector) {
   state.settings.rules = state.settings.rules || {};

@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 224 — 6x1: 7 dias seguidos viram alerta amarelo
+- No 6x1, folgar no domingo, trabalhar a semana e o domingo seguinte e folgar na segunda (7 dias seguidos) não é mais erro: aparece como alerta amarelo (atenção), lembrando o risco de pagamento em dobro (OJ 410 do TST). 8 dias ou mais continuam erro. O Gerar/Corrigir aceitam até 7 no 6x1.
+- No 5x2 nada muda (limite de 5 ou 6 escolhido em Regras).
+
 ## Build 223 — "Dias seguidos de trabalho" só no 5x2
 - O quadro "Dias seguidos de trabalho" (Regras) só aparece quando o setor está em 5x2, e a escolha (até 5 ou até 6 dias) só vale para o 5x2. No 6x1 o quadro some e vale o limite da lei (6 dias, o 7º é folga).
 
