@@ -953,3 +953,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pp-box .fer-card-top{display:flex;justify-content:space-between;align-items:center}
 .pp-toggle b{color:var(--navy)}
 .pp-box .pp-del{min-height:30px;padding:0 10px;font-size:12px}
+/* build 228: janela dos turnos do posto no iPhone — título do campo sempre em cima e campos do mesmo tamanho */
+.pp-box .time-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.pp-box .time-grid label{display:grid;gap:4px;align-content:start;min-width:0}
+.pp-box .time-grid input[type=time]{display:block;-webkit-appearance:none;appearance:none;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px;text-align:center}

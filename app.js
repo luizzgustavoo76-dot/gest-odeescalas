@@ -2023,7 +2023,9 @@ function renderCoverage() {
   document.getElementById('coverageCards').innerHTML = week()
     .shifts.map((s, i) => {
       const n = week().employees.filter((e) => e.shift === i && !foraSemana(e)).length;
-      return `<div class="coverage-card"><strong><i class="shift-pill" style="background:${s.color}"></i>${escape(s.name)}</strong><span>${s.start}–${s.end} · ${n} colaboradora${n === 1 ? '' : 's'}</span></div>`;
+      /* turnos por posto: mostra o posto no nome e esconde turno de posto sem ninguém */
+      if (s.posto && !n) return '';
+      return `<div class="coverage-card"><strong><i class="shift-pill" style="background:${s.color}"></i>${s.posto ? escape(POST_NAMES[s.posto] || s.posto) + ' · ' : ''}${escape(s.name)}</strong><span>${s.start}–${s.end} · ${n} colaboradora${n === 1 ? '' : 's'}</span></div>`;
     })
     .join('');
 }

@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 228 — Turnos por posto: resumo com o posto e janela no iPhone
+- No resumo de turnos (cartões "Nº turno · horário · N colaboradoras"), com turnos por posto aparece o posto no nome ("Pacote · 2º turno") e somem os turnos de posto sem ninguém naquela semana.
+- Na janela "Turnos de <posto>", no iPhone, o nome de cada campo fica em cima e os campos têm o mesmo tamanho.
+
 ## Build 227 — WhatsApp com o posto no nome do turno
 - Com "Turnos por posto" ligado, o texto do WhatsApp mostra "Operadora Caixa · 1º turno", "Fiscal · 1º turno"… (antes aparecia só "1º turno" repetido para cada posto).
 
