@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 221 — Folga fixa para quem só folga no domingo
+- No 6x1, quem folga no domingo fica com 0 folga na semana; antes, marcar "Folga fixa" dava erro ("marque primeiro os dias de folga"). Agora o app pergunta se fixa o domingo como folga em todas as semanas e, se sim, tira a pessoa dos domingos em que estava escalada.
+- Quem trabalha no domingo e não tem folga marcada recebe um aviso mais claro.
+
 ## Build 220 — Almoços coincidentes: alerta amarelo em vez de bloqueio
 - Colocar o almoço de um turno de forma que a loja fique sem ninguém (todos os turnos em almoço) não é mais recusado: o horário fica gravado e aparece um alerta amarelo dizendo de que horas a que horas fica sem ninguém. O app não desfaz depois (nem ao abrir de novo).
 - O almoço do 2º turno não é mais empurrado para depois da volta do 1º.

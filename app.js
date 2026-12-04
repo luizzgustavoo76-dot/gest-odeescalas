@@ -7025,9 +7025,29 @@ document.addEventListener('change', async (event) => {
     if (f === 'folgaFixa') {
       const rr = roster()[+t.dataset.employee],
         dias = e.offDays.filter((d) => !closedDay(d, state.selectedWeek));
+      /* build 221: quem só folga no domingo (0 folga na semana, ex.: 6x1 com folga no domingo) pode fixar o domingo */
+      if (t.checked && !dias.length && !e.sundayWork) {
+        const esc = await askEscolha(formataNome(e.name) + ' não tem folga na semana: a folga dela é o domingo.\n\nFixar o domingo como folga em todas as semanas? (aí ela não trabalha em nenhum domingo e o gerador não coloca no domingo)', [['sim', 'Sim: folga fixa no domingo']]);
+        if (esc !== 'sim') {
+          t.checked = false;
+          return;
+        }
+        rr.folgaFixa = ['domingo'];
+        let tirados = 0;
+        sector().weeks.forEach((w, k) => {
+          const x = w.employees[+t.dataset.employee];
+          if (x && x.sundayWork && !(w.realizada && semanaReal(k))) {
+            x.sundayWork = false;
+            tirados++;
+          }
+        });
+        render();
+        toast('Folga de ' + e.name + ' fixada no domingo em todas as semanas.' + (tirados ? ' Saiu de ' + tirados + ' domingo(s) em que estava escalada: confira se o domingo ficou com o mínimo do posto.' : ''), true);
+        return;
+      }
       if (t.checked && !dias.length) {
         t.checked = false;
-        toast('Erro: marque primeiro os dias de folga de ' + e.name + '; depois ative "Folga fixa" para travá-los em todas as semanas.');
+        toast('Erro: ' + e.name + ' não tem nenhuma folga marcada nesta semana (trabalha também no domingo). Marque primeiro o dia de folga; depois ative "Folga fixa" para travá-lo em todas as semanas.');
         return;
       }
       let comDom = false;
