@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 231 — Turnos por posto: análise de folgas e demais telas só com os turnos do posto
+- "Folgas por dia, posto e turno" e "Pessoas por posto e turno": com turnos por posto, cada posto lista só os turnos dele (antes repetia os turnos de todos os postos com o nome do posto).
+- "Pontos de atenção" mostra o posto junto do turno; a pergunta de volta de férias/atestado só oferece turnos do posto da pessoa; colaboradora nova entra num turno do próprio posto; o +/− de turno do modo ajuste troca só entre turnos do posto.
+
 ## Build 230 — Backup da própria conta para qualquer gerente
 - No menu do usuário (toque no nome, no topo) há "💾 Baixar backup da minha conta": baixa um arquivo .json com todas as escalas e configurações da conta para a pasta Downloads do computador ou celular. Nome: backup-bom-dia_<nome>_<período>_salvo-<data>.json.
 - Restaurar continua só pelo administrador (Painel ADM → Backup → Restaurar).

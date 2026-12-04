@@ -4242,7 +4242,7 @@ async function perguntaRetornos() {
           ' (semana ' +
           (r.wi + 1) +
           ').\n\nEm qual turno ela entra? Ela troca de lugar com alguém desse turno no mesmo posto. Vale para as semanas seguintes até a próxima troca do rodízio.',
-        w.shifts.map((s, k) => [String(k), s.name + ' (' + horarioTurno(s) + ')' + (k === atual ? ' — atual' : '')]),
+        w.shifts.map((s, k) => [String(k), s.name + ' (' + horarioTurno(s) + ')' + (k === atual ? ' — atual' : '')]).filter(([k]) => !w.shifts[+k].posto || w.shifts[+k].posto === w.employees[r.i].station),
       );
       if (esc === null) continue;
       const alvo = Number(esc);
@@ -5402,7 +5402,8 @@ function renderOffAnalysis() {
   const unified = posts.length
     ? posts
         .map((q) => {
-          const rows = w.shifts.map((s, i) => linhaTurno(q.mem.filter((e) => e.shift === i), s, i, escape(POST_NAMES[q.k]), 'pt:' + q.k + ':' + i)).join('');
+          /* turnos por posto: o quadro do posto só lista os turnos dele */
+          const rows = w.shifts.map((s, i) => (s.posto && s.posto !== q.k ? '' : linhaTurno(q.mem.filter((e) => e.shift === i), s, i, escape(POST_NAMES[q.k]), 'pt:' + q.k + ':' + i))).join('');
           const tot = `<tr class="oa-subtotal"><th class="oa-row">${escape(POST_NAMES[q.k])} · todos os turnos<small>${q.mem.length} colab.</small></th>${DAYS.map((d) => cell(q.mem, d, modoAjuste ? null : grpAttrs('p:' + q.k, d))).join('')}</tr>`;
           return `<tr class="oa-grp"><th colspan="8">${escape(POST_NAMES[q.k])}</th></tr>` + rows + tot;
         })
@@ -5461,7 +5462,7 @@ function renderOffAnalysis() {
       low = DAYS.filter(
         (d) => !closed(d) && d[0] !== 'domingo' && mem.length && mem.filter((e) => works(e, d)).length <= 1,
       ).map((d) => d[0]);
-    if (low.length) obs.push(`${escape(s.name)} fica com 1 ou nenhuma pessoa em: ${low.join(', ')}.`);
+    if (low.length) obs.push(`${s.posto ? escape(POST_NAMES[s.posto] || s.posto) + ' · ' : ''}${escape(s.name)} fica com 1 ou nenhuma pessoa em: ${low.join(', ')}.`);
   });
   const perPerson = emps.filter((e) => !ausSemana(e, wi) && (w.model === '5x2' ? effOff(e, wi).length !== 2 : effOff(e, wi).length < 1)).length;
   if (perPerson) obs.push(`${perPerson} colaboradora(s) sem a quantidade de folgas do modelo ${w.model}.`);
@@ -5498,8 +5499,22 @@ function renderOffAnalysis() {
   ${modoAjuste ? '<p class="oa-dica">Modo ajuste: em "Folgas por dia, posto e turno" o <b>+</b> e o <b>−</b> mudam livremente quantas pessoas folgam em cada dia (ex.: 2 na segunda no 1º turno e 4 no 2º). Nada muda na escala até você clicar em <b>Aplicar</b>; enquanto isso, os erros aparecem em vermelho logo acima da tabela. Em "Pessoas por posto e turno" o + e − continuam aplicando na hora e refazem o rodízio das 4 semanas.</p>' : ''}
   <div class="oa-obs"><h3>Pontos de atenção</h3><ul>${obs.map((o) => '<li>' + o + '</li>').join('')}</ul></div>
   <h3 class="oa-title">Folgas por dia, posto e turno</h3>${modoAjuste ? rascPainel() : ''}<div class="table-wrap"><table class="oa-table oa-unif"><thead><tr>${dayHead}</tr></thead><tbody>${movRow}${unified}${totalRow}</tbody></table></div>
-  ${posts.length ? `<h3 class="oa-title">Pessoas por posto e turno</h3><div class="table-wrap"><table class="oa-table oa-turnos"><thead><tr><th></th>${w.shifts.map((s) => `<th>${escape(s.name)}<small>${horarioTurno(s)}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>${posts.map((q) => `<tr><th class="oa-row">${POST_NAMES[q.k]}<small>${q.mem.length} colab.</small></th>${w.shifts.map((s, i) => { const n = q.mem.filter((e) => e.shift === i).length; const rg = postShiftsCustom(q.k); return `<td class="oa-${n ? 'ok' : 'warn'}"><b>${n}</b>${rg ? `<small>regra do rodízio: ${Math.floor(+rg[i]) || 0}</small>` : ''}${q.k === 'caixa' && hasPdv() ? `<small>máx. ${activePdvs(w).length} (PDVs)</small>` : ''}${modoAjuste ? ctlBtns(`data-oa="turno" data-post="${q.k}" data-turno="${i}"`) : ''}</td>`; }).join('')}<td><b>${q.mem.length}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${posts.length && w.shifts.some((s) => s.posto) ? pessoasPorPostoTurno(w, posts) : ''}${posts.length && !w.shifts.some((s) => s.posto) ? `<h3 class="oa-title">Pessoas por posto e turno</h3><div class="table-wrap"><table class="oa-table oa-turnos"><thead><tr><th></th>${w.shifts.map((s) => `<th>${escape(s.name)}<small>${horarioTurno(s)}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>${posts.map((q) => `<tr><th class="oa-row">${POST_NAMES[q.k]}<small>${q.mem.length} colab.</small></th>${w.shifts.map((s, i) => { const n = q.mem.filter((e) => e.shift === i).length; const rg = postShiftsCustom(q.k); return `<td class="oa-${n ? 'ok' : 'warn'}"><b>${n}</b>${rg ? `<small>regra do rodízio: ${Math.floor(+rg[i]) || 0}</small>` : ''}${q.k === 'caixa' && hasPdv() ? `<small>máx. ${activePdvs(w).length} (PDVs)</small>` : ''}${modoAjuste ? ctlBtns(`data-oa="turno" data-post="${q.k}" data-turno="${i}"`) : ''}</td>`; }).join('')}<td><b>${q.mem.length}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
   <h3 class="oa-title">Quem está de folga em cada dia</h3><div class="table-wrap"><table class="oa-table oa-who"><tbody>${whoRows}</tbody></table></div>`;
+}
+/* turnos por posto: tabela "Pessoas por posto e turno" com uma linha por posto e só os turnos dele */
+function pessoasPorPostoTurno(w, posts) {
+  return `<h3 class="oa-title">Pessoas por posto e turno</h3><div class="table-wrap"><table class="oa-table oa-turnos"><tbody>${posts
+    .map((q) => {
+      const g = w.shifts.map((s, i) => ({ s, i })).filter((x) => x.s.posto === q.k);
+      return `<tr><th class="oa-row">${POST_NAMES[q.k]}<small>${q.mem.length} colab.</small></th>${g
+        .map(({ s, i }) => {
+          const n = q.mem.filter((e) => e.shift === i).length;
+          return `<td class="oa-${n ? 'ok' : 'warn'}"><small>${escape(s.name)} · ${horarioTurno(s)}</small><b>${n}</b></td>`;
+        })
+        .join('')}</tr>`;
+    })
+    .join('')}</tbody></table></div>`;
 }
 function loadInfo() {
   const row = (m) =>
@@ -8249,7 +8264,7 @@ function addEmployee(station, nameIn) {
   /* turno: o que tiver menos gente do mesmo posto */
   weeks.forEach((w) => {
     const e = w.employees[n],
-      c = w.shifts.map((_, i) => w.employees.filter((x) => x !== e && x.station === e.station && x.shift === i).length);
+      c = w.shifts.map((sh, i) => (sh.posto && sh.posto !== e.station ? Infinity : w.employees.filter((x) => x !== e && x.station === e.station && x.shift === i).length));
     e.shift = c.indexOf(Math.min(...c));
   });
   weeks.forEach((w) => balanceOffs(w, true));
@@ -8864,19 +8879,20 @@ function moveTurno(k, i, delta) {
   const w = week(),
     wi0 = state.selectedWeek,
     regra = postShiftsCustom(k),
-    cur = regra ? w.shifts.map((_, j) => Math.max(0, Math.floor(+regra[j]) || 0)) : w.shifts.map((_, j) => w.employees.filter((e) => e.station === k && e.shift === j && !foraSemana(e, wi0)).length),
+    cur = regra ? shiftCounts(k, w) : w.shifts.map((_, j) => w.employees.filter((e) => e.station === k && e.shift === j && !foraSemana(e, wi0)).length),
     lim = k === 'caixa' && hasPdv() ? activePdvs(w).length : 99,
     nome = (j) => w.shifts[j].name;
   let j;
   if (delta > 0) {
     if (cur[i] + 1 > lim)
       return toast('Erro: o ' + nome(i) + ' já tem ' + cur[i] + ' operadora' + (cur[i] === 1 ? '' : 's') + ' e só há ' + lim + ' PDV' + (lim === 1 ? '' : 's') + ' em uso: não cabe mais 1.');
-    const outros = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n > 0).sort((a, b) => b[0] - a[0]);
+    const doPosto = (x) => !w.shifts[x].posto || w.shifts[x].posto === k,
+      outros = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n > 0 && doPosto(x)).sort((a, b) => b[0] - a[0]);
     if (!outros.length) return toast('Erro: ' + (POST_NAMES[k] || k) + ' não tem ninguém em outro turno para passar para o ' + nome(i) + '.');
     j = outros[0][1];
   } else {
     if (cur[i] < 1) return toast('Erro: o ' + nome(i) + ' não tem ninguém de ' + (POST_NAMES[k] || k) + ' para tirar.');
-    const dest = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n + 1 <= lim).sort((a, b) => a[0] - b[0]);
+    const dest = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n + 1 <= lim && (!w.shifts[x].posto || w.shifts[x].posto === k)).sort((a, b) => a[0] - b[0]);
     if (!dest.length) return toast('Erro: nenhum outro turno comporta mais 1 pessoa de ' + (POST_NAMES[k] || k) + ' (limite de ' + lim + ' por turno).');
     j = dest[0][1];
   }
@@ -8888,7 +8904,7 @@ function moveTurno(k, i, delta) {
       () => {
         const s = sector();
         s.postShifts = s.postShifts || {};
-        s.postShifts[k] = novo;
+        s.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => novo[q]) : novo;
         const r = applyPostPlan(true);
         if (r === false) return { erro: 'não foi possível refazer o rodízio.' };
         sector().weeks.forEach((x, wi) => {
