@@ -8221,14 +8221,17 @@ function renderRegras() {
 function renderSeguidos() {
   const el = document.getElementById('seguidosPanel');
   if (!el) return;
+  /* build 223: a escolha de dias seguidos é só do 5x2 — no setor em 6x1 o quadro some (lá vale o limite da lei: 6 dias, o 7º é folga) */
+  if (setor6x1()) {
+    el.innerHTML = '';
+    return;
+  }
   const lim = maxSeguidos(),
     escolha = escolhaSeguidos(),
-    eh6x1 = setor6x1(),
     nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
   el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
-    (eh6x1 && escolha === 5 ? `<p class="helper">Este setor está em <b>6x1</b>: nele o limite fica em 6 dias, porque com 1 folga por semana não dá para folgar a cada 5.</p>` : '') +
     `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
-    `<p class="helper">Vale para todos os setores: erros, Corrigir, Completar e ciclo novo. A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
+    `<p class="helper">Vale só para os setores em <b>5x2</b>: erros, Corrigir, Completar e ciclo novo. No 6x1 o limite é sempre o da lei (6 dias). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
 /* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher).
    No setor em 6x1 o limite é sempre 6: com 1 folga por semana não dá para folgar a cada 5 dias. */

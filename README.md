@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 223 — "Dias seguidos de trabalho" só no 5x2
+- O quadro "Dias seguidos de trabalho" (Regras) só aparece quando o setor está em 5x2, e a escolha (até 5 ou até 6 dias) só vale para o 5x2. No 6x1 o quadro some e vale o limite da lei (6 dias, o 7º é folga).
+
 ## Build 221 — Folga fixa para quem só folga no domingo
 - No 6x1, quem folga no domingo fica com 0 folga na semana; antes, marcar "Folga fixa" dava erro ("marque primeiro os dias de folga"). Agora o app pergunta se fixa o domingo como folga em todas as semanas e, se sim, tira a pessoa dos domingos em que estava escalada.
 - Build 222: a pergunta só aparece quando a pessoa realmente tem 0 folga na semana (6x1 com folga no domingo). No 5x2, sem dia marcado, continua o aviso de marcar os dias primeiro.
