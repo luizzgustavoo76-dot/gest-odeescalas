@@ -948,12 +948,26 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pp-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 .ppt-card h3 small{font-size:12px;font-weight:600;color:#697386;margin-left:6px}
 .ppt-card p{font-size:13px;line-height:1.7;margin:6px 0 10px}
-.pp-box{max-width:640px;width:calc(100vw - 32px);max-height:calc(100vh - 40px);overflow:auto}
-.pp-box .pp-cards{display:grid;gap:10px;margin:10px 0}
-.pp-box .fer-card-top{display:flex;justify-content:space-between;align-items:center}
 .pp-toggle b{color:var(--navy)}
-.pp-box .pp-del{min-height:30px;padding:0 10px;font-size:12px}
 /* build 228: janela dos turnos do posto no iPhone — título do campo sempre em cima e campos do mesmo tamanho */
 .pp-box .time-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
 .pp-box .time-grid label{display:grid;gap:4px;align-content:start;min-width:0}
-.pp-box .time-grid input[type=time]{display:block;-webkit-appearance:none;appearance:none;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px;text-align:center}
+.pp-box .time-grid input[type=time]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+/* build 229: turnos por posto lado a lado (ocupam a largura toda da aba Turnos) e botões arredondados */
+.settings [data-panel="shifts"] .pp-list{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:0}
+.ppt-card{display:flex;flex-direction:column;margin:0}
+.ppt-card p{flex:1}
+.ppt-card h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ppt-card h3 small{background:#f1f4f8;border-radius:999px;padding:2px 9px;margin:0;white-space:nowrap}
+.pp-edit-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 16px;background:#fbeaea;color:var(--red);font:inherit;font-size:13px;font-weight:bold;cursor:pointer;transition:background .15s}
+.pp-edit-btn:hover{background:#f6d5d6}
+.pp-edit-btn span{font-size:14px;line-height:1}
+.settings [data-panel="shifts"]>.button.outline{border-radius:999px;padding:9px 18px;width:auto;font-size:13px;border-color:#e6c3c4}
+.ppt-turnos{flex:1;display:grid;gap:2px;margin:6px 0 12px}
+.ppt-linha{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;line-height:1.5;padding:3px 0;border-bottom:1px dashed #edf0f3}
+.ppt-linha:last-child{border-bottom:0}
+.ppt-linha em{font-style:normal;color:var(--muted)}
+.ppt-linha small{white-space:nowrap;color:var(--muted);font-size:12px}
+.pp-box .pp-cards{margin:12px 0 4px}
+.pp-box .fer-tnome-fixo{display:flex;align-items:center}
+.pp-box .time-grid label{font-size:10px;color:var(--muted);font-weight:bold;text-transform:uppercase}

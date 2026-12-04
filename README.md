@@ -728,6 +728,12 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 229 — Turnos por posto lado a lado e no mesmo padrão dos outros balões
+- Aba **Turnos** com turnos por posto: os quadros dos postos ficam **lado a lado** (ocupam a largura toda), em vez de um embaixo do outro. Cada turno numa linha, com o número de pessoas à direita (não quebra no celular).
+- Botão **"✎ Editar turnos"** arredondado; "Replicar turnos nas outras semanas" também arredondado.
+- A janela **"Turnos de [posto]"** agora usa o **mesmo balão dos turnos do domingo/feriado**: cartões lado a lado, campos com borda arredondada, botão × para remover e "+ Adicionar turno" tracejado.
+- Regra para as próximas telas: reaproveitar os componentes que já existem (balão do domingo/feriado, cartões de turno) em vez de criar um visual novo.
+
 ## Build 228 — Turnos por posto: resumo com o posto e janela no iPhone
 - No resumo de turnos (cartões "Nº turno · horário · N colaboradoras"), com turnos por posto aparece o posto no nome ("Pacote · 2º turno") e somem os turnos de posto sem ninguém naquela semana.
 - Na janela "Turnos de <posto>", no iPhone, o nome de cada campo fica em cima e os campos têm o mesmo tamanho.

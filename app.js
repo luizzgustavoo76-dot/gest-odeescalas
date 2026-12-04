@@ -1882,12 +1882,12 @@ function turnosPorPostoPanel() {
       .map((p) => {
         const g = grupoPosto(w, p),
           nP = w.employees.filter((e) => e.station === p && !foraSemana(e, state.selectedWeek)).length;
-        return `<div class="shift-card ppt-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><p>${g
+        return `<div class="shift-card ppt-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><div class="ppt-turnos">${g
           .map(({ s, i }) => {
             const q = w.employees.filter((e) => e.shift === i).length;
-            return `<i class="shift-pill" style="background:${s.color}"></i><b>${escape(s.name)}</b> ${s.start}–${s.end} · almoço ${s.lunchStart} · <small>${q} pessoa${q === 1 ? '' : 's'}</small>`;
+            return `<div class="ppt-linha"><span><i class="shift-pill" style="background:${s.color}"></i><b>${escape(s.name)}</b> ${s.start}–${s.end} <em>· almoço ${s.lunchStart}</em></span><small>${q} pessoa${q === 1 ? '' : 's'}</small></div>`;
           })
-          .join('<br>')}</p><button type="button" class="button outline" data-pp-edit="${p}">Editar turnos deste posto</button></div>`;
+          .join('')}</div><button type="button" class="pp-edit-btn" data-pp-edit="${p}"><span aria-hidden="true">✎</span> Editar turnos</button></div>`;
       })
       .join('') +
     '</div>'
@@ -1901,10 +1901,10 @@ function ppModalHtml(p) {
   const cards = g
     .map(
       ({ s, i }) =>
-        `<div class="shift-card"><div class="fer-card-top"><h3><i class="shift-pill" style="background:${s.color}"></i>${escape(s.name)}</h3>${g.length > 1 ? `<button type="button" class="button outline pp-del" data-pp-del="${i}">Remover</button>` : ''}</div><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(w.model, wi))}" /></label><label>${autoSaida(w) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(w) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label><label>Retorno (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label></div></div>`,
+        `<div class="shift-card fer-card"><div class="fer-card-top"><span class="fer-tnome fer-tnome-fixo"><i class="shift-pill" style="background:${s.color}"></i>${escape(s.name)}</span>${g.length > 1 ? `<button type="button" class="fer-card-del" data-pp-del="${i}" aria-label="Remover ${escape(s.name)}" title="Remover turno">×</button>` : ''}</div><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(w.model, wi))}" /></label><label>${autoSaida(w) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(w) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label><label>Retorno (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label></div></div>`,
     )
     .join('');
-  return `<div class="ask-box pp-box" role="dialog" aria-modal="true"><h3>Turnos de ${escape(POST_NAMES[p] || p)} · Semana ${wi + 1}</h3><p class="helper">Valem só para quem está no posto ${escape(POST_NAMES[p] || p)}. As mudanças são gravadas na hora, nesta semana; use "Replicar" para levar às próximas.</p><div class="pp-cards">${cards}</div><button type="button" class="button outline" data-pp-add="${p}">+ Adicionar turno</button><div class="ask-actions">${wi < sector().weeks.length - 1 ? `<button type="button" class="button outline" data-pp-rep="${p}">Replicar nas próximas semanas</button>` : ''}<button type="button" class="button" data-pp-close="1">Fechar</button></div></div>`;
+  return `<div class="ask-box fer-box pp-box" role="dialog" aria-modal="true"><h3>Turnos de ${escape(POST_NAMES[p] || p)} · Semana ${wi + 1}</h3><p class="helper">Valem só para quem está no posto ${escape(POST_NAMES[p] || p)}. As mudanças são gravadas na hora, nesta semana; use "Replicar" para levar às próximas.</p><div class="fer-cards pp-cards">${cards}<button type="button" class="fer-card-add" data-pp-add="${p}">+ Adicionar turno</button></div><div class="ask-actions">${wi < sector().weeks.length - 1 ? `<button type="button" class="button outline" data-pp-rep="${p}">Replicar nas próximas semanas</button>` : ''}<button type="button" class="button" data-pp-close="1">Fechar</button></div></div>`;
 }
 function abrePpModal(p) {
   ppAberto = p;
