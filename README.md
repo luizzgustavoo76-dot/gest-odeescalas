@@ -287,6 +287,15 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 243 — Cartões no mesmo padrão em todas as abas
+Mesmo cartão do "Domingo com vários turnos" (borda, faixa azul à esquerda, cantos arredondados, fundo branco; lado a lado com a mesma altura; no celular um embaixo do outro):
+- **Equipe:** Quantidade de colaboradoras, Modelo de escala e PDVs disponíveis.
+- **Gerar:** Geração automática, Movimento esperado por dia e Ciclo de 4 semanas (sem as linhas soltas).
+- **Rodízio:** Modelo do rodízio de turnos.
+- **Turnos:** Carga horária obrigatória e o quadro das caixinhas (almoço/saída automáticos, turnos por posto), conteúdo centralizado.
+- **Regras:** PDVs de cada turno, PDVs no domingo (sem a caixa dupla), Dias seguidos, Preferências do Gerar, Horário de funcionamento, Domingos e Feriados.
+- Cartões dos turnos continuam com a faixa amarela e os cartões dos postos não mudaram. Só CSS.
+
 ## Build 241 — Aba Turnos: os dois cartões do topo iguais
 - "Quantidade de turnos" virou cartão no mesmo padrão do "Domingo com vários turnos" (borda, faixa azul à esquerda, cantos arredondados) e os dois ficam com a mesma altura, com o conteúdo centralizado na vertical. Antes um era cartão e o outro não, e ficavam desiguais.
 

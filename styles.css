@@ -1059,3 +1059,21 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 @media print{.dias-semana{display:none!important}}
 .ds-box table.ds-tab{min-width:0!important;width:100%!important;table-layout:auto}.ds-box{overflow-x:hidden}
 @media(max-width:760px){.ds-dia b span{display:block}}
+/* build 243: cartões no mesmo padrão do "Domingo com vários turnos" (borda, faixa azul, cantos arredondados, mesma altura lado a lado) */
+.settings [data-panel="team"] .cfg-top{align-items:stretch}
+.settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block,
+.settings .tab-panel.active[data-panel="gen"] .gen-col,
+.settings [data-panel="rotation"]>.rodizio-periodo,
+.settings [data-panel="shifts"] .load-info,.settings [data-panel="shifts"] .shifts-top>.auto-flags,
+.settings [data-panel="rules"]>.rules-col>.setting-block,.settings [data-panel="rules"]>#pdvPlanPanel,.settings [data-panel="rules"]>#pdvSundayPanel:not(:empty){border:1px solid var(--line)!important;border-left:4px solid var(--navy)!important;border-radius:10px;background:#fff;padding:14px 16px;box-sizing:border-box}
+.settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block{height:100%;margin:0}
+.settings .tab-panel.active[data-panel="gen"]{align-items:stretch}
+.settings .tab-panel.active[data-panel="gen"] .gen-col{height:100%}
+.settings .tab-panel.active[data-panel="gen"] .gen-col>.setting-block{border:0;padding:0;margin:0}
+.settings [data-panel="rotation"]>.rodizio-periodo{margin:0 0 14px}
+.settings [data-panel="rotation"]>.rodizio-periodo select{max-width:460px}
+.settings [data-panel="rotation"]>.post-plan{border-top:0;margin-top:0}
+.settings [data-panel="shifts"] .load-info{color:var(--navy)}
+.settings [data-panel="shifts"] .shifts-top>.auto-flags{justify-content:center}
+@media(max-width:760px){.settings .tab-panel.active[data-panel="gen"] .gen-col,.settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block{padding:12px}}
+.settings [data-panel="rules"]>#pdvSundayPanel .pdv-dom{border:0!important;padding:0!important;margin:0!important;background:none!important}
