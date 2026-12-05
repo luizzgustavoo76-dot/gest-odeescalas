@@ -130,10 +130,16 @@ const TRAFFIC = [
   ['Fechamento', '18:00', '19:30', 6],
 ];
 const pad = (n) => String(n).padStart(2, '0'),
+  MINS_CACHE = new Map() /* build 234: "HH:MM" → minutos, sem refazer a conta milhares de vezes por tela */,
   mins = (t) => {
     if (typeof t !== 'string' || t.indexOf(':') < 0) return 0; /* horário vazio (dado antigo) não derruba a tela */
-    const [h, m] = t.split(':').map(Number);
-    return h * 60 + m;
+    let v = MINS_CACHE.get(t);
+    if (v === undefined) {
+      const [h, m] = t.split(':').map(Number);
+      v = h * 60 + m;
+      if (MINS_CACHE.size < 5000) MINS_CACHE.set(t, v);
+    }
+    return v;
   };
 const time = (n) => {
   n = ((n % 1440) + 1440) % 1440;
@@ -422,7 +428,8 @@ function date(key, index = state.selectedWeek) {
   d.setDate(d.getDate() + day[2] + index * 7);
   return d;
 }
-const short = (d) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }).format(d),
+const FMT_CURTO = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) /* build 234: um formatador só (criar um a cada data deixava a tela lenta) */,
+  short = (d) => FMT_CURTO.format(d),
   range = (i) => short(date('domingo', i)) + ' a ' + short(date('sábado', i));
 function escape(v) {
   const e = document.createElement('div');
@@ -1799,7 +1806,8 @@ function renderWeekSticky() {
       .map((i) => `<button class="ws-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button"><b>Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}</b><small>${range(i)}</small></button>`)
       .join('') +
     '</div>';
-  if (bar.confere) bar.confere();
+  /* build 234: confere depois de desenhar (medir a tela no meio do render forçava o navegador a recalcular tudo) */
+  if (bar.confere) requestAnimationFrame(bar.confere);
 }
 /* ===== build 225: TURNOS POR POSTO (opcional, por setor) =====
    Desligado: tudo como sempre (turnos gerais do setor).
@@ -2286,12 +2294,52 @@ function cover(d, start, end, emps) {
 }
 /* para o quadro: quantas estão na MAIOR PARTE da faixa (minuto a minuto) e, se o número muda dentro dela por 5 min ou mais
    (entrada, almoço, saída), o outro número e o horário (ex.: "3 até 09:06", "4 das 07:40") */
+/* build 234 (velocidade): os mesmos horários de active(), mas como intervalos [início, fim) do dia — calculados uma vez por pessoa e dia */
+function intervalosAtivo(e, d) {
+  const s = week().shifts[e.shift];
+  if (!s) return [];
+  const menos = (a, b, brk) => (brk && brk[0] < brk[1] ? [[a, Math.min(b, brk[0])], [Math.max(a, brk[1]), b]] : [[a, b]]).filter((x) => x[1] > x[0]);
+  const dt = date(d[0]),
+    fa = feriadoAberto(dt);
+  if (fa) {
+    const ef = escFeriado(iso(dt));
+    if (!ef || !ef.ok || ef.pessoas[e.name] === undefined || ausente(e, d[0])) return [];
+    const m = turnoFerMin(ef.turnos[ef.pessoas[e.name]] || {});
+    return menos(m.a, m.b, m.alm);
+  }
+  if (closedDay(d[0]) || ausente(e, d[0])) return [];
+  const he = horarioEspecial(dt),
+    corta = (l) => (he ? l.map(([a, b]) => [Math.max(a, he.abre), Math.min(b, he.fecha)]).filter((x) => x[1] > x[0]) : l);
+  if (d[0] === 'domingo') {
+    if (!e.sundayWork) return [];
+    const pl = sundayPlan(week(), e);
+    return corta(menos(pl.st, pl.en, pl.brk));
+  }
+  if (e.offDays.includes(d[0])) return [];
+  const end = Math.min(mins(s.end), mins(fechaSem()));
+  return corta(menos(mins(s.start), end, [mins(s.lunchStart), Math.min(mins(s.lunchEnd), end)]));
+}
+/* quantas pessoas da lista estão trabalhando em cada minuto do dia (vetor de 1440), guardado durante um render */
+let cobMinCache = null;
+function cobMinuto(d, list) {
+  const k = d[0] + '|' + state.selectedSector + '|' + state.selectedWeek,
+    c = cobMinCache && cobMinCache.list === list ? cobMinCache : (cobMinCache = { list, m: {} });
+  if (c.m[k]) return c.m[k];
+  const v = new Int16Array(1441);
+  list.forEach((e) => intervalosAtivo(e, d).forEach(([a, b]) => {
+    v[Math.max(0, a)]++;
+    v[Math.min(1440, b)]--;
+  }));
+  for (let i = 1; i < 1441; i++) v[i] += v[i - 1];
+  return (c.m[k] = v);
+}
 function coverDetalhe(d, start, end, emps) {
   const list = emps || week().employees,
     tempo = {},
     seq = [];
+  const porMin = cobMinuto(d, list);
   for (let n = mins(start); n < mins(end); n++) {
-    const c = list.filter((e) => active(e, d, time(n))).length;
+    const c = porMin[n];
     tempo[c] = (tempo[c] || 0) + 1;
     seq.push([n, c]);
   }
@@ -2322,6 +2370,7 @@ function cobreFaixa(e, start, end) {
 const ctlBtns = (attrs, folga) =>
   `<span class="oa-ctl"><button type="button" class="oa-b" ${attrs} data-dl="-1" aria-label="menos 1" title="${folga ? 'Tirar 1 folga deste dia' : 'Tirar 1 pessoa deste dia'}">−</button><button type="button" class="oa-b" ${attrs} data-dl="1" aria-label="mais 1" title="${folga ? 'Colocar mais 1 folga neste dia' : 'Colocar mais 1 pessoa neste dia'}">+</button></span>`;
 function renderBoard() {
+  cobMinCache = null;
   const bands = [],
     close = mins(fechaSem());
   /* começa na abertura do setor (a menor entre segunda a sábado e domingo); a 1ª faixa vai até a próxima hora cheia */

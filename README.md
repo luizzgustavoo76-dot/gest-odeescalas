@@ -728,6 +728,10 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 234 — App mais rápido
+- Cada atualização da tela caiu de ~800 ms para ~70 ms (setor com 35 pessoas): a "Cobertura por hora" passou a calcular os horários de cada pessoa uma vez por dia (em vez de minuto a minuto para cada uma), as datas usam um formatador só, a conversão de horários fica guardada e a barra fixa das semanas mede a tela depois de desenhar.
+- Conferido que a cobertura dá exatamente os mesmos números de antes (dia normal, feriado, turnos por posto e ausências).
+
 ## Build 233 — Turnos por posto: últimos ajustes
 - O rodízio geral de turnos não roda com turnos por posto ligado (misturaria os postos): o app avisa para usar "Rodízio de turnos dos postos".
 - Avisos de jornada/almoço de cada turno mostram o posto ("Fiscal · 1º turno (08:00)…").
