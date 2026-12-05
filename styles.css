@@ -1087,3 +1087,4 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .cov-buracos small{color:#7f1d1d;opacity:.85}
 @media(max-width:760px){.cov-buracos ul{columns:1}}
 .board-passo .bp-rot{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-right:2px;align-self:center}
+@media(max-width:760px){.board-passo{gap:4px;flex-wrap:nowrap}.board-passo .chip{padding:6px 9px;font-size:12px;min-height:36px;white-space:nowrap}.board-passo .bp-rot{font-size:10.5px}}

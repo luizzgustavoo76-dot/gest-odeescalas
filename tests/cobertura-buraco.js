@@ -33,6 +33,7 @@ const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};const faixas=
 const f60=await faixas();T('padrão: de hora em hora',f60.length>5&&f60.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===60}),f60.slice(0,3).join(' '));
 await A.click('[data-bpasso="30"]');const f30=await faixas();
 T('30 min: o dobro de linhas, faixas de meia hora',f30.length>=f60.length*2-2&&f30.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===30}),f30.slice(0,3).join(' '));
+await A.click('[data-bpasso="15"]');const f15=await faixas();T('15 min: faixas de 15 minutos',f15.length>=f60.length*4-6&&f15.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===15}),f15.slice(0,3).join(' '));
 await A.click('[data-bpasso="120"]');const f120=await faixas();
 T('2 horas: faixas de 2 horas',f120.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===120}),f120.join(' '));
 T('botão marcado',await A.evaluate(()=>document.querySelector('[data-bpasso="120"]').classList.contains('on')));

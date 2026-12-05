@@ -2573,7 +2573,7 @@ function cobreFaixa(e, start, end) {
 }
 const ctlBtns = (attrs, folga) =>
   `<span class="oa-ctl"><button type="button" class="oa-b" ${attrs} data-dl="-1" aria-label="menos 1" title="${folga ? 'Tirar 1 folga deste dia' : 'Tirar 1 pessoa deste dia'}">−</button><button type="button" class="oa-b" ${attrs} data-dl="1" aria-label="mais 1" title="${folga ? 'Colocar mais 1 folga neste dia' : 'Colocar mais 1 pessoa neste dia'}">+</button></span>`;
-const BOARD_PASSOS = [[30, '30 min'], [60, '1 hora'], [120, '2 horas']];
+const BOARD_PASSOS = [[15, '15 min'], [30, '30 min'], [60, '1 hora'], [120, '2 horas']];
 function boardPasso() {
   let v = 60;
   try { v = +localStorage.getItem('bd_board_passo') || 60; } catch (_) {}
