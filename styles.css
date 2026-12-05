@@ -1061,7 +1061,7 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 @media print{.dias-semana{display:none!important}}
 .ds-box table.ds-tab{min-width:0!important;width:100%!important;table-layout:auto}.ds-box{overflow-x:hidden}
 @media(max-width:760px){.ds-dia b span{display:block}}
-/* build 243: cartões no mesmo padrão do "Domingo com vários turnos" (borda, faixa azul, cantos arredondados, mesma altura lado a lado) */
+/* build 247: cartões no mesmo padrão do "Domingo com vários turnos" (borda, faixa azul, cantos arredondados, mesma altura lado a lado) */
 .settings [data-panel="team"] .cfg-top{align-items:stretch}
 .settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block,
 .settings .tab-panel.active[data-panel="gen"] .gen-col,
@@ -1079,3 +1079,10 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings [data-panel="shifts"] .shifts-top>.auto-flags{justify-content:center}
 @media(max-width:760px){.settings .tab-panel.active[data-panel="gen"] .gen-col,.settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block{padding:12px}}
 .settings [data-panel="rules"]>#pdvSundayPanel .pdv-dom{border:0!important;padding:0!important;margin:0!important;background:none!important}
+
+/* build 247: alerta de trecho descoberto dentro da hora (quadro de cobertura) */
+.cov-nota.baixa{color:#a1161a!important;font-weight:800;opacity:1}
+.cov-buracos{margin:10px 0 4px;padding:10px 14px;border:1px solid #f1b5b7;border-left:4px solid var(--red);border-radius:8px;background:#fff4f4;color:#7f1d1d;font-size:13px}
+.cov-buracos ul{margin:6px 0;padding-left:18px;columns:2;column-gap:24px}.cov-buracos li{margin:2px 0}
+.cov-buracos small{color:#7f1d1d;opacity:.85}
+@media(max-width:760px){.cov-buracos ul{columns:1}}

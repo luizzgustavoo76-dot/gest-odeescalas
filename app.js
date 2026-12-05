@@ -1686,7 +1686,7 @@ function restauraTravadas() {
     });
     if (JSON.stringify(fotoSemana(w)) !== antes) mexeu.push(wi + 1);
   });
-  /* build 243: só avisa quando a semana travada é a que está aberta na tela. Se você está mexendo em outra semana
+  /* build 247: só avisa quando a semana travada é a que está aberta na tela. Se você está mexendo em outra semana
      (ex.: turno da Semana 2) e uma rotina automática tentou mexer na travada, ela volta como estava em silêncio. */
   if (mexeu.includes(state.selectedWeek + 1) && Date.now() - avisoTravaEm > 1500) {
     avisoTravaEm = Date.now();
@@ -2631,6 +2631,9 @@ function renderBoard() {
             : n === low
               ? 'coverage-low'
               : 'coverage-mid';
+  /* trecho dentro da hora abaixo do menor número do quadro (contando só horas com gente); a 1ª e a última faixa ficam de fora (abertura/fechamento) */
+  const lowAberto = Math.min(...all.filter((n) => n > 0)),
+    ehBuraco = (x, ri) => !!x && x.min !== undefined && x.min < x.n && x.min < lowAberto && ri > 0 && ri < rows.length - 1;
   document.getElementById('coverageBoardHead').innerHTML =
     `<tr><th>Período</th>${DAYS.map((d) => `<th>${d[1]}<br>${short(date(d[0]))}${holidayTag(d[0])}</th>`).join('')}</tr>`;
   document.getElementById('coverageBoardBody').innerHTML = rows
@@ -2640,12 +2643,36 @@ function renderBoard() {
           .map((n, i) => {
             const d = DAYS[i];
             const x = r.det[i],
-              nota = x && x.min !== undefined ? `<small class="cov-nota" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
+              buraco = ehBuraco(x, rows.indexOf(r)),
+              nota = x && x.min !== undefined ? `<small class="cov-nota${buraco ? ' baixa' : ''}" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${buraco ? '⚠ ' : ''}${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
             return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
           })
           .join('')}</tr>`,
     )
     .join('');
+  /* build 247: trecho dentro da hora com menos gente que o menor número da tabela vira alerta vermelho */
+  const buracos = [];
+  rows.forEach((r) =>
+    r.det.forEach((x, i) => {
+      if (ehBuraco(x, rows.indexOf(r))) buracos.push({ d: DAYS[i], x, ord: i * 10000 + mins(x.de) });
+    }),
+  );
+  buracos.sort((a, b) => a.ord - b.ord);
+  const tab = document.getElementById('coverageBoardBody').closest('table');
+  let av = document.getElementById('covBuracos');
+  if (!av && tab) {
+    av = document.createElement('div');
+    av.id = 'covBuracos';
+    tab.parentElement.after(av);
+  }
+  if (av) {
+    const quem = ehCaixa() ? 'operadora' : 'pessoa';
+    av.className = 'cov-buracos';
+    av.hidden = !buracos.length;
+    av.innerHTML = buracos.length
+      ? `<strong>⚠ Horário descoberto dentro da hora</strong><ul>${buracos.map((b) => `<li><b>${b.d[1]} ${b.x.de}–${b.x.ate}:</b> ${b.x.min === 0 ? 'nenhuma ' + quem : 'só ' + b.x.min + ' ' + quem + (b.x.min === 1 ? '' : 's')}</li>`).join('')}</ul><small>Normalmente é almoço de várias pessoas ao mesmo tempo. Ajuste os almoços na aba Turnos ou mude uma folga.</small>`
+      : '';
+  }
 }
 function renderAlerts() {
   const box = document.getElementById('trafficAlerts');
