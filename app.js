@@ -1685,9 +1685,11 @@ function restauraTravadas() {
     });
     if (JSON.stringify(fotoSemana(w)) !== antes) mexeu.push(wi + 1);
   });
-  if (mexeu.length && Date.now() - avisoTravaEm > 1500) {
+  /* build 243: só avisa quando a semana travada é a que está aberta na tela. Se você está mexendo em outra semana
+     (ex.: turno da Semana 2) e uma rotina automática tentou mexer na travada, ela volta como estava em silêncio. */
+  if (mexeu.includes(state.selectedWeek + 1) && Date.now() - avisoTravaEm > 1500) {
     avisoTravaEm = Date.now();
-    setTimeout(() => toast('Semana ' + mexeu.join(', ') + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.'), 50);
+    setTimeout(() => toast('Semana ' + (state.selectedWeek + 1) + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.'), 50);
   }
 }
 async function alternaTrava(wi = state.selectedWeek, semPerguntar = false) {
