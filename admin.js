@@ -206,8 +206,9 @@
 
   async function carrega(){
     try{const r=await chama({acao:'listar'});lista=r.usuarios||[];ultimoBackup=r.ultimo_backup||null;erros24=r.erros_24h||0;marcados=new Set([...marcados].filter(i=>lista.some(u=>u.id===i)));
+      if(!ov||!ov.isConnected)return; /* build 235: o painel foi fechado antes de terminar de carregar */
       ov.querySelector('#admTotal').textContent=lista.length+' usuário(s)';mostra()}
-    catch(e){ov.querySelector('#admConteudo').innerHTML='<p class="adm-vazio">Não foi possível carregar os usuários: '+esc(e.message)+'</p>'}
+    catch(e){if(!ov||!ov.isConnected)return;ov.querySelector('#admConteudo').innerHTML='<p class="adm-vazio">Não foi possível carregar os usuários: '+esc(e.message)+'</p>'}
   }
   function mostra(){
     ov.querySelectorAll('.adm-abas button').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));

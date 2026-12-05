@@ -470,7 +470,11 @@
     if(lembrou)return;lembrou=true;
     try{const {data}=await sb.functions.invoke('admin-usuarios',{body:{acao:'listar'}});
       const u=data&&data.ultimo_backup,dias=u?(Date.now()-new Date(u))/864e5:null;
-      if(data&&data.usuarios&&(dias===null||dias>7))warn(dias===null?'Você ainda não baixou nenhum backup. Abra Painel ADM → Backup.':'Faz '+Math.floor(dias)+' dias que você não baixa o backup. Abra Painel ADM → Backup.')}catch(e){}
+      /* build 235: lembrete amarelo (não é erro) e no máximo uma vez por dia neste aparelho */
+      const hoje=new Date().toISOString().slice(0,10);let ja='';try{ja=localStorage.getItem('bd_lembrete_backup')||''}catch(_){}
+      if(data&&data.usuarios&&(dias===null||dias>7)&&ja!==hoje){try{localStorage.setItem('bd_lembrete_backup',hoje)}catch(_){}
+        const m=dias===null?'Lembrete: você ainda não baixou nenhum backup. Abra Painel ADM → Backup.':'Lembrete: faz '+Math.floor(dias)+' dias que você não baixa o backup. Abra Painel ADM → Backup.';
+        try{toast(m,'aviso')}catch(_){warn(m)}}}catch(e){}
   }
   function saiu(){
     presSai();    me=null;alvo=null;perfil=null;pronto=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
