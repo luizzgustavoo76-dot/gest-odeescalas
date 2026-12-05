@@ -8766,23 +8766,40 @@ afterRender.push(() => {
   }
 });
 afterRender.push(renderSeguidos);
-/* build 236: textos de ajuda longos em Regras ficam resumidos (2 linhas) com "Saiba mais" para abrir */
+/* build 236/238: textos de ajuda longos em Regras ficam resumidos (2 linhas) com "Saiba mais".
+   O botão só aparece quando há bastante texto escondido (mais de 3 linhas na largura atual);
+   se o texto cabe em até 3 linhas, mostra inteiro e sem botão. Recalcula ao mudar o tamanho da tela. */
 const ajudaAberta = new Set();
 function resumeAjudas() {
   const painel = document.querySelector('[data-panel="rules"]');
-  if (!painel) return;
+  if (!painel || !painel.offsetParent) return; /* aba fechada: mede quando abrir */
   painel.querySelectorAll('p.helper').forEach((p) => {
-    if (p.dataset.resumo) return;
     const txt = p.textContent.trim();
-    if (txt.length < 130) { p.dataset.resumo = '0'; return; }
-    p.dataset.resumo = '1';
+    if (txt.length < 130) return;
     const chave = txt.slice(0, 60);
-    const bt = document.createElement('button');
-    bt.type = 'button'; bt.className = 'ajuda-mais';
-    const poe = (aberto) => { p.classList.toggle('ajuda-curta', !aberto); bt.textContent = aberto ? 'Mostrar menos ▴' : 'Saiba mais ▾'; bt.setAttribute('aria-expanded', aberto ? 'true' : 'false'); };
-    poe(ajudaAberta.has(chave));
-    bt.addEventListener('click', () => { const ab = !ajudaAberta.has(chave); ab ? ajudaAberta.add(chave) : ajudaAberta.delete(chave); poe(ab); });
-    p.after(bt);
+    let bt = p.nextElementSibling && p.nextElementSibling.classList.contains('ajuda-mais') ? p.nextElementSibling : null;
+    if (!bt) {
+      bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = 'ajuda-mais';
+      bt.addEventListener('click', () => {
+        ajudaAberta.has(chave) ? ajudaAberta.delete(chave) : ajudaAberta.add(chave);
+        resumeAjudas();
+      });
+      p.after(bt);
+    }
+    /* mede o texto inteiro */
+    const tinha = p.classList.contains('ajuda-curta');
+    if (tinha) p.classList.remove('ajuda-curta');
+    const lh = parseFloat(getComputedStyle(p).lineHeight) || 16,
+      linhas = Math.round(p.scrollHeight / lh),
+      vale = linhas > 3,
+      aberto = ajudaAberta.has(chave);
+    if (vale && !aberto) p.classList.add('ajuda-curta');
+    const rot = aberto ? 'Mostrar menos ▴' : 'Saiba mais ▾';
+    if (bt.hidden !== !vale) bt.hidden = !vale;
+    if (bt.textContent !== rot) bt.textContent = rot;
+    bt.setAttribute('aria-expanded', aberto ? 'true' : 'false');
   });
 }
 {
@@ -8791,6 +8808,8 @@ function resumeAjudas() {
   const painelRegras = document.querySelector('[data-panel="rules"]');
   if (painelRegras && typeof MutationObserver === 'function') new MutationObserver(roda).observe(painelRegras, { childList: true, subtree: true });
   afterRender.push(roda);
+  window.addEventListener('resize', roda);
+  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('[data-tab]')) roda(); });
 }
 /* "Recalcular as semanas": refaz as folgas das 4 semanas do setor aberto com o limite de dias seguidos atual (com Desfazer) */
 document.addEventListener('click', (e) => {

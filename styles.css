@@ -1013,3 +1013,4 @@ body.semana-travada .off-chip input[data-trava-dis]+span{cursor:not-allowed}
 body.semana-travada select[data-trava-dis],body.semana-travada input[data-trava-dis]:not([type=checkbox]):not([type=radio]),body.semana-travada textarea[data-trava-dis]{opacity:1!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink);background-color:#fff!important;border-color:#c5ccd6!important}
 body.semana-travada :not(.off-chip)>input[type=checkbox][data-trava-dis],body.semana-travada :not(.off-chip)>input[type=radio][data-trava-dis]{opacity:1!important}
 body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana-travada .operator-card label:has(>input[data-trava-dis]) *{color:var(--ink)!important;opacity:1!important}
+.ajuda-mais[hidden]{display:none!important}
