@@ -1035,6 +1035,8 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .ds-dia:hover{border-color:var(--navy);background:#f3f6fb}
 .ds-dia.dom{background:#eaf1fb;border-color:#9db8de}
 .ds-dia.fechado{background:#e8f4ec;border-color:#1f8a4c}.ds-dia.fechado small{color:#1f8a4c;font-weight:700}
+/* build 245: no computador os 7 dias ocupam a linha inteira (mesma largura) */
+@media(min-width:761px){.dias-semana{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:8px}.ds-dia{min-width:0;padding:7px 8px}.ds-dia b{font-size:13px}}
 .ds-box{max-width:640px}
 .ds-topo{display:flex;align-items:center;gap:10px;margin-bottom:6px}.ds-topo>div{flex:1;text-align:center}
 .ds-topo h3{margin:0;color:var(--navy);font-size:19px}

@@ -287,6 +287,9 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 245 — Escala do dia ocupa a linha toda
+- No computador, os 7 botões da **Escala do dia** agora têm a mesma largura e preenchem a linha inteira (antes ocupavam só metade e sobrava espaço à direita). No celular continua igual.
+
 ## Build 244 — Aviso de semana travada só quando ela está aberta
 - Ao mexer em outra semana (ex.: turno da Semana 2), aparecia "Semana 1 está travada 🔒: nada foi alterado nela", porque uma rotina automática tentava mexer na semana travada e o app a voltava como estava.
 - Agora a semana travada continua protegida do mesmo jeito (volta sozinha), mas o aviso só aparece quando ela é a semana aberta na tela.
