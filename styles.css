@@ -971,3 +971,38 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pp-box .pp-cards{margin:12px 0 4px}
 .pp-box .fer-tnome-fixo{display:flex;align-items:center}
 .pp-box .time-grid label{font-size:10px;color:var(--muted);font-weight:bold;text-transform:uppercase}
+
+/* build 236: celular — barra do topo sem rolar de lado; ações menos usadas no botão "⋯ Mais" */
+.top-actions .mais-acoes{display:none}
+@media(max-width:760px){
+  .top-actions{flex-wrap:wrap!important;overflow-x:visible!important;row-gap:8px}
+  .top-actions>*{order:5}
+  .top-actions .top-undo{order:0}.top-actions #errChip{order:1}.top-actions .print-action{order:2;margin-left:auto}.top-actions .mais-acoes{order:3;display:inline-flex;align-items:center}
+  .top-actions .top-sep{display:none!important}
+  .top-actions:not(.aberta)>#undoTopBtn,.top-actions:not(.aberta)>.import-label,.top-actions:not(.aberta)>#histPontoBtn,.top-actions:not(.aberta)>.print4-action{display:none!important}
+  .top-actions.aberta>#undoTopBtn,.top-actions.aberta>.import-label,.top-actions.aberta>#histPontoBtn,.top-actions.aberta>.print4-action{flex:1 1 calc(50% - 8px);display:flex;justify-content:center}
+  .top-actions.aberta .mais-acoes{background:#3a3731!important}
+  .top-actions .button,.top-actions .button.print4-action{min-height:42px;font-size:13px;padding:0 12px;border-radius:10px}
+  .top-actions .icone{min-width:44px}
+  .top-actions .top-undo~.button:not(#undoTopBtn):not(.import-label):not(#histPontoBtn):not(.print4-action){width:auto!important}
+  .top-actions .mais-acoes{min-width:44px;font-size:20px!important;justify-content:center}
+  .top-actions .tx-longo{display:none}
+}
+.top-actions .tx-curto{display:none}
+@media(max-width:760px){.top-actions .tx-curto{display:inline}}
+/* build 236: celular — áreas de toque maiores (mínimo ~36px) */
+@media(max-width:760px){
+  .off-days{row-gap:0!important}.off-days label{min-height:36px;display:flex;align-items:center;gap:6px}.off-days label small{margin-left:-2px}
+  .check-row{min-height:36px;display:flex;align-items:center;gap:8px}
+  .off-days input[type=checkbox],.check-row input[type=checkbox],.settings input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}
+  .remove-btn{min-height:36px;padding:0 14px;font-size:13px}
+  .employee-link{min-height:36px}
+  .tabs .tab{min-height:40px}
+  .link-btn{min-height:34px}
+  .settings select,.layout select{min-height:40px}
+}
+
+/* build 236: ajuda resumida em Regras */
+p.helper.ajuda-curta{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0}
+.settings .ajuda-mais,.ajuda-mais{display:inline-flex!important;align-items:center;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--navy)!important;font-weight:700;font-size:12.5px!important;padding:2px 0 6px!important;margin:0 0 4px!important;min-height:30px!important;border-radius:0!important;cursor:pointer}
+.ajuda-mais:hover{text-decoration:underline}

@@ -7975,6 +7975,15 @@ async function printFile4() {
   a.click();
 }
 document.getElementById('print4Button').addEventListener('click', printFile4);
+/* build 236: celular — botão "⋯ Mais" abre/fecha as ações menos usadas da barra do topo */
+(() => {
+  const bt = document.getElementById('maisAcoes'), bar = bt && bt.closest('.top-actions');
+  if (!bt || !bar) return;
+  const poe = (on) => { bar.classList.toggle('aberta', on); bt.setAttribute('aria-expanded', on ? 'true' : 'false'); bt.textContent = on ? '✕' : '⋯'; };
+  bt.addEventListener('click', () => poe(!bar.classList.contains('aberta')));
+  bar.addEventListener('click', (ev) => { const b = ev.target.closest('#undoTopBtn,.import-label,#histPontoBtn,.print4-action'); if (b && bar.classList.contains('aberta')) setTimeout(() => poe(false), 300); });
+  document.addEventListener('click', (ev) => { if (bar.classList.contains('aberta') && !bar.contains(ev.target)) poe(false); });
+})();
 
 /* troca de operadora no mesmo PDV: "até 17:20" / "após 17:20" (aparece só na impressão) */
 function swapNote(e) {
@@ -8757,6 +8766,32 @@ afterRender.push(() => {
   }
 });
 afterRender.push(renderSeguidos);
+/* build 236: textos de ajuda longos em Regras ficam resumidos (2 linhas) com "Saiba mais" para abrir */
+const ajudaAberta = new Set();
+function resumeAjudas() {
+  const painel = document.querySelector('[data-panel="rules"]');
+  if (!painel) return;
+  painel.querySelectorAll('p.helper').forEach((p) => {
+    if (p.dataset.resumo) return;
+    const txt = p.textContent.trim();
+    if (txt.length < 130) { p.dataset.resumo = '0'; return; }
+    p.dataset.resumo = '1';
+    const chave = txt.slice(0, 60);
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.className = 'ajuda-mais';
+    const poe = (aberto) => { p.classList.toggle('ajuda-curta', !aberto); bt.textContent = aberto ? 'Mostrar menos ▴' : 'Saiba mais ▾'; bt.setAttribute('aria-expanded', aberto ? 'true' : 'false'); };
+    poe(ajudaAberta.has(chave));
+    bt.addEventListener('click', () => { const ab = !ajudaAberta.has(chave); ab ? ajudaAberta.add(chave) : ajudaAberta.delete(chave); poe(ab); });
+    p.after(bt);
+  });
+}
+{
+  let agendado = false;
+  const roda = () => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; resumeAjudas(); }); };
+  const painelRegras = document.querySelector('[data-panel="rules"]');
+  if (painelRegras && typeof MutationObserver === 'function') new MutationObserver(roda).observe(painelRegras, { childList: true, subtree: true });
+  afterRender.push(roda);
+}
 /* "Recalcular as semanas": refaz as folgas das 4 semanas do setor aberto com o limite de dias seguidos atual (com Desfazer) */
 document.addEventListener('click', (e) => {
   const b = e.target && e.target.closest && e.target.closest('[data-recalc-seg]');

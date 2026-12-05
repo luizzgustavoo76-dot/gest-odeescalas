@@ -20,10 +20,10 @@
   /* ---------- telas de bloqueio: login / carregando / erro ---------- */
   const ov=document.createElement('div');ov.id='loginOverlay';ov.hidden=false;
   ov.innerHTML=`
-   <form id="loginForm" class="login-card" autocomplete="on" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2>Gestão de Escalas</h2><p>Entre com seu e-mail e senha.</p><label>E-mail<input id="loginEmail" type="email" required autocomplete="username"></label><label>Senha<input id="loginPass" type="password" required autocomplete="current-password"></label><label class="lembrar"><input id="loginLembrar" type="checkbox"> Lembrar meu e-mail neste aparelho</label><p id="loginErr" class="login-err" hidden></p><button class="button" type="submit" id="loginBtn">Entrar</button><button class="link-btn" type="button" id="loginReset">Esqueci minha senha</button></form>
-   <form id="passForm" class="login-card" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2 id="passTitle">Nova senha</h2><p id="passDesc"></p><label>Nova senha (mín. 6 caracteres)<input id="passNova" type="password" required minlength="6" autocomplete="new-password"></label><label>Repita a nova senha<input id="passRep" type="password" required minlength="6" autocomplete="new-password"></label><p id="passErr" class="login-err" hidden></p><button class="button" type="submit" id="passBtn">Salvar nova senha</button><button class="link-btn" type="button" id="passCancel">Cancelar</button></form>
-   <div id="loadCard" class="login-card"><img src="logo.png" alt="Bom Dia" class="login-logo"><h2>Carregando…</h2><p id="loadMsg">Buscando as escalas na nuvem.</p></div>
-   <div id="errCard" class="login-card" hidden><img src="logo.png" alt="Bom Dia" class="login-logo"><h2 id="errTitle">Sem conexão</h2><p id="errMsg"></p><button class="button" type="button" id="errRetry">Tentar de novo</button><button class="link-btn" type="button" id="errOut">Sair</button></div>`;
+   <form id="loginForm" class="login-card" autocomplete="on" hidden><img src="logo-web.png" alt="Bom Dia" class="login-logo"><h2>Gestão de Escalas</h2><p>Entre com seu e-mail e senha.</p><label>E-mail<input id="loginEmail" type="email" required autocomplete="username"></label><label>Senha<input id="loginPass" type="password" required autocomplete="current-password"></label><label class="lembrar"><input id="loginLembrar" type="checkbox"> Lembrar meu e-mail neste aparelho</label><p id="loginErr" class="login-err" hidden></p><button class="button" type="submit" id="loginBtn">Entrar</button><button class="link-btn" type="button" id="loginReset">Esqueci minha senha</button></form>
+   <form id="passForm" class="login-card" hidden><img src="logo-web.png" alt="Bom Dia" class="login-logo"><h2 id="passTitle">Nova senha</h2><p id="passDesc"></p><label>Nova senha (mín. 6 caracteres)<input id="passNova" type="password" required minlength="6" autocomplete="new-password"></label><label>Repita a nova senha<input id="passRep" type="password" required minlength="6" autocomplete="new-password"></label><p id="passErr" class="login-err" hidden></p><button class="button" type="submit" id="passBtn">Salvar nova senha</button><button class="link-btn" type="button" id="passCancel">Cancelar</button></form>
+   <div id="loadCard" class="login-card"><img src="logo-web.png" alt="Bom Dia" class="login-logo"><h2>Carregando…</h2><p id="loadMsg">Buscando as escalas na nuvem.</p></div>
+   <div id="errCard" class="login-card" hidden><img src="logo-web.png" alt="Bom Dia" class="login-logo"><h2 id="errTitle">Sem conexão</h2><p id="errMsg"></p><button class="button" type="button" id="errRetry">Tentar de novo</button><button class="link-btn" type="button" id="errOut">Sair</button></div>`;
   document.body.appendChild(ov);document.body.classList.add('need-login');
   let retryFn=()=>location.reload();
   let recuperando=/type=recovery/.test(location.hash);
@@ -472,6 +472,12 @@
       const u=data&&data.ultimo_backup,dias=u?(Date.now()-new Date(u))/864e5:null;
       /* build 235: lembrete amarelo (não é erro) e no máximo uma vez por dia neste aparelho */
       const hoje=new Date().toISOString().slice(0,10);let ja='';try{ja=localStorage.getItem('bd_lembrete_backup')||''}catch(_){}
+      /* build 236: no computador (não no celular), baixa o backup completo sozinho quando passou de 7 dias */
+      const computador=!matchMedia('(pointer:coarse)').matches&&innerWidth>=900;
+      if(data&&data.usuarios&&(dias===null||dias>7)&&computador&&typeof window.backupCompletoAuto==='function'){
+        try{const r=await window.backupCompletoAuto(sb);try{localStorage.setItem('bd_lembrete_backup',hoje)}catch(_){}
+          try{toast('Backup semanal baixado automaticamente: '+r.nome+' (pasta Downloads). Guarde em local seguro.')}catch(_){}
+          return}catch(_){/* se falhar, cai no lembrete abaixo */}}
       if(data&&data.usuarios&&(dias===null||dias>7)&&ja!==hoje){try{localStorage.setItem('bd_lembrete_backup',hoje)}catch(_){}
         const m=dias===null?'Lembrete: você ainda não baixou nenhum backup. Abra Painel ADM → Backup.':'Lembrete: faz '+Math.floor(dias)+' dias que você não baixa o backup. Abra Painel ADM → Backup.';
         try{toast(m,'aviso')}catch(_){warn(m)}}}catch(e){}

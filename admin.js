@@ -162,20 +162,20 @@
           <div><b>Completo (todas as contas)</b><span>Escalas de todas as contas e a lista de contas. É o que protege tudo se algo der errado no banco.</span><button type="button" class="button" id="bkBaixar">Baixar backup completo</button></div>
           <div><b>Só a conta aberta${typeof alvoNome==='function'&&alvoNome()?' ('+esc(alvoNome())+')':''}</b><span>Só os dados que estão na tela agora (todos os setores e semanas desta conta), em arquivo único.</span><button type="button" class="button outline" id="bkConta">Baixar só esta conta</button></div>
         </div></section>
+      <section class="adm-novo"><h3>Cópias automáticas no banco</h3>
+        <p class="adm-ajuda">Todo domingo de madrugada o sistema guarda sozinho uma cópia completa. Ficam as 8 últimas semanas.</p>
+        <div id="bkAuto"><p class="adm-vazio">Carregando…</p></div></section>
       <section class="adm-novo"><h3>Restaurar de um backup</h3>
         <p class="adm-ajuda">Escolha um arquivo: o app reconhece sozinho se é o <b>completo</b> (volta para as contas de mesmo e-mail) ou o de <b>uma conta</b> (volta para a conta aberta agora). Em ambos os casos os dados atuais são <b>substituídos</b> (a versão atual fica guardada no histórico, então dá para desfazer). No completo, contas que não existem mais são ignoradas: crie-as de novo antes, com o mesmo e-mail.</p>
         <div class="adm-btns"><label class="button outline import-label">Escolher arquivo de backup…<input type="file" id="bkArq" accept=".json,application/json" hidden></label></div>
         <div id="bkInfo"></div></section>`;
+    listaAuto(box);
     box.querySelector('#bkConta').onclick=()=>{try{exportBackup();aviso('Backup desta conta gerado (pasta Downloads). Guarde o arquivo em local seguro.',true)}catch(er){aviso('Não consegui gerar o backup desta conta: '+er.message)}};
     box.querySelector('#bkBaixar').onclick=async ev=>{
       const b=ev.currentTarget;b.disabled=true;b.textContent='Gerando…';aviso('');
       try{
         const dados=await chama({acao:'backup'});
-        const d=new Date(),p=n=>String(n).padStart(2,'0');
-        const inis=dados.escalas.filter(e=>e&&e.setor==='_config'&&e.dados&&/^\d{4}-\d{2}-\d{2}$/.test(e.dados.baseMonday||'')).map(e=>e.dados.baseMonday).sort();if(!inis.length&&window.state&&state.baseMonday)inis.push(state.baseMonday);
-        const per=inis.length&&window.periodoArquivo?window.periodoArquivo(inis[0],inis.length>1?(()=>{const f=new Date(inis[inis.length-1]+'T12:00:00');f.setDate(f.getDate()+27);return f.getFullYear()+'-'+p(f.getMonth()+1)+'-'+p(f.getDate())})():undefined):'sem-periodo';
-        const nome='backup-bom-dia_'+per+'_salvo-'+p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+'_'+p(d.getHours())+'h'+p(d.getMinutes())+'.json';
-        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dados)],{type:'application/json'}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
+        const nome=nomeBackup(dados,new Date());baixaJson(dados,nome);
         ultimoBackup=new Date().toISOString();
         aviso('Backup gerado: '+nome+' ('+dados.escalas.length+' linhas de '+dados.perfis.length+' conta(s)). Guarde o arquivo em local seguro.',true);
         backup();
@@ -198,6 +198,31 @@
       };
     };
   }
+
+  /* build 236: backups semanais guardados no banco (gera_backup_semanal, via pg_cron) */
+  async function listaAuto(box){
+    const el=box.querySelector('#bkAuto');if(!el)return;
+    try{
+      const {data,error}=await ctx.sb.from('backups_semanais').select('id,criado_em,linhas,contas,tamanho_kb').order('id',{ascending:false});
+      if(error)throw error;if(!el.isConnected)return;
+      el.innerHTML=data&&data.length?`<div class="adm-matriz"><table class="adm-log"><thead><tr><th>Cópia de</th><th>Conteúdo</th><th></th></tr></thead><tbody>${data.map(x=>`<tr><td>${fmt(x.criado_em)}</td><td>${x.contas} conta(s) · ${x.linhas} linhas · ${(x.tamanho_kb/1024).toFixed(1).replace('.',',')} MB</td><td class="adm-btns"><button type="button" class="button outline" data-bka="${x.id}">Baixar</button><button type="button" class="button outline" data-bkr="${x.id}">Restaurar</button></td></tr>`).join('')}</tbody></table></div><div id="bkAutoInfo"></div>`:'<p class="adm-vazio">A primeira cópia automática aparece no próximo domingo.</p>';
+      const pega=async id=>{const {data:r,error:e}=await ctx.sb.from('backups_semanais').select('dados').eq('id',id).maybeSingle();if(e||!r)throw e||new Error('Cópia não encontrada.');return r.dados};
+      el.querySelectorAll('[data-bka]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await pega(+b.dataset.bka);baixaJson(d,nomeBackup(d,new Date(d.gerado_em)));aviso('Cópia baixada (pasta Downloads).',true)}catch(e){aviso('Não consegui baixar: '+e.message)}b.disabled=false});
+      el.querySelectorAll('[data-bkr]').forEach(b=>b.onclick=()=>{const info=el.querySelector('#bkAutoInfo'),lin=b.closest('tr').firstElementChild.textContent;
+        info.innerHTML=`<p class="adm-aviso">Restaurar a cópia de ${esc(lin)} vai substituir as escalas atuais de todas as contas (a versão atual fica no histórico).</p><div class="adm-btns"><button type="button" class="button perigo-solid" id="bkAOk">Sim, restaurar</button><button type="button" class="button outline" id="bkANao">Cancelar</button></div>`;
+        info.querySelector('#bkANao').onclick=()=>{info.innerHTML=''};
+        info.querySelector('#bkAOk').onclick=async ev=>{ev.currentTarget.disabled=true;try{const d=await pega(+b.dataset.bkr);const r=await chama({acao:'restaurar_backup',backup:d});info.innerHTML='';aviso(r.restauradas+' linha(s) restaurada(s).'+(r.sem_conta.length?' Sem conta correspondente: '+r.sem_conta.join(', ')+'.':''),true)}catch(e){aviso(e.message);ev.currentTarget.disabled=false}}});
+    }catch(e){if(el.isConnected)el.innerHTML='<p class="adm-vazio">Não foi possível carregar as cópias: '+esc(e.message)+'</p>'}
+  }
+  function nomeBackup(dados,d){
+    const p=n=>String(n).padStart(2,'0');
+    const inis=(dados.escalas||[]).filter(e=>e&&e.setor==='_config'&&e.dados&&/^\d{4}-\d{2}-\d{2}$/.test(e.dados.baseMonday||'')).map(e=>e.dados.baseMonday).sort();if(!inis.length&&window.state&&state.baseMonday)inis.push(state.baseMonday);
+    const per=inis.length&&window.periodoArquivo?window.periodoArquivo(inis[0],inis.length>1?(()=>{const f=new Date(inis[inis.length-1]+'T12:00:00');f.setDate(f.getDate()+27);return f.getFullYear()+'-'+p(f.getMonth()+1)+'-'+p(f.getDate())})():undefined):'sem-periodo';
+    return 'backup-bom-dia_'+per+'_salvo-'+p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+'_'+p(d.getHours())+'h'+p(d.getMinutes())+'.json';
+  }
+  function baixaJson(dados,nome){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dados)],{type:'application/json'}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
+  /* usado pelo sync.js: baixa o backup completo sozinho (1x por semana, no computador do admin) */
+  window.backupCompletoAuto=async sb=>{const {data,error}=await sb.functions.invoke('admin-usuarios',{body:{acao:'backup'}});if(error||!data||data.erro)throw new Error((data&&data.erro)||(error&&error.message)||'falhou');const nome=nomeBackup(data,new Date());baixaJson(data,nome);return {nome,contas:data.perfis.length}};
 
   function baixaCsv(nome,linhas){
     const txt='﻿'+linhas.map(l=>l.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
