@@ -77,6 +77,75 @@ const diasEvitar = (k) => {
   return Array.isArray(l) ? l : evitaSabado() ? ['sábado'] : [];
 };
 const evitaDia = (k, dia) => dia !== 'domingo' && diasEvitar(k).includes(dia);
+/* build 240: preferências do Gerar (aba Regras → "Preferências do Gerar", por setor)
+   - folgasSeparadas: ao sortear, evita folgas da pessoa uma do lado da outra (preferência, nunca erro)
+   - autoCorrigir: no fim do Gerar e do ciclo novo, roda o "Corrigir todos" sozinho (padrão: sim)
+   - domingosIguais: divide os domingos por igual, contando os ciclos guardados do setor */
+const folgasSeparadas = (s = state.selectedSector) => regras(s).folgasSeparadas === true;
+const autoCorrigir = (s = state.selectedSector) => regras(s).autoCorrigir !== false;
+const domingosIguais = (s = state.selectedSector) => regras(s).domingosIguais === true;
+/* quantas folgas ficariam coladas se a pessoa folgar no dia `dk` (segunda a sábado), com as outras folgas `offs` da semana:
+   dia vizinho de folga, segunda com o domingo da semana de folga, sábado com o domingo da semana seguinte de folga */
+function folgaColada(w, wi, e, dk, offs) {
+  if (!folgasSeparadas() || !w || !e) return 0;
+  const o = DAYS.findIndex((x) => x[0] === dk);
+  if (o < 1) return 0;
+  let n = 0;
+  if (o > 1 && offs.includes(DAYS[o - 1][0])) n++;
+  if (o < 6 && offs.includes(DAYS[o + 1][0])) n++;
+  if (o === 1 && !e.sundayWork) n++;
+  if (o === 6) {
+    const ws = sector().weeks,
+      nx = ws && ws[wi + 1],
+      ne = nx && nx.employees[w.employees.indexOf(e)];
+    if (ne && !ne.sundayWork) n++;
+  }
+  return n;
+}
+/* domingos trabalhados pela pessoa (pelo nome) nos ciclos guardados deste setor, antes do ciclo aberto */
+function domingosAntes(nome) {
+  if (!nome) return 0;
+  return (sector().ciclos || [])
+    .filter((c) => c && c.inicio < state.baseMonday)
+    .reduce((t, c) => t + (c.semanas || []).filter((w) => w && (w.employees || []).some((e) => e.name === nome && e.sundayWork)).length, 0);
+}
+/* troca domingos de quem trabalhou mais (no ciclo + ciclos guardados) com quem trabalhou menos, só onde a troca é permitida
+   (mesmo posto, sem domingo seguido, sem passar de 2 no mês, sem férias/atestado). Semanas até `base`, do ponto e travadas não mudam. */
+function equilibraDomingos(base = 0) {
+  if (!domingosIguais()) return 0;
+  const weeks = sector().weeks,
+    keep = state.selectedWeek,
+    n = Math.min(...weeks.map((w) => w.employees.length));
+  const works = (wi, i) => !!(weeks[wi] && weeks[wi].employees[i] && weeks[wi].employees[i].sundayWork && !ausente(weeks[wi].employees[i], 'domingo', wi)),
+    hist = [...Array(n)].map((_, i) => domingosAntes(weeks[0].employees[i] && weeks[0].employees[i].name)),
+    tot = (i) => hist[i] + weeks.filter((_, wi) => works(wi, i)).length;
+  let trocas = 0;
+  for (let guard = 0; guard < 200; guard++) {
+    let best = null;
+    weeks.forEach((w, wi) => {
+      if (wi <= base || w.realizada || w.travada || closedDay('domingo', wi)) return;
+      state.selectedWeek = wi;
+      for (let p = 0; p < n; p++) {
+        if (!works(wi, p) || (w.employees[p].folgaFixa && w.employees[p].folgaFixa.includes('domingo'))) continue;
+        for (let q = 0; q < n; q++) {
+          if (q === p || w.employees[q].sundayWork) continue;
+          if (hasPosts() && w.employees[q].station !== w.employees[p].station) continue;
+          const gap = tot(p) - tot(q);
+          if (gap < 2 || (best && gap <= best.gap)) continue;
+          if (w.employees[q].restricted !== w.employees[p].restricted && w.employees[q].restricted) continue;
+          if (sundayEligible(q)) continue;
+          best = { gap, wi, p, q };
+        }
+      }
+    });
+    if (!best) break;
+    weeks[best.wi].employees[best.p].sundayWork = false;
+    weeks[best.wi].employees[best.q].sundayWork = true;
+    trocas++;
+  }
+  state.selectedWeek = keep;
+  return trocas;
+}
 const postKeys = () => postosDoSetor(state.selectedSector),
   hasPosts = () => postKeys().length > 0;
 /* mínimo por posto no domingo: o que o gestor definiu ou o padrão do setor (soma = mínimo anterior do setor) */
@@ -792,7 +861,7 @@ function corrigePostoVazio(wi, posto, dia) {
       if (!mem.some((o) => o !== e && worksOn(o, k, wi))) return; // o outro dia não pode ficar vazio
       const nova = new Set([...e.offDays.filter((x) => x !== dia), k]),
         sq = seqComFolgas(e, wi, nova),
-        custo = Math.max(0, sq - lim) * 1000 + w.employees.filter((o) => o.station === posto && o.offDays.includes(k)).length * 10 + Math.abs(DAYS.findIndex((x) => x[0] === k) - DAYS.findIndex((x) => x[0] === dia));
+        custo = Math.max(0, sq - lim) * 1000 + w.employees.filter((o) => o.station === posto && o.offDays.includes(k)).length * 10 + folgaColada(w, wi, e, k, [...nova].filter((x) => x !== k)) * 15 + Math.abs(DAYS.findIndex((x) => x[0] === k) - DAYS.findIndex((x) => x[0] === dia));
       if (!melhor || custo < melhor.custo) melhor = { e, k, custo };
     });
   });
@@ -919,7 +988,11 @@ async function generateAll() {
         ' nas 4 semanas?\n\nSerá refeito: folgas' +
         (g.posts ? ', turnos dos postos' : '') +
         (hasPdv() && g.pdv ? ', números de PDV' : '') +
-        '. A 1ª semana (e as semanas que vieram do ponto) não mudam: o rodízio e os domingos seguem a partir dela. Depois eu corrijo sozinho tudo o que der (CLT e CCT) e aviso só o que não tiver como arrumar. Você pode desfazer depois.',
+        '. A 1ª semana (e as semanas que vieram do ponto) não mudam: o rodízio e os domingos seguem a partir dela. ' +
+        (autoCorrigir()
+          ? 'Depois eu corrijo sozinho tudo o que der (CLT e CCT) e aviso só o que não tiver como arrumar.'
+          : 'No fim eu só aviso o que ficou fora da regra (a correção automática está desligada na aba Regras): use Corrigir na caixinha de erros.') +
+        ' Você pode desfazer depois.',
     ))
   )
     return;
@@ -933,6 +1006,8 @@ async function generateAll() {
   const r = fillSundays();
   /* domingos errados (repetidos, menos de 2 de folga) são acertados; semana realizada (ponto) não muda */
   corrigirDomingos(0);
+  /* build 240: domingos divididos por igual (preferência da aba Regras) */
+  const eqDom = equilibraDomingos(0);
   let late = 0,
     shortPdv = 0,
     restr = 0,
@@ -955,8 +1030,10 @@ async function generateAll() {
       });
   }
   state.selectedWeek = 0;
-  /* corrige sozinho tudo o que der (domingos seguidos, 2 domingos de folga, folgas, dias seguidos) e guarda só o que não teve jeito */
-  corrigeTudo();
+  /* corrige sozinho tudo o que der (domingos seguidos, 2 domingos de folga, folgas, dias seguidos) e guarda só o que não teve jeito
+     build 240: com "Corrigir sozinho ao Gerar" desligado (aba Regras), só avisa */
+  const auto = autoCorrigir();
+  if (auto) corrigeTudo();
   /* domingo com vários turnos: distribui quem trabalha pelos turnos */
   sector().weeks.forEach((_, wi) => distribuiDomingo(wi));
   state.selectedWeek = 0;
@@ -976,12 +1053,14 @@ async function generateAll() {
     (postNotes.length ? ' Rodízio de turnos dos postos: ' + postNotes.join('; ') + '.' : '') +
     (restr ? ' ' + restr + ' colaboradora(s) com restrição após 18h não couberam em turno que termina até 18h.' : '') +
     (late ? ' ' + late + ' colaboradora(s) de domingo ficaram com turno que termina depois do fechamento.' : '') +
-    (er ? ' Não consegui arrumar sozinho (' + er + '): ' + sobra.join(' | ') + '.' : ' Conformidade: sem erros nas 4 semanas.') +
+    (eqDom ? ' Domingos divididos por igual: ' + eqDom + ' troca' + (eqDom === 1 ? '' : 's') + '.' : '') +
+    (er ? (auto ? ' Não consegui arrumar sozinho (' : ' Para corrigir (correção automática desligada; use Corrigir na caixinha de erros) (') + er + '): ' + sobra.join(' | ') + '.' : ' Conformidade: sem erros nas 4 semanas.') +
     (at ? ' ' + at + ' atenção(ões).' : '') +
     ' Use "Desfazer última alteração em lote" para voltar.';
   render();
   toast(
-    'Escala gerada e corrigida. ' + (er ? 'Sobrou ' + er + ' que não tem como arrumar sozinho — veja o aviso.' : 'Sem erros nas 4 semanas.'),
+    (auto ? 'Escala gerada e corrigida. ' : 'Escala gerada (sem correção automática). ') +
+      (er ? (auto ? 'Sobrou ' + er + ' que não tem como arrumar sozinho — veja o aviso.' : er + ' para corrigir na caixinha de erros.') : 'Sem erros nas 4 semanas.'),
     !er,
   );
 }
@@ -1043,7 +1122,8 @@ function avancaDomingos(velhas, novas, reais = velhas) {
   const works = (w, i) => !!(w && w.employees[i] && w.employees[i].sundayWork),
     feitos = {},
     curtas = [];
-  const count = (i) => reais.reduce((t, w) => t + (works(w, i) ? 1 : 0), 0) + (feitos[i] || 0);
+  const hist = novas[0].employees.map((e) => (domingosIguais() ? domingosAntes(e.name) : 0));
+  const count = (i) => reais.reduce((t, w) => t + (works(w, i) ? 1 : 0), 0) + (feitos[i] || 0) + (hist[i] || 0);
   novas.forEach((w, wi) => {
     const k = velhas[wi].employees.filter((e) => e.sundayWork).length,
       ant = wi === 0 ? reais[reais.length - 1] : novas[wi - 1];
@@ -1187,6 +1267,7 @@ function avancaCiclo() {
         });
       });
     }
+    equilibraDomingos(0); /* build 240: domingos por igual (a 1ª semana segue o último domingo do ciclo anterior) */
     weeks.forEach((w, wi) => {
       if (w.realizada || w.travada) return;
       state.selectedWeek = wi;
@@ -1200,7 +1281,7 @@ function avancaCiclo() {
     corrigirDomingos(0);
     corrigirSequencias(0);
     if (hasPdv() && (state.gen || {}).pdv !== false) weeks.forEach((w, wi) => !(w.realizada || w.travada) && assignPdvs(w, wi, true));
-    corrigeTudo();
+    if (autoCorrigir()) corrigeTudo();
     errosQueSobraram().forEach((t) => sobras.push(SECTORS[sk] + ' — ' + t));
   });
   state.selectedSector = sel;
@@ -1233,7 +1314,8 @@ function acertaFolgasSemana(w, wi) {
       const custo = (d) =>
         w.employees.filter((o) => o !== e && o.station === e.station && o.shift === e.shift && o.offDays.includes(d)).length * 10 +
         w.employees.filter((o) => o !== e && o.station === e.station && o.offDays.includes(d)).length * 3 +
-        (evitaDia(e.station, d) ? 5 : 0);
+        (evitaDia(e.station, d) ? 5 : 0) +
+        folgaColada(w, wi, e, d, ok) * 8;
       cand.sort((x, y) => custo(x) - custo(y) || ord(x) - ord(y));
       ok.push(cand[0]);
     }
@@ -2024,6 +2106,8 @@ function renderRotation() {
   if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
+  const pg = document.getElementById('prefGerarPanel');
+  if (pg) pg.innerHTML = prefGerarPanel();
   /* abertura do setor fica no mesmo cartão do fechamento (Horário de funcionamento) */
   const abS = document.getElementById('abSem');
   if (abS) {
@@ -3137,6 +3221,7 @@ function balanceOffs(w, chain) {
     let c = (2 * (cs - tgt(e.shift, d)) + 1) * 100 + (2 * (tot[d] - tgtTot(d)) + 1) * 30; // segue o movimento esperado do dia
     if (!picked.length) c += seqCost(e, d);
     if (evitaDia(e.station, dayKeys[d])) c += 400; // evita os dias marcados para o posto (regra configurável; padrão: sábado)
+    c += folgaColada(w, wi, e, dayKeys[d], picked.map((x) => dayKeys[x])) * 350; // folgas não seguidas (preferência da aba Regras)
     const M = shiftMem[e.shift] || 0;
     if (M >= 2 && M - (cs + 1) < Math.ceil(M / 2)) c += 8000; // pelo menos metade do turno presente
     if (noSameOff().includes(e.station) && used['nso-' + d]) c += 5000; // Fiscal/Recepção (todos os postos marcados formam um grupo): mesmo dia só se não houver saída
@@ -3346,6 +3431,17 @@ function acompanhaAbertura(campo, antes, depois) {
     if (mexeu) semanas++;
   });
   return semanas;
+}
+/* build 240: preferências do Gerar (por setor) */
+function prefGerarPanel() {
+  const fs = folgasSeparadas(),
+    ac = autoCorrigir(),
+    di = domingosIguais();
+  return `<label>Preferências do Gerar</label>
+  <label class="check-row"><input type="checkbox" id="prefFolgasSep" ${fs ? 'checked' : ''} /> <b>Folgas não seguidas</b></label><p class="helper">Ao sortear (Gerar, Sugerir folgas, Corrigir), o app tenta não colocar as folgas da pessoa uma do lado da outra (ex.: segunda e terça, ou sábado e o domingo seguinte). Folga fixa, cobertura dos postos e quem não folga junto vêm antes; se não houver outro jeito, ele junta, sem dar erro. Você pode juntar à mão quando quiser.</p>
+  <label class="check-row"><input type="checkbox" id="prefAutoCorrigir" ${ac ? 'checked' : ''} /> <b>Corrigir sozinho ao Gerar</b></label><p class="helper">${ac ? 'Ligado: no fim do Gerar e do ciclo novo o app faz o "Corrigir todos" sozinho e avisa só o que não teve jeito.' : 'Desligado: o Gerar monta a escala e só avisa o que ficou fora da regra; você corrige um por um (ou "Corrigir todos") na caixinha de erros.'} Os domingos da CCT e os dias seguidos continuam sendo acertados na montagem.</p>
+  <label class="check-row"><input type="checkbox" id="prefDomIguais" ${di ? 'checked' : ''} /> <b>Domingos divididos por igual</b></label><p class="helper">Ao escolher quem trabalha no domingo (Gerar e ciclo novo), entra primeiro quem trabalhou menos domingos, somando os ciclos guardados deste setor. Se alguém ficou com 2 ou mais domingos a mais que uma colega do mesmo posto, o app troca, sempre sem domingo seguido e sem passar de 2 no mês.</p>
+  <p class="helper">Vale para este setor. Nada muda na escala já montada: só no próximo Gerar.</p>`;
 }
 function domVariosPanel() {
   const on = betaDomTurnos();
@@ -3759,7 +3855,8 @@ function fillSundays(base = 0) {
     noPost = [];
   /* domingo de férias/atestado não conta como domingo trabalhado */
   const domT = (w, i) => !!(w && w.employees[i] && w.employees[i].sundayWork && !ausente(w.employees[i], 'domingo', weeks.indexOf(w)));
-  const worked = (i) => weeks.reduce((t, w) => t + (domT(w, i) ? 1 : 0), 0);
+  const hist = weeks[0].employees.map((e) => (domingosIguais() ? domingosAntes(e.name) : 0));
+  const worked = (i) => weeks.reduce((t, w) => t + (domT(w, i) ? 1 : 0), 0) + (hist[i] || 0);
   const works = (w, i) => domT(w, i);
   weeks.forEach((w, wi) => {
     if (wi <= base || w.employees.some((e) => e.sundayWork)) return;
@@ -7102,6 +7199,21 @@ document.addEventListener('change', async (event) => {
     toast(
       'Abertura ' + (campo === 'sem' ? 'de segunda a sábado' : 'do domingo') + ' em ' + SECTORS[state.selectedSector] + ': ' + t.value + '.' +
         (n ? ' ' + (campo === 'sem' ? 'O turno que abria às ' : 'O domingo que começava às ') + antes + ' passou para ' + t.value + ' em ' + n + ' semana(s), da semana aberta em diante. Semanas travadas 🔒 e do ponto não mudam.' : ''),
+      true,
+    );
+    return;
+  }
+  if (t.id === 'prefFolgasSep' || t.id === 'prefAutoCorrigir' || t.id === 'prefDomIguais') {
+    const r = regraDoSetor(),
+      campo = { prefFolgasSep: 'folgasSeparadas', prefAutoCorrigir: 'autoCorrigir', prefDomIguais: 'domingosIguais' }[t.id];
+    r[campo] = t.checked;
+    render();
+    toast(
+      {
+        folgasSeparadas: t.checked ? 'Folgas não seguidas ligado em ' + SECTORS[state.selectedSector] + ': vale no próximo Gerar, Sugerir folgas ou Corrigir.' : 'Folgas não seguidas desligado em ' + SECTORS[state.selectedSector] + '.',
+        autoCorrigir: t.checked ? 'O Gerar volta a corrigir sozinho em ' + SECTORS[state.selectedSector] + '.' : 'Em ' + SECTORS[state.selectedSector] + ' o Gerar agora só avisa: corrija na caixinha de erros.',
+        domingosIguais: t.checked ? 'Domingos divididos por igual ligado em ' + SECTORS[state.selectedSector] + ': vale no próximo Gerar e no ciclo novo.' : 'Domingos divididos por igual desligado em ' + SECTORS[state.selectedSector] + '.',
+      }[campo],
       true,
     );
     return;

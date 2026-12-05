@@ -287,6 +287,13 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 240 — Preferências do Gerar (aba Regras)
+Cartão novo **Preferências do Gerar** na aba Regras, por setor. São preferências, não regras: nunca viram erro.
+- **Folgas não seguidas** (desligada no padrão): Gerar, Sugerir folgas, Corrigir e o ciclo novo tentam não colocar as folgas da pessoa uma do lado da outra (seg+ter, domingo de folga + segunda, sábado + domingo de folga da semana seguinte). Folga fixa, cobertura dos postos e "não folgam no mesmo dia" vêm antes; se não houver outro jeito, ele junta. Dá para juntar à mão.
+- **Corrigir sozinho ao Gerar** (ligada no padrão = como era antes): desligada, o Gerar e o ciclo novo não rodam o "Corrigir todos" no fim; só avisam o que ficou fora da regra (caixinha de erros). Os domingos da CCT e os dias seguidos continuam sendo acertados na montagem. A pergunta do Gerar diz qual dos dois vai acontecer.
+- **Domingos divididos por igual** (desligada no padrão): ao escolher quem trabalha no domingo (Gerar e ciclo novo), entra primeiro quem trabalhou menos domingos somando os ciclos guardados do setor (pelo nome). Depois, quem ficou com 2 ou mais domingos a mais que uma colega do mesmo posto troca com ela, sempre sem domingo seguido, sem passar de 2 no mês e sem férias/atestado. A Semana 1, semanas do ponto e travadas não mudam.
+- Teste novo `tests/preferencias-gerar.js`.
+
 ## Build 239 — "Domingo com vários turnos" na aba Turnos
 - A chave **"Domingo com vários turnos"** saiu do fim da aba Regras e foi para a aba **Turnos**, ao lado de **Quantidade de turnos** (no celular, logo abaixo). Funciona igual: vale só para o setor aberto.
 

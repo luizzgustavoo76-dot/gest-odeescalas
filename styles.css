@@ -1021,3 +1021,4 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings .dom-varios-card .check-row{margin:0}
 .settings .dom-varios-card .helper{margin:4px 0 0}
 @media(max-width:760px){.settings [data-panel="shifts"]>.turnos-topo{grid-template-columns:1fr}}
+#prefGerarPanel .check-row{margin-top:14px}
