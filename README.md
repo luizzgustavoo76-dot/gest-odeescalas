@@ -728,6 +728,9 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 232 — PDVs de cada turno só com os turnos do caixa
+- Com turnos por posto ligado, o quadro "PDVs de cada turno" mostra só os turnos da Operadora Caixa (antes listava também os turnos de Pacote, Fiscal etc., sempre com 0 operadoras).
+
 ## Build 231 — Turnos por posto: análise de folgas e demais telas só com os turnos do posto
 - "Folgas por dia, posto e turno" e "Pessoas por posto e turno": com turnos por posto, cada posto lista só os turnos dele (antes repetia os turnos de todos os postos com o nome do posto).
 - "Pontos de atenção" mostra o posto junto do turno; a pergunta de volta de férias/atestado só oferece turnos do posto da pessoa; colaboradora nova entra num turno do próprio posto; o +/− de turno do modo ajuste troca só entre turnos do posto.

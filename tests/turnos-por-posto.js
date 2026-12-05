@@ -73,6 +73,7 @@ await A.evaluate(()=>renderOffAnalysis());
 const quadro=await A.evaluate(()=>{const t=document.querySelector('.oa-unif');if(!t)return null;const r={};let g='';[...t.querySelectorAll('tr')].forEach(tr=>{if(tr.classList.contains('oa-grp'))g=tr.textContent.trim();else if(g&&!tr.classList.contains('oa-subtotal')&&tr.querySelector('th.oa-row')&&!/^Total/.test(tr.querySelector('th.oa-row').textContent))(r[g]=r[g]||[]).push(tr.querySelector('th.oa-row').textContent)});return r});
 T('análise de folgas: cada posto lista só os turnos dele',quadro&&Object.values(quadro).every(l=>l.length===2),JSON.stringify(quadro));
 T('Pessoas por posto e turno: cada posto só com os turnos dele',await A.evaluate(()=>[...document.querySelectorAll('.oa-turnos tbody tr')].every(tr=>tr.querySelectorAll('td').length===2)));
+T('PDVs de cada turno: só os turnos da Operadora Caixa',await A.evaluate(()=>{const h=pdvPlanPanel?pdvPlanPanel():'';const n=(h.match(/class="pdv-shift"/g)||[]).length;return n===week().shifts.filter(s=>s.posto==='caixa').length}));
 T('WhatsApp mostra o posto junto do turno',await A.evaluate(()=>textoWhats().split('\n').filter(l=>/º turno\*/.test(l)).every(l=>/\* ?[^*]+ · \d+º turno\*/.test(l)||/^\*[A-ZÀ-ú][^*]* · \dº turno\*/.test(l))));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

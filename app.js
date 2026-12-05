@@ -7592,6 +7592,8 @@ function pdvPlanPanel() {
     plan = sector().pdvPlan || {};
   const rows = w.shifts
     .map((sh, i) => {
+      /* turnos por posto: PDV é só da Operadora Caixa, então só os turnos do caixa aparecem aqui */
+      if (sh.posto && sh.posto !== 'caixa') return '';
       const n = w.employees.filter((e) => e.station === 'caixa' && e.shift === i).length,
         sel = (plan[i] || []).filter((x) => x <= w.pdvCount).slice(0, n),
         warn = false;
