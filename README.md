@@ -287,6 +287,10 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 238 — "Saiba mais" em Regras só quando tem texto escondido de verdade
+- O "Saiba mais ▾" aparecia em textos que já cabiam inteiros (no computador, clicar não abria nada) ou que escondiam só 1 linha.
+- Agora o app mede o texto na largura da tela: se cabe em até 3 linhas, mostra inteiro e **sem botão**; o "Saiba mais" só aparece quando há bastante texto escondido. Recalcula ao girar o celular ou mudar o tamanho da janela.
+
 ## Build 109 — Folga fixa
 - Caixinha **Folga fixa** junto das folgas de cada colaboradora: os dias de folga marcados ficam travados em todas as semanas (salva no cadastro do setor).
 - Com a caixinha marcada, o gerador (Completar, Sugerir, Corrigir, trocar modelo) não muda esses dias; as caixas dos dias travados ficam desabilitadas.
