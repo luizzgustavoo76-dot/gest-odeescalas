@@ -21,3 +21,22 @@ const r2=await A.evaluate(()=>{const w=week();w.shifts.forEach(s=>{s.lunchStart=
 T('sem trecho abaixo do mínimo do quadro, sem aviso',!r2.vis===(r2.n===0),JSON.stringify(r2));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();
+/* build 248: intervalo do quadro (30 min, 1 hora, 2 horas) */
+(async()=>{const {chromium}=require('playwright');const fs=require('fs');const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto((process.env.BASE||'http://localhost:8765')+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(8);render()});
+const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};const faixas=()=>A.evaluate(()=>[...document.querySelectorAll('#coverageBoardBody tr td:first-child')].map(t=>t.textContent));
+const f60=await faixas();T('padrão: de hora em hora',f60.length>5&&f60.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===60}),f60.slice(0,3).join(' '));
+await A.click('[data-bpasso="30"]');const f30=await faixas();
+T('30 min: o dobro de linhas, faixas de meia hora',f30.length>=f60.length*2-2&&f30.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===30}),f30.slice(0,3).join(' '));
+await A.click('[data-bpasso="120"]');const f120=await faixas();
+T('2 horas: faixas de 2 horas',f120.slice(1,-1).every(t=>{const [a,z]=t.split('–').map(mins);return z-a===120}),f120.join(' '));
+T('botão marcado',await A.evaluate(()=>document.querySelector('[data-bpasso="120"]').classList.contains('on')));
+await A.reload();await A.waitForTimeout(1500);await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';render()});
+T('escolha fica guardada neste aparelho',await A.evaluate(()=>boardPasso()===120));
+T('sem erros de script',!errs.length,errs.join(' | '));
+await b.close()})();

@@ -2573,14 +2573,22 @@ function cobreFaixa(e, start, end) {
 }
 const ctlBtns = (attrs, folga) =>
   `<span class="oa-ctl"><button type="button" class="oa-b" ${attrs} data-dl="-1" aria-label="menos 1" title="${folga ? 'Tirar 1 folga deste dia' : 'Tirar 1 pessoa deste dia'}">−</button><button type="button" class="oa-b" ${attrs} data-dl="1" aria-label="mais 1" title="${folga ? 'Colocar mais 1 folga neste dia' : 'Colocar mais 1 pessoa neste dia'}">+</button></span>`;
+const BOARD_PASSOS = [[30, '30 min'], [60, '1 hora'], [120, '2 horas']];
+function boardPasso() {
+  let v = 60;
+  try { v = +localStorage.getItem('bd_board_passo') || 60; } catch (_) {}
+  return BOARD_PASSOS.some((p) => p[0] === v) ? v : 60;
+}
 function renderBoard() {
   cobMinCache = null;
   const bands = [],
     close = mins(fechaSem());
   /* começa na abertura do setor (a menor entre segunda a sábado e domingo); a 1ª faixa vai até a próxima hora cheia */
   const ab = aberturaSetor();
+  /* build 248: intervalo do quadro escolhido pelo gerente (30 min, 1 h ou 2 h), guardado neste aparelho */
+  const passo = boardPasso();
   for (let start = Math.min(mins(ab.sem), mins(ab.dom)), stop; start < close; start = stop) {
-    stop = Math.min(Math.floor(start / 60) * 60 + 60, close);
+    stop = Math.min(Math.floor(start / passo) * passo + passo, close);
     bands.push([time(start) + '–' + time(stop), time(start), time(stop)]);
   }
   const keys = hasPosts() ? postKeys().filter((k) => week().employees.some((e) => e.station === k)) : [];
@@ -2591,7 +2599,7 @@ function renderBoard() {
     fechaSem() +
     '; domingo até ' +
     fechaDom() +
-    '. O número é quantas estão na maior parte da hora; quando muda dentro da hora (entrada, almoço, saída), a linha pequena mostra o menor e o horário. Verde indica maior cobertura e vermelho a menor.' +
+    '. O número é quantas estão na maior parte de cada faixa; quando muda dentro da faixa (entrada, almoço, saída), a linha pequena mostra o outro número e o horário. Verde indica maior cobertura e vermelho a menor.' +
     (boardPosto ? ' Mostrando só: ' + POST_NAMES[boardPosto] + '.' : '');
   const table = document.getElementById('coverageBoard'),
     wrap = table.closest('.table-wrap');
@@ -2606,6 +2614,7 @@ function renderBoard() {
     (keys.length
       ? `<div class="board-chips" role="group" aria-label="Posto"><button type="button" class="chip${boardPosto ? '' : ' on'}" data-bpost="">Todos</button>${keys.map((k) => `<button type="button" class="chip${boardPosto === k ? ' on' : ''}" data-bpost="${k}">${POST_NAMES[k]}</button>`).join('')}</div>`
       : '') +
+    `<div class="board-chips board-passo" role="group" aria-label="Intervalo"><span class="bp-rot">Intervalo:</span>${BOARD_PASSOS.map(([v, r]) => `<button type="button" class="chip${passo === v ? ' on' : ''}" data-bpasso="${v}">${r}</button>`).join('')}</div>` +
     `<button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button>`;
   const rows = bands.map(([label, start, end]) => ({
       label,
@@ -2633,7 +2642,14 @@ function renderBoard() {
               : 'coverage-mid';
   /* trecho dentro da hora abaixo do menor número do quadro (contando só horas com gente); a 1ª e a última faixa ficam de fora (abertura/fechamento) */
   const lowAberto = Math.min(...all.filter((n) => n > 0)),
-    ehBuraco = (x, ri) => !!x && x.min !== undefined && x.min < x.n && x.min < lowAberto && ri > 0 && ri < rows.length - 1;
+    ehBuraco = (x, ri, di) => {
+      if (!x || x.min === undefined || !(x.min < x.n) || !(x.min < lowAberto) || ri === 0 || ri === rows.length - 1) return false;
+      /* minutos de abertura/fechamento do próprio dia (domingo abre e fecha em outro horário) não contam */
+      const dom = DAYS[di] && DAYS[di][0] === 'domingo',
+        abre = mins(dom ? ab.dom : ab.sem),
+        fecha = mins(dom ? fechaDom() : fechaSem());
+      return mins(x.de) > abre && mins(x.ate) < fecha;
+    };
   document.getElementById('coverageBoardHead').innerHTML =
     `<tr><th>Período</th>${DAYS.map((d) => `<th>${d[1]}<br>${short(date(d[0]))}${holidayTag(d[0])}</th>`).join('')}</tr>`;
   document.getElementById('coverageBoardBody').innerHTML = rows
@@ -2643,7 +2659,7 @@ function renderBoard() {
           .map((n, i) => {
             const d = DAYS[i];
             const x = r.det[i],
-              buraco = ehBuraco(x, rows.indexOf(r)),
+              buraco = ehBuraco(x, rows.indexOf(r), i),
               nota = x && x.min !== undefined ? `<small class="cov-nota${buraco ? ' baixa' : ''}" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${buraco ? '⚠ ' : ''}${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
             return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
           })
@@ -2654,7 +2670,7 @@ function renderBoard() {
   const buracos = [];
   rows.forEach((r) =>
     r.det.forEach((x, i) => {
-      if (ehBuraco(x, rows.indexOf(r))) buracos.push({ d: DAYS[i], x, ord: i * 10000 + mins(x.de) });
+      if (ehBuraco(x, rows.indexOf(r), i)) buracos.push({ d: DAYS[i], x, ord: i * 10000 + mins(x.de) });
     }),
   );
   buracos.sort((a, b) => a.ord - b.ord);
@@ -2670,7 +2686,7 @@ function renderBoard() {
     av.className = 'cov-buracos';
     av.hidden = !buracos.length;
     av.innerHTML = buracos.length
-      ? `<strong>⚠ Horário descoberto dentro da hora</strong><ul>${buracos.map((b) => `<li><b>${b.d[1]} ${b.x.de}–${b.x.ate}:</b> ${b.x.min === 0 ? 'nenhuma ' + quem : 'só ' + b.x.min + ' ' + quem + (b.x.min === 1 ? '' : 's')}</li>`).join('')}</ul><small>Normalmente é almoço de várias pessoas ao mesmo tempo. Ajuste os almoços na aba Turnos ou mude uma folga.</small>`
+      ? `<strong>⚠ Horário descoberto dentro da faixa</strong><ul>${buracos.map((b) => `<li><b>${b.d[1]} ${b.x.de}–${b.x.ate}:</b> ${b.x.min === 0 ? 'nenhuma ' + quem : 'só ' + b.x.min + ' ' + quem + (b.x.min === 1 ? '' : 's')}</li>`).join('')}</ul><small>Normalmente é almoço de várias pessoas ao mesmo tempo. Ajuste os almoços na aba Turnos ou mude uma folga.</small>`
       : '';
   }
 }
@@ -9314,8 +9330,13 @@ function moveTurno(k, i, delta) {
   );
 }
 document.addEventListener('click', (e) => {
-  const t = e.target.closest && e.target.closest('[data-ajuste],[data-bpost],[data-oa]');
+  const t = e.target.closest && e.target.closest('[data-ajuste],[data-bpost],[data-bpasso],[data-oa]');
   if (!t) return;
+  if (t.hasAttribute('data-bpasso')) {
+    try { localStorage.setItem('bd_board_passo', t.dataset.bpasso); } catch (_) {}
+    renderBoard();
+    return;
+  }
   if (t.hasAttribute('data-ajuste')) {
     modoAjuste = !modoAjuste;
     render();
