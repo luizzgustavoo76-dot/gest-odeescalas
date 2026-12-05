@@ -1,0 +1,20 @@
+/* build 237: semana travada mantém as cores das folgas (só não deixa mudar) */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();const A=await (await b.newContext({viewport:{width:1400,height:1000}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(6);week().employees[1].sundayWork=true;render()});
+const cores=()=>A.evaluate(()=>[...document.querySelectorAll('#scheduleTable .off-chip span')].map(s=>{const c=getComputedStyle(s);return c.backgroundColor+'|'+c.color}).join(';'));
+const antes=await cores();await A.click('#lockWeekBtn');await A.waitForTimeout(300);
+T('semana travada',await A.evaluate(()=>document.body.classList.contains('semana-travada')));
+T('cores das folgas iguais às da semana destravada',(await cores())===antes);
+T('folgas continuam bloqueadas',await A.evaluate(()=>[...document.querySelectorAll('#scheduleTable .off-chip input')].every(i=>i.disabled)));
+T('caixinhas escondidas das folgas não aparecem',await A.evaluate(()=>[...document.querySelectorAll('#scheduleTable .off-chip input')].every(i=>getComputedStyle(i).opacity==='0'||getComputedStyle(i).display==='none'||i.getBoundingClientRect().width<2)));
+T('turno com texto escuro (legível)',await A.evaluate(()=>{const s=document.querySelector('#scheduleTable select');return getComputedStyle(s).opacity==='1'&&getComputedStyle(s).color==='rgb(32, 41, 56)'}));
+await A.click('#lockWeekBtn');await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="destravar"]');await A.waitForTimeout(300);
+T('destravar libera de novo',await A.evaluate(()=>[...document.querySelectorAll('#scheduleTable .off-chip input')].some(i=>!i.disabled)));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();
