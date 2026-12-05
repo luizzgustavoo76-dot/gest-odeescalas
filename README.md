@@ -287,6 +287,13 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 246 — PDVs seguem sempre os PDVs marcados para cada turno
+- **Bug:** a lista "PDVs de cada turno" só era usada no Gerar/Aplicar. Ao refazer folgas ou completar semanas, o app escolhia qualquer PDV livre — e quem não cabia nos PDVs marcados ia para um PDV **não marcado** (ex.: PDV 9), aparecendo assim na Escala do dia.
+- **Agora:** em toda redistribuição o app usa primeiro os PDVs marcados do turno (e o revezamento entre eles). Só usa outro PDV quando não tem jeito (mais operadoras trabalhando juntas do que PDVs marcados).
+- Nesse caso aparece um **aviso amarelo** (não trava a impressão): "Semana 2: Kelyn (1º turno) está no PDV 9, que não está marcado… O 1º turno tem 5 operadoras e só 4 PDVs marcados… Marque mais um em Turnos → PDVs de cada turno." Se houver PDV do turno sobrando, o **Corrigir** refaz os PDVs da semana.
+- Versão dos arquivos do topo (preload) acertada; teste `domingo-distribui-minimo.js` agora acha a chave "Domingo com vários turnos" na aba Turnos.
+- Novo teste `pdv-plano-turno.js`.
+
 ## Build 245 — Escala do dia ocupa a linha toda
 - No computador, os 7 botões da **Escala do dia** agora têm a mesma largura e preenchem a linha inteira (antes ocupavam só metade e sobrava espaço à direita). No celular continua igual.
 

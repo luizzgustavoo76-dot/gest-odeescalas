@@ -780,13 +780,14 @@ function assignPdvs(w, wi, fresh) {
   let short = 0;
   /* fresh: quem entra mais cedo (1º turno) pega os PDVs mais baixos, 1 a 4 primeiro */
   if (fresh) emps.sort((a, b) => mins(w.shifts[a.shift].start) - mins(w.shifts[b.shift].start) || a.id - b.id);
-  const plan = (fresh && sector().pdvPlan) || {},
+  /* build 246: os PDVs marcados para cada turno valem sempre (antes só no Gerar/Aplicar); PDV fora da lista só quando não há outro jeito */
+  const plan = sector().pdvPlan || {},
     reserved = new Set(Object.values(plan).flat());
   emps.forEach((e) => {
     const used = new Set(done.filter((o) => clash(e, o)).map((o) => o.pdv));
-    let pick = !fresh && act.includes(e.pdv) && !used.has(e.pdv) ? e.pdv : 0;
     /* PDVs escolhidos para este turno; sem escolha, usa os que não foram reservados a outro turno */
     const mine = (plan[e.shift] || []).filter((n) => act.includes(n)).sort((x, y) => x - y);
+    let pick = !fresh && act.includes(e.pdv) && !used.has(e.pdv) && (!mine.length || mine.includes(e.pdv)) ? e.pdv : 0;
     if (!pick && mine.length) pick = mine.find((n) => !used.has(n)) || 0;
     /* revezamento: sem PDV livre entre os marcados, assume o PDV de quem é de outro turno e sai antes (troca de operadora) */
     const share = (list) => {
@@ -801,7 +802,7 @@ function assignPdvs(w, wi, fresh) {
           Math.max(...done.filter((o) => o.pdv === n && clash(e, o)).map((o) => mins(w.shifts[o.shift].end)));
       return ok.sort((x, y) => cnt(x) - cnt(y) || endOf(x) - endOf(y) || x - y)[0] || 0;
     };
-    if (!pick && fresh && mine.length) pick = share(mine);
+    if (!pick && mine.length) pick = share(mine);
     if (!pick && fresh && !mine.length)
       for (const n of act)
         if (!used.has(n) && !reserved.has(n)) {
@@ -2684,7 +2685,7 @@ function fixBtn(f, text) {
   if (!f) return '';
   const id = 'f' + ++fixSeq;
   FIXES[id] = { ...f, text };
-  const dica = { postoVazio: 'Muda a folga de uma delas para outro dia, sem deixar o posto vazio e sem passar do limite de dias seguidos', interjornada: 'Passa a pessoa para o turno do domingo que dá 11h de descanso; sem esse turno, troca o domingo com uma colega do mesmo posto (descanso de 11h, sem domingo seguido)', pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
+  const dica = { pdvPlano: 'Refaz os PDVs da semana seguindo os PDVs marcados para cada turno', postoVazio: 'Muda a folga de uma delas para outro dia, sem deixar o posto vazio e sem passar do limite de dias seguidos', interjornada: 'Passa a pessoa para o turno do domingo que dá 11h de descanso; sem esse turno, troca o domingo com uma colega do mesmo posto (descanso de 11h, sem domingo seguido)', pdv: 'Passa para um PDV livre quem chegou por último (as outras operadoras não mudam)', restritas: 'Move quem tem restrição para o turno mais cedo', domingoHora: 'Ajusta o horário do domingo para o limite', folgas: 'Recalcula as folgas desta semana', almoco: 'Refaz os horários de almoço em cascata', fechamento: 'Antecipa a entrada para a jornada terminar no fechamento', domingo: 'Escala no domingo quem pode, até cada posto chegar ao mínimo', sequencia: 'Leva uma folga para dentro do limite de dias seguidos (Regras)', domingosCct: 'Troca o domingo com quem tem folga sobrando (mesmo posto primeiro), garantindo 2 domingos de folga para todos' }[String(f.k).split(':')[0]] || '';
   return ` <button type="button" class="fix-btn" data-fix="${id}" title="${escape(dica)}">Corrigir</button>`;
 }
 /* art. 67: no máximo 6 dias seguidos de trabalho. Para quem passa disso (inclusive na virada de uma semana para a outra),
@@ -2807,6 +2808,11 @@ function aplicaCorrecao(id) {
     render();
     if (c.restam.length) toast('Corrigi o que deu' + (c.trocas ? ' (' + c.trocas + ' troca' + (c.trocas === 1 ? '' : 's') + ')' : '') + ', mas não consegui garantir 2 domingos de folga para ' + c.restam.join(', ') + ': o mínimo de domingo está alto para a equipe, ou as trocas batem em folga fixa, férias ou posto. Ajuste à mão (ou use Desfazer).');
     else toast('Corrigido: ' + c.trocas + ' domingo' + (c.trocas === 1 ? '' : 's') + ' revezado' + (c.trocas === 1 ? '' : 's') + ' e folgas recalculadas. Se não gostou, use Desfazer.', true);
+    return;
+  }
+  if (f.k === 'pdvPlano') {
+    if (hasPdv()) assignPdvs(w, f.wi, true);
+    render();
     return;
   }
   if (f.k === 'folgas') {
@@ -7189,6 +7195,28 @@ function compliance() {
         );
       }
       if (!v) run = 0;
+    });
+  }
+  /* build 246: alguém num PDV que não está marcado para o turno dele (faltou PDV marcado para todas trabalharem juntas) */
+  if (hasPdv() && sector().pdvPlan) {
+    const plano = sector().pdvPlan;
+    weeks.forEach((w, wi) => {
+      if (!w || w.travada) return;
+      w.employees.forEach((e) => {
+        const mine = plano[e.shift] || [];
+        if (e.station !== 'caixa' || foraSemana(e, wi) || !e.pdv || !mine.length || mine.includes(e.pdv) || !w.shifts[e.shift]) return;
+        const n = w.employees.filter((x) => x.station === 'caixa' && x.shift === e.shift && !foraSemana(x, wi)).length,
+          tn = w.shifts[e.shift].name;
+        add(
+          'atenção',
+          'Semana ' + (wi + 1) + ': ' + formataNome(e.name) + ' (' + tn + ') está no PDV ' + pdvN(e.pdv) + ', que não está marcado para o ' + tn + '. ' +
+            (n > mine.length
+              ? 'O ' + tn + ' tem ' + n + ' operadoras e só ' + mine.length + ' PDVs marcados (' + mine.map(pdvN).join(', ') + '): nos dias em que todas trabalham falta PDV. Marque mais um em Turnos → PDVs de cada turno.'
+              : 'Clique em Corrigir para colocá-la num PDV do turno.'),
+          [wi],
+          { k: 'pdvPlano', wi },
+        );
+      });
     });
   }
   return out;

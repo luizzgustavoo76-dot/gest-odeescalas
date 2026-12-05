@@ -51,7 +51,7 @@ const sel=await A.$('#feriadoEscala select[data-fer-turno]');
 T('painel do feriado: trocar turno da pessoa por ali',!!sel);
 if(sel){const r=await A.evaluate(()=>{const s=document.querySelector('#feriadoEscala select[data-fer-turno]');const n=s.dataset.ferNome;const v=s.value==='0'?'1':'0';s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));return escFeriado('2026-12-19').pessoas[n]===+v});T('troca salva na escala do feriado',r)}
 // desligar a chave: domingo volta ao horário único, turnos guardados
-await A.evaluate(()=>{state.selectedWeek=1;render();document.querySelector('.tab[data-tab="rules"]').click()});await A.waitForTimeout(200);
+await A.evaluate(()=>{state.selectedWeek=1;render();document.querySelector('.tab[data-tab="shifts"]').click()});await A.waitForTimeout(200);
 await A.click('#domVarios');await A.waitForTimeout(300);
 T('desligado: sem turnos, sem alertas, sem coluna Turno',await A.evaluate(async()=>!turnosDomingo()&&problemasDomingo().length===0&&!/<th[^>]*>Turno<\/th>/.test((String(await buildPrintHtml()).split('Escala de domingo')[1]||'').split('</table>')[0])));
 T('desligado: turnos ficam guardados',await A.evaluate(()=>week().domTurnos.length===2));
