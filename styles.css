@@ -1014,3 +1014,10 @@ body.semana-travada select[data-trava-dis],body.semana-travada input[data-trava-
 body.semana-travada :not(.off-chip)>input[type=checkbox][data-trava-dis],body.semana-travada :not(.off-chip)>input[type=radio][data-trava-dis]{opacity:1!important}
 body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana-travada .operator-card label:has(>input[data-trava-dis]) *{color:var(--ink)!important;opacity:1!important}
 .ajuda-mais[hidden]{display:none!important}
+/* build 239: "Domingo com vários turnos" na aba Turnos, ao lado da quantidade de turnos */
+.settings [data-panel="shifts"]>.turnos-topo{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 4px}
+.settings [data-panel="shifts"]>.turnos-topo>.setting-block{margin:0}
+.settings .dom-varios-card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:10px 14px}
+.settings .dom-varios-card .check-row{margin:0}
+.settings .dom-varios-card .helper{margin:4px 0 0}
+@media(max-width:760px){.settings [data-panel="shifts"]>.turnos-topo{grid-template-columns:1fr}}

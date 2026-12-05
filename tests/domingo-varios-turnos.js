@@ -10,11 +10,10 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='18:00';state.baseMonday='2026-12-06';state.selectedSector='padaria';setActive(8);replicate('team');state.selectedWeek=1;render()});
 await A.click('.tab[data-tab="shifts"]');await A.waitForTimeout(300);
 T('setor novo: chave desligada, sem botão de vários turnos',!(await A.$('[data-dom-turnos]')));
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
-T('aba Regras tem a chave "Domingo com vários turnos" desligada',await A.isVisible('#domVarios')&&!(await A.isChecked('#domVarios')));
+T('aba Turnos tem a chave "Domingo com vários turnos" (ao lado da quantidade de turnos) desligada',await A.isVisible('#domVarios')&&!(await A.isChecked('#domVarios')));
 await A.click('#domVarios');await A.waitForTimeout(300);
+T('a chave saiu da aba Regras',!(await A.$('[data-panel="rules"] #domVarios')));
 T('ligou só neste setor',await A.evaluate(()=>sector().domVarios===true&&!state.sectors['hortifruti']?.domVarios));
-await A.click('.tab[data-tab="shifts"]');await A.waitForTimeout(300);
 T('ligado: botão "Usar vários turnos no domingo"',await A.isVisible('[data-dom-turnos]'));
 T('ligado sem turnos: um cartão só (Tipo de domingo com o botão "Dividir este domingo em turnos")',await A.evaluate(()=>!document.querySelector('.dom-multi')&&!!document.querySelector('.sunday-card:not([hidden]) [data-sunday="mode"]')&&/Dividir este domingo em turnos/.test(document.querySelector('.sunday-card:not([hidden])').textContent)));
 await A.click('[data-dom-turnos]');await A.waitForTimeout(300);
