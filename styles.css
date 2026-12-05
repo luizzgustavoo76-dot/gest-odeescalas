@@ -1022,3 +1022,7 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings .dom-varios-card .helper{margin:4px 0 0}
 @media(max-width:760px){.settings [data-panel="shifts"]>.turnos-topo{grid-template-columns:1fr}}
 #prefGerarPanel .check-row{margin-top:14px}
+/* build 241: "Quantidade de turnos" e "Domingo com vários turnos" no mesmo cartão, mesma altura, conteúdo centralizado */
+.settings [data-panel="shifts"]>.turnos-topo{align-items:stretch}
+.settings [data-panel="shifts"]>.turnos-topo>.setting-block{height:100%;margin:0;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:12px 14px;display:flex;flex-direction:column;justify-content:center}
+.settings [data-panel="shifts"]>.turnos-topo>.setting-block>label{margin-bottom:6px}
