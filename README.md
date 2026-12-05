@@ -728,6 +728,11 @@ O botão de completar agora usa a **semana que está aberta como base** e só re
 - Segurança extra: se alguma rotina tentar mudar a semana travada, ela volta exatamente como estava.
 - Novo teste `semana-travada.js`.
 
+## Build 233 — Turnos por posto: últimos ajustes
+- O rodízio geral de turnos não roda com turnos por posto ligado (misturaria os postos): o app avisa para usar "Rodízio de turnos dos postos".
+- Avisos de jornada/almoço de cada turno mostram o posto ("Fiscal · 1º turno (08:00)…").
+- O cartão "Turnos" do resumo mostra o total e quantos postos ("12 (4 postos)").
+
 ## Build 232 — PDVs de cada turno só com os turnos do caixa
 - Com turnos por posto ligado, o quadro "PDVs de cada turno" mostra só os turnos da Operadora Caixa (antes listava também os turnos de Pacote, Fiscal etc., sempre com 0 operadoras).
 

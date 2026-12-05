@@ -1699,7 +1699,7 @@ function render() {
     bd.hidden = !ks.length;
     bd.innerHTML = ks.map((k) => '<span><b>' + w.employees.filter((e) => e.station === k).length + '</b> ' + POST_NAMES[k] + '</span>').join('');
   }
-  document.getElementById('shiftMetric').textContent = w.shifts.length;
+  document.getElementById('shiftMetric').textContent = porPosto() ? w.shifts.length + ' (' + postKeys().length + ' postos)' : w.shifts.length;
   document.getElementById('modelMetric').textContent = w.model;
   document.getElementById('pdvMetric').textContent = w.pdvCount;
   document.getElementById('pdvMetricCard').hidden = !hasPdv();
@@ -2894,6 +2894,8 @@ function periodoPanel() {
   return `<div class="setting-block rodizio-periodo"><label for="rodizioPeriodo">Modelo do rodízio de turnos</label><select id="rodizioPeriodo">${[['semanal', 'Semanal: troca de turno toda semana'], ['quinzenal', 'Quinzenal: troca a cada 2 semanas'], ['mensal', 'Mensal: troca a cada ciclo de 4 semanas'], ['nenhum', 'Sem rodízio: cada pessoa fica sempre no mesmo turno']].map(([v, n]) => `<option value="${v}" ${p === v ? 'selected' : ''}>${n}</option>`).join('')}</select><p class="helper">Vale para este setor. ${p === 'semanal' ? 'Cada semana a equipe passa para outro turno.' : p === 'quinzenal' ? 'As semanas 1-2 têm os mesmos turnos e as semanas 3-4 trocam. Ao avançar o ciclo, os turnos giram de novo.' : p === 'mensal' ? 'As 4 semanas têm os mesmos turnos; a troca acontece ao avançar para o próximo ciclo.' : 'Ninguém troca de turno: cada pessoa fica no turno da Semana 1 em todas as semanas e nos próximos ciclos. Para mudar alguém, troque o turno na tabela.'} Depois de mudar, clique em "Gerar" (aba Gerar) para refazer as 4 semanas.</p></div>`;
 }
 function applyRotation() {
+  /* turnos por posto: o rodízio geral misturaria os postos; quem gira é o "Rodízio de turnos dos postos" */
+  if (porPosto()) return toast('Com "Turnos por posto" ligado, o rodízio é feito por posto: use "Aplicar rodízio nas 4 semanas" no quadro "Rodízio de turnos dos postos".', 'aviso');
   const source = week(),
     sum = source.rotation.counts.reduce((a, b) => a + b, 0);
   if (sum !== source.activeCount) {
@@ -6622,7 +6624,7 @@ function compliance() {
         before = mins(s.lunchStart) - startM,
         after = dur - before,
         endAbs = startM + dur + 120,
-        nm = s.name + ' (' + s.start + ')';
+        nm = (s.posto ? (POST_NAMES[s.posto] || s.posto) + ' · ' : '') + s.name + ' (' + s.start + ')';
       if (before <= 0 || after <= 0)
         add('erro', L + nm + ': o horário de almoço precisa ficar entre a entrada e a saída.', [wi], 'almoco');
       else {
