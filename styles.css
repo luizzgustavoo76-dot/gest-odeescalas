@@ -1026,3 +1026,36 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings [data-panel="shifts"]>.turnos-topo{align-items:stretch}
 .settings [data-panel="shifts"]>.turnos-topo>.setting-block{height:100%;margin:0;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:12px 14px;display:flex;flex-direction:column;justify-content:center}
 .settings [data-panel="shifts"]>.turnos-topo>.setting-block>label{margin-bottom:6px}
+
+/* build 242: escala do dia (7 botões abaixo das semanas) */
+.dias-semana{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}
+.dias-semana .ds-rot{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-right:4px}
+.ds-dia{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:64px;padding:5px 8px;border:1px solid #d5dbe4;border-radius:10px;background:#fff;color:var(--navy);cursor:pointer;font:inherit;line-height:1.15}
+.ds-dia b{font-size:12.5px}.ds-dia small{font-size:10.5px;color:var(--muted)}
+.ds-dia:hover{border-color:var(--navy);background:#f3f6fb}
+.ds-dia.dom{background:#eaf1fb;border-color:#9db8de}
+.ds-dia.fechado{background:#e8f4ec;border-color:#1f8a4c}.ds-dia.fechado small{color:#1f8a4c;font-weight:700}
+.ds-box{max-width:640px}
+.ds-topo{display:flex;align-items:center;gap:10px;margin-bottom:6px}.ds-topo>div{flex:1;text-align:center}
+.ds-topo h3{margin:0;color:var(--navy);font-size:19px}
+.ds-box p.ds-resumo{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.ds-nav{width:40px;height:40px;border-radius:50%;border:1px solid #d5dbe4;background:#fff;font-size:22px;line-height:1;color:var(--navy);cursor:pointer;flex:none}
+.ds-nav:disabled{opacity:.3;cursor:default}
+.ds-grupo{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px;color:var(--navy)}.ds-grupo small{font-weight:400;color:var(--muted);font-size:12px}
+.ds-tab{width:100%;border-collapse:collapse;font-size:13px}
+.ds-tab th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.ds-tab td{padding:6px;border-bottom:1px solid #eef0f3;white-space:nowrap}
+.ds-tab td:nth-child(2){white-space:normal}
+.ds-nome{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--navy);cursor:pointer;text-align:left}.ds-nome:hover{text-decoration:underline}
+.ds-box p.ds-outros{margin:12px 0 0;font-size:13px}.ds-outros.folga b{color:var(--red)}.ds-outros.aus b{color:#6b21a8}
+.ds-box p.ds-aviso{margin:14px 0;padding:10px 12px;border-radius:8px;background:#f6f7f9}
+.ds-box .ask-actions{margin-top:16px}
+@media(max-width:760px){
+  .dias-semana{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .dias-semana .ds-rot{grid-column:1/-1}
+  .ds-dia{min-width:0;padding:6px 2px;min-height:44px}.ds-dia b{font-size:11.5px}.ds-dia small{font-size:9.5px}
+  .ds-tab{font-size:12px}.ds-tab td,.ds-tab th{padding:5px 3px}
+}
+@media print{.dias-semana{display:none!important}}
+.ds-box table.ds-tab{min-width:0!important;width:100%!important;table-layout:auto}.ds-box{overflow-x:hidden}
+@media(max-width:760px){.ds-dia b span{display:block}}

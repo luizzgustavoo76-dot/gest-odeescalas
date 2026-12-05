@@ -1856,6 +1856,122 @@ function estadoSemana(i) {
   if (ini <= hoje) return '<em class="st st-and">Em andamento</em>';
   return '<em class="st st-plan">Planejada</em>';
 }
+/* ===== build 242: escala do dia — 7 botões com os dias da semana; cada um abre quem trabalha naquele dia, por nome ===== */
+function pessoasDoDia(wi, key) {
+  const w = sector().weeks[wi],
+    out = { trab: [], folga: [], aus: [], fechado: null, ferAberto: null };
+  if (!w) return out;
+  normalizeWeek(w);
+  const d = date(key, wi),
+    h = holiday(d);
+  if (h && h.closed) out.fechado = h.name || 'Feriado';
+  else if (feriadoAberto(d)) out.ferAberto = (h && h.name) || 'Feriado';
+  w.employees.forEach((e, i) => {
+    if (!e || !e.name) return;
+    if (ausente(e, key, wi)) return out.aus.push({ e, i });
+    if (out.fechado || out.ferAberto) return;
+    if (!worksOn(e, key, wi)) return out.folga.push({ e, i, fixa: (e.folgaFixa || []).includes(key) });
+    if (key === 'domingo') {
+      const pl = sundayPlan(w, e);
+      out.trab.push({ e, i, grupo: pl.nome || 'Domingo', ini: pl.st, alm: pl.brk, fim: pl.en, posto: hasPosts() ? POST_NAMES[e.station] || '' : '' });
+    } else {
+      const s = w.shifts[e.shift];
+      if (!s) return;
+      out.trab.push({ e, i, ord: e.shift, grupo: s.name, cor: s.color, ini: mins(s.start), alm: [mins(s.lunchStart), mins(s.lunchEnd)], fim: mins(s.end), posto: hasPosts() ? stationText(e) : '' });
+    }
+  });
+  out.trab.sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0) || a.ini - b.ini || a.fim - b.fim || a.e.name.localeCompare(b.e.name));
+  return out;
+}
+function renderDiasSemana() {
+  const el = document.getElementById('diasSemana');
+  if (!el) return;
+  const wi = state.selectedWeek;
+  if (!sector().weeks[wi]) return void (el.innerHTML = '');
+  el.innerHTML =
+    '<span class="ds-rot">Escala do dia:</span>' +
+    DAYS.map((d) => {
+      const p = pessoasDoDia(wi, d[0]),
+        dt = date(d[0], wi),
+        info = p.fechado ? 'fechado' : p.ferAberto ? 'feriado' : p.trab.length + ' 👤';
+      return `<button type="button" class="ds-dia${p.fechado ? ' fechado' : ''}${d[0] === 'domingo' ? ' dom' : ''}" data-dia="${d[0]}" title="Ver quem trabalha ${d[0]}, ${short(dt).slice(0, 5)}"><b>${d[1].replace('.', '')}<span> ${String(dt.getDate()).padStart(2, '0')}</span></b><small>${info}</small></button>`;
+    }).join('');
+}
+function abreDia(key) {
+  const wi = state.selectedWeek,
+    p = pessoasDoDia(wi, key),
+    dt = date(key, wi),
+    idx = DAYS.findIndex((d) => d[0] === key),
+    nomeDia = key.charAt(0).toUpperCase() + key.slice(1),
+    hm = (m) => (m == null ? '—' : time(m)),
+    nome = (x) => `<button type="button" class="ds-nome" data-emp="${escape(String(x.e.id))}">${escape(x.e.name)}</button>`;
+  let corpo = '';
+  if (p.fechado) corpo = `<p class="ds-aviso">Loja fechada: ${escape(p.fechado)}. Ninguém trabalha e o dia não conta como folga.</p>`;
+  else if (p.ferAberto) corpo = `<p class="ds-aviso">${escape(p.ferAberto)} com horário especial: quem trabalha está na escala do feriado (botão "Escalar feriado").</p>`;
+  else if (!p.trab.length) corpo = '<p class="ds-aviso">Ninguém escalado neste dia.</p>';
+  else {
+    const grupos = [];
+    p.trab.forEach((x) => {
+      let g = grupos.find((y) => y.nome === x.grupo);
+      if (!g) grupos.push((g = { nome: x.grupo, cor: x.cor, l: [] }));
+      g.l.push(x);
+    });
+    corpo = grupos
+      .map(
+        (g) =>
+          `<h4 class="ds-grupo">${g.cor ? `<i class="shift-pill" style="background:${g.cor}"></i>` : ''}${escape(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h4><table class="ds-tab"><thead><tr><th>Nome</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th></tr></thead><tbody>${g.l
+            .map((x) => `<tr><td>${nome(x)}</td>${hasPosts() ? `<td>${escape(x.posto || '—')}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td></tr>`)
+            .join('')}</tbody></table>`,
+      )
+      .join('');
+  }
+  const lista = (rot, l, cls) =>
+    l.length ? `<p class="ds-outros ${cls}"><b>${rot} (${l.length}):</b> ${l.map((x) => escape(x.e.name) + (x.fixa ? ' 🔒' : '')).join(', ')}</p>` : '';
+  const resumo = p.fechado ? '' : `${p.trab.length} trabalhando · ${p.folga.length} de folga${p.aus.length ? ' · ' + p.aus.length + ' de férias/atestado' : ''}`;
+  let ov = document.getElementById('diaModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'diaModal';
+    ov.className = 'ask-overlay';
+    document.body.appendChild(ov);
+  }
+  ov.dataset.dia = key;
+  ov.innerHTML = `<div class="ask-box ds-box" role="dialog" aria-modal="true" aria-label="Escala do dia"><div class="ds-topo"><button type="button" class="ds-nav" data-ds-nav="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Dia anterior">‹</button><div><h3>${nomeDia}, ${short(dt)}</h3><p class="ds-resumo">${escape(SECTORS[state.selectedSector] || '')} · Semana ${wi + 1}${resumo ? ' · ' + resumo : ''}</p></div><button type="button" class="ds-nav" data-ds-nav="1" ${idx === 6 ? 'disabled' : ''} aria-label="Próximo dia">›</button></div>${corpo}${lista('De folga', p.folga, 'folga')}${lista('Férias / atestado', p.aus, 'aus')}<div class="ask-actions"><button type="button" class="button" data-ds-fecha>Fechar</button></div></div>`;
+}
+function fechaDia() {
+  const ov = document.getElementById('diaModal');
+  if (ov) ov.remove();
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!t.closest) return;
+  const b = t.closest('#diasSemana .ds-dia');
+  if (b) return abreDia(b.dataset.dia);
+  const ov = t.closest('#diaModal');
+  if (!ov) return;
+  if (t === ov || t.closest('[data-ds-fecha]')) return fechaDia();
+  const nv = t.closest('[data-ds-nav]');
+  if (nv) {
+    const i = DAYS.findIndex((d) => d[0] === ov.dataset.dia) + +nv.dataset.dsNav;
+    if (DAYS[i]) abreDia(DAYS[i][0]);
+    return;
+  }
+  const nm = t.closest('.ds-nome');
+  if (nm) {
+    fechaDia();
+    const lk = [...document.querySelectorAll('#scheduleTable .employee-link')].find((x) => x.dataset.jump === nm.dataset.emp);
+    if (lk) lk.click();
+  }
+});
+document.addEventListener('keydown', (ev) => {
+  const ov = document.getElementById('diaModal');
+  if (!ov) return;
+  if (ev.key === 'Escape') fechaDia();
+  else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+    const i = DAYS.findIndex((d) => d[0] === ov.dataset.dia) + (ev.key === 'ArrowLeft' ? -1 : 1);
+    if (DAYS[i]) abreDia(DAYS[i][0]);
+  }
+});
 function renderWeekTabs() {
   document.getElementById('periodTabs').innerHTML = [0, 1, 2, 3]
     .map(
@@ -1863,6 +1979,7 @@ function renderWeekTabs() {
         `<button class="period-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button">Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}<small>${range(i)}</small>${sector().weeks[i] && sector().weeks[i].travada ? '<em class="st st-trav">Travada</em>' : estadoSemana(i)}</button>`,
     )
     .join('');
+  renderDiasSemana();
   renderWeekSticky();
 }
 /* barra fixa das semanas: aparece no topo quando a faixa "Semana 1, 2, 3, 4" sai da tela ao rolar; some quando ela volta a aparecer */
