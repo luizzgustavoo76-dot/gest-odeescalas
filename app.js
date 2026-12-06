@@ -8160,7 +8160,7 @@ function pdvPlanPanel() {
       return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
     })
     .join('');
-  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). Vale ao aplicar o rodízio, ao gerar a escala e no botão abaixo. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}<button class="button outline full" id="applyPdvPlan" type="button">Aplicar PDVs nas 4 semanas</button><button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
+  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). Vale ao aplicar o rodízio, ao gerar a escala e no botão abaixo. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}<button class="button outline full" id="applyPdvPlan" type="button">${state.selectedWeek >= sector().weeks.length - 1 ? 'Aplicar PDVs nesta semana' : 'Aplicar PDVs da Semana ' + (state.selectedWeek + 1) + ' em diante'}</button><button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
@@ -8183,8 +8183,8 @@ document.addEventListener('change', (e) => {
   }
   t.checked ? cur.add(v) : cur.delete(v);
   sec.pdvPlan[sh] = [...cur].sort((a, b) => a - b);
-  /* build 251: quem estava revezando ou fora da lista vai para o PDV recém-marcado (semanas travadas não mudam) */
-  sec.weeks.forEach((w, wi) => !w.travada && assignPdvs(w, wi));
+  /* build 254: quem estava revezando ou fora da lista vai para o PDV recém-marcado — da semana aberta em diante; travadas não mudam */
+  sec.weeks.forEach((w, wi) => wi >= state.selectedWeek && !(w.travada || w.realizada) && assignPdvs(w, wi));
   render();
 });
 document.addEventListener('click', (e) => {
@@ -8197,9 +8197,20 @@ document.addEventListener('click', (e) => {
     toast('PDVs por turno voltaram ao automático.');
     return;
   }
-  sector().weeks.forEach((w, wi) => assignPdvs(w, wi, true));
+  /* build 254: igual ao Gerar — vale da semana aberta em diante; semanas travadas (cadeado) ou já realizadas ficam como estão */
+  const de = state.selectedWeek,
+    feitas = [],
+    puladas = [];
+  sector().weeks.forEach((w, wi) => {
+    if (wi < de) return;
+    if (w.travada || w.realizada) return puladas.push(wi + 1);
+    assignPdvs(w, wi, true);
+    feitas.push(wi + 1);
+  });
   render();
-  toast('PDVs aplicados nas 4 semanas.', true);
+  const lst = (a) => (a.length === 1 ? 'Semana ' + a[0] : 'Semanas ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]);
+  if (!feitas.length) toast('Nada aplicado: ' + lst(puladas) + ' está travada. Destrave para mudar os PDVs.');
+  else toast('PDVs aplicados: ' + lst(feitas) + '.' + (puladas.length ? ' ' + lst(puladas) + ' travada' + (puladas.length > 1 ? 's' : '') + ', não mudou.' : ''), true);
 });
 
 /* resumo das trocas de operadora no mesmo PDV (semana selecionada) */
