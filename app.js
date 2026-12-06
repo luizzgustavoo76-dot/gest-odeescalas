@@ -589,6 +589,15 @@ function normalize() {
     if (gapOf(x) && !x.almocoLivre) autoLunch(x, k, 0);
     if (x.almocoLivre && !gapOf(x)) delete x.almocoLivre;
   });
+  /* build 253: uma vez por setor, aplica a regra nova de PDV (revezar com PDV marcado do 1º turno antes de abrir PDV não marcado)
+     nas semanas que não estão travadas; quem já está num PDV do próprio turno não muda */
+  {
+    const sec = sector();
+    if (hasPdv() && sec.pdvPlan && Object.keys(sec.pdvPlan).length && !sec.pdvRevez) {
+      sec.weeks.forEach((w, wi) => !(w.travada || w.realizada) && assignPdvs(w, wi));
+      sec.pdvRevez = 1;
+    }
+  }
   const r = roster();
   sector().weeks.forEach((w, wk) =>
     w.employees.forEach((e, i) => {
@@ -782,6 +791,11 @@ function assignPdvs(w, wi, fresh) {
   /* build 246: os PDVs marcados para cada turno valem sempre (antes só no Gerar/Aplicar); PDV fora da lista só quando não há outro jeito */
   const plan = sector().pdvPlan || {},
     reserved = new Set(Object.values(plan).flat());
+  /* build 253: sem "fresh", quem já está num PDV marcado do próprio turno fica primeiro (não perde o PDV para quem vem revezar) */
+  if (!fresh) {
+    const dentro = (e) => ((plan[e.shift] || []).includes(e.pdv) ? 0 : 1);
+    emps.sort((a, b) => dentro(a) - dentro(b));
+  }
   emps.forEach((e) => {
     const used = new Set(done.filter((o) => clash(e, o)).map((o) => o.pdv));
     /* PDVs escolhidos para este turno; sem escolha, usa os que não foram reservados a outro turno */
@@ -3037,7 +3051,8 @@ function aplicaCorrecao(id) {
     return;
   }
   if (f.k === 'pdvPlano') {
-    if (hasPdv()) assignPdvs(w, f.wi, true);
+    /* build 253: só mexe em quem está fora dos PDVs do turno (as outras continuam no PDV delas) */
+    if (hasPdv()) assignPdvs(w, f.wi);
     render();
     return;
   }
@@ -7437,7 +7452,8 @@ function compliance() {
           tn = w.shifts[e.shift].name;
         add(
           'atenção',
-          'Semana ' + (wi + 1) + ': ' + formataNome(e.name) + ' (' + tn + ') está no PDV ' + pdvN(e.pdv) + ', que não está marcado para o ' + tn + '. ' +
+          'Semana ' + (wi + 1) + ': ' + formataNome(e.name) + ' (' + tn + ') está no PDV ' + pdvN(e.pdv) + ', que não está marcado para o ' + tn +
+            (Object.keys(plano).some((k) => +k !== e.shift && (plano[k] || []).includes(e.pdv)) ? ' (reveza com outro turno)' : '') + '. ' +
             (n > mine.length
               ? 'O ' + tn + ' tem ' + n + ' operadoras e só ' + mine.length + ' PDVs marcados (' + mine.map(pdvN).join(', ') + '): nos dias em que todas trabalham falta PDV. Marque mais um em Turnos → PDVs de cada turno.'
               : 'Clique em Corrigir para colocá-la num PDV do turno.'),
