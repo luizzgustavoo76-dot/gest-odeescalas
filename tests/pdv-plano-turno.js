@@ -25,8 +25,9 @@ const av=await A.evaluate(()=>compliance().filter(x=>x.fix&&x.fix.k==='pdvPlano'
 T('falta PDV marcado: aparece aviso (atenção, não erro) dizendo quantos faltam',av.length===1&&/^atenção/.test(av[0])&&/tem 5 operadoras e só 4 PDVs marcados/.test(av[0]),JSON.stringify(av));
 T('o aviso não trava a impressão',await A.evaluate(()=>!issues().some(t=>/não está marcado/.test(t))));
 // marcando o 5º PDV para o 1º turno, o aviso some
-await A.evaluate(()=>{sector().pdvPlan[0]=[1,2,3,4,9];render()});
-T('com o 5º PDV marcado para o turno, o aviso some',await A.evaluate(()=>!compliance().some(x=>x.fix&&x.fix.k==='pdvPlano')));
+/* build 251: marcando pela tela, quem estava revezando em PDV de outro turno passa para o PDV recém-marcado */
+await A.evaluate(()=>{state.selectedWeek=3;render();const c=document.querySelector('[data-pdvshift="0"][value="9"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(150);
+T('com o 5º PDV marcado para o turno, o aviso some',await A.evaluate(()=>!compliance().some(x=>x.fix&&x.fix.k==='pdvPlano')),await A.evaluate(()=>JSON.stringify([compliance().filter(x=>x.fix&&x.fix.k==='pdvPlano').map(x=>x.text),week().employees.map(e=>e.shift+':'+e.pdv)])));
 // Corrigir: alguém do 3º turno num PDV fora da lista, com PDV do turno sobrando
 await A.evaluate(()=>{const w=sector().weeks[1];w.employees[11].pdv=4;render()});
 const f=await A.evaluate(()=>{const f=compliance().find(x=>x.fix&&x.fix.k==='pdvPlano');if(!f)return null;const id='t1';FIXES[id]={...f.fix,text:f.text};aplicaCorrecao(id);return f.text});

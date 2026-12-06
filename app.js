@@ -803,6 +803,17 @@ function assignPdvs(w, wi, fresh) {
       return ok.sort((x, y) => cnt(x) - cnt(y) || endOf(x) - endOf(y) || x - y)[0] || 0;
     };
     if (!pick && mine.length) pick = share(mine);
+    /* build 251: sem lugar nos PDVs do próprio turno, reveza num PDV marcado de outro turno (começando pelo 1º turno)
+       antes de abrir um PDV que não foi marcado para ninguém */
+    if (!pick && mine.length) {
+      const outros = Object.keys(plan)
+        .map(Number)
+        .filter((k) => k !== e.shift && w.shifts[k] && (!w.shifts[k].posto || w.shifts[k].posto === 'caixa'))
+        .sort((a, b) => mins(w.shifts[a].start) - mins(w.shifts[b].start) || a - b)
+        .flatMap((k) => plan[k])
+        .filter((n, i, a) => act.includes(n) && a.indexOf(n) === i);
+      pick = outros.find((n) => !used.has(n)) || share(outros);
+    }
     if (!pick && fresh && !mine.length)
       for (const n of act)
         if (!used.has(n) && !reserved.has(n)) {
@@ -1896,7 +1907,56 @@ function pessoasDoDia(wi, key) {
     }
   });
   out.trab.sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0) || a.ini - b.ini || a.fim - b.fim || a.e.name.localeCompare(b.e.name));
+  if (key !== 'domingo' && hasPdv() && out.trab.length) pdvDoDia(w, out, key);
   return out;
+}
+/* build 251: PDV de cada operadora NO DIA. Quem está num PDV fora dos marcados para o turno, ou dividindo o PDV com alguém
+   no mesmo horário, passa para um PDV marcado que está livre naquele dia (a dona está de folga/férias) — primeiro os do
+   próprio turno, depois os do 1º turno em diante. Os outros dias e a escala da semana não mudam. */
+function pdvDoDia(w, out, key) {
+  const plan = sector().pdvPlan || {},
+    act = activePdvs(w),
+    cx = out.trab.filter((x) => x.e.station === 'caixa'),
+    mao = (w.pdvDia && w.pdvDia[key]) || {};
+  /* PDV trocado à mão só neste dia (janela "Escala do dia"): vale primeiro e não muda a escala da semana */
+  cx.forEach((x) => {
+    x.auto = +x.e.pdv;
+    x.manual = mao[x.e.id] != null && act.includes(+mao[x.e.id]);
+    x.pdv = x.manual ? +mao[x.e.id] : +x.e.pdv;
+  });
+  const junto = (a, b) => a.ini < b.fim && b.ini < a.fim,
+    ocupado = (n, x) => cx.some((o) => o !== x && o.pdv === n && junto(o, x)),
+    turnos = Object.keys(plan)
+      .map(Number)
+      .filter((k) => w.shifts[k] && (!w.shifts[k].posto || w.shifts[k].posto === 'caixa'))
+      .sort((a, b) => mins(w.shifts[a].start) - mins(w.shifts[b].start) || a - b),
+    folgados = [...out.folga, ...out.aus].map((y) => y.e).filter((e) => e.station === 'caixa');
+  /* quem está fora dos PDVs do próprio turno muda primeiro (a dona do PDV fica nele) */
+  const fora = (x) => {
+    const m = plan[x.e.shift] || [];
+    return m.length && !m.includes(x.pdv) ? 0 : 1;
+  };
+  cx.slice()
+    .sort((a, b) => fora(a) - fora(b) || a.ini - b.ini)
+    .forEach((x) => {
+      const mine = plan[x.e.shift] || [];
+      if (x.manual) return;
+      if (!((mine.length && !mine.includes(x.pdv)) || ocupado(x.pdv, x))) return;
+      const cand = [...mine, ...turnos.filter((k) => k !== x.e.shift).flatMap((k) => plan[k])].filter((n, i, a) => act.includes(n) && a.indexOf(n) === i);
+      const n = cand.find((m) => !ocupado(m, x));
+      if (!n || n === x.pdv) return;
+      const dona = folgados.find((e) => +e.pdv === n);
+      x.troca = { de: x.pdv, dona: dona ? dona.name : '' };
+      x.pdv = n;
+    });
+  cx.forEach((x) => {
+    x.posto = 'Operadora Caixa · PDV ' + pdvN(x.pdv);
+    if (x.troca) x.nota = 'hoje no PDV ' + pdvN(x.pdv) + (x.troca.dona ? ', no lugar de ' + x.troca.dona.split(' ')[0] : '') + ' (na semana: PDV ' + pdvN(x.troca.de) + ')';
+    if (x.manual) {
+      const junto2 = cx.find((o) => o !== x && o.pdv === x.pdv && junto(o, x));
+      x.nota = 'trocado à mão só neste dia (na semana: PDV ' + pdvN(x.e.pdv) + ')' + (junto2 ? ' · ⚠ mesmo PDV de ' + junto2.e.name.split(' ')[0] + ' no mesmo horário' : '');
+    }
+  });
 }
 function renderDiasSemana() {
   const el = document.getElementById('diasSemana');
@@ -1919,6 +1979,11 @@ function abreDia(key) {
     idx = DAYS.findIndex((d) => d[0] === key),
     nomeDia = key.charAt(0).toUpperCase() + key.slice(1),
     hm = (m) => (m == null ? '—' : time(m)),
+    trav = !!(sector().weeks[wi] && sector().weeks[wi].travada),
+    pdvOpcoesDia = (x) => {
+      const auto = x.manual ? x.auto : x.pdv;
+      return `<option value="">Automático (PDV ${pdvN(auto)})</option>` + activePdvs(sector().weeks[wi]).map((n) => `<option value="${n}" ${x.manual && x.pdv === n ? 'selected' : ''}>PDV ${pdvN(n)}</option>`).join('');
+    },
     nome = (x) => `<button type="button" class="ds-nome" data-emp="${escape(String(x.e.id))}">${escape(x.e.name)}</button>`;
   let corpo = '';
   if (p.fechado) corpo = `<p class="ds-aviso">Loja fechada: ${escape(p.fechado)}. Ninguém trabalha e o dia não conta como folga.</p>`;
@@ -1935,7 +2000,7 @@ function abreDia(key) {
       .map(
         (g) =>
           `<h4 class="ds-grupo">${g.cor ? `<i class="shift-pill" style="background:${g.cor}"></i>` : ''}${escape(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h4><table class="ds-tab"><thead><tr><th>Nome</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th></tr></thead><tbody>${g.l
-            .map((x) => `<tr><td>${nome(x)}</td>${hasPosts() ? `<td>${escape(x.posto || '—')}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td></tr>`)
+            .map((x) => `<tr><td>${nome(x)}</td>${hasPosts() ? `<td>${x.pdv != null && !trav ? `Operadora Caixa · <select class="ds-pdv" data-ds-pdv="${escape(String(x.e.id))}" aria-label="PDV de ${escape(x.e.name)} neste dia">${pdvOpcoesDia(x)}</select>` : escape(x.posto || '—')}${x.nota ? `<small class="ds-nota${x.manual ? ' mao' : ''}">${x.manual ? '✎' : '↺'} ${escape(x.nota)}</small>` : ''}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td></tr>`)
             .join('')}</tbody></table>`,
       )
       .join('');
@@ -1951,7 +2016,70 @@ function abreDia(key) {
     document.body.appendChild(ov);
   }
   ov.dataset.dia = key;
-  ov.innerHTML = `<div class="ask-box ds-box" role="dialog" aria-modal="true" aria-label="Escala do dia"><div class="ds-topo"><button type="button" class="ds-nav" data-ds-nav="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Dia anterior">‹</button><div><h3>${nomeDia}, ${short(dt)}</h3><p class="ds-resumo">${escape(SECTORS[state.selectedSector] || '')} · Semana ${wi + 1}${resumo ? ' · ' + resumo : ''}</p></div><button type="button" class="ds-nav" data-ds-nav="1" ${idx === 6 ? 'disabled' : ''} aria-label="Próximo dia">›</button></div>${corpo}${lista('De folga', p.folga, 'folga')}${lista('Férias / atestado', p.aus, 'aus')}<div class="ask-actions"><button type="button" class="button" data-ds-fecha>Fechar</button></div></div>`;
+  ov.innerHTML = `<div class="ask-box ds-box" role="dialog" aria-modal="true" aria-label="Escala do dia"><div class="ds-topo"><button type="button" class="ds-nav" data-ds-nav="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Dia anterior">‹</button><div><h3>${nomeDia}, ${short(dt)}</h3><p class="ds-resumo">${escape(SECTORS[state.selectedSector] || '')} · Semana ${wi + 1}${resumo ? ' · ' + resumo : ''}</p></div><button type="button" class="ds-nav" data-ds-nav="1" ${idx === 6 ? 'disabled' : ''} aria-label="Próximo dia">›</button></div>${corpo}${lista('De folga', p.folga, 'folga')}${lista('Férias / atestado', p.aus, 'aus')}<div class="ask-actions"><button type="button" class="button outline" data-ds-print>🖨 Imprimir o dia</button><button type="button" class="button" data-ds-fecha>Fechar</button></div></div>`;
+}
+/* build 251: imprimir o dia (mesmo conteúdo da janela, numa folha A4) */
+async function imprimeDia(key) {
+  const wi = state.selectedWeek,
+    p = pessoasDoDia(wi, key),
+    dt = date(key, wi),
+    esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+    hm = (m) => (m == null ? '—' : time(m)),
+    nomeDia = key.charAt(0).toUpperCase() + key.slice(1),
+    posts = hasPosts();
+  let logo = '';
+  try {
+    const b = await (await fetch('logo-web.png')).blob();
+    logo = await new Promise((ok) => {
+      const f = new FileReader();
+      f.onload = () => ok(f.result);
+      f.onerror = () => ok('');
+      f.readAsDataURL(b);
+    });
+  } catch (_) {}
+  let corpo = '';
+  if (p.fechado) corpo = `<p class="aviso">Loja fechada: ${esc(p.fechado)}.</p>`;
+  else if (p.ferAberto) corpo = `<p class="aviso">${esc(p.ferAberto)} com horário especial: veja a escala do feriado.</p>`;
+  else {
+    const grupos = [];
+    p.trab.forEach((x) => {
+      let g = grupos.find((y) => y.nome === x.grupo);
+      if (!g) grupos.push((g = { nome: x.grupo, cor: x.cor, l: [] }));
+      g.l.push(x);
+    });
+    corpo = grupos
+      .map(
+        (g) =>
+          `<h3><i style="background:${g.cor || '#173766'}"></i>${esc(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h3><table><thead><tr><th>Nome</th>${posts ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th><th class="vis">Visto</th></tr></thead><tbody>${g.l
+            .map((x) => `<tr><td><b>${esc(x.e.name)}</b></td>${posts ? `<td>${esc(x.posto || '—')}${x.nota ? `<br><small>↺ ${esc(x.nota)}</small>` : ''}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td><td class="vis"></td></tr>`)
+            .join('')}</tbody></table>`,
+      )
+      .join('');
+  }
+  const lista = (rot, l) => (l.length ? `<p class="outros"><b>${rot} (${l.length}):</b> ${l.map((x) => esc(x.e.name)).join(', ')}</p>` : '');
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala do dia ${short(dt)}</title><style>
+@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12.5px/1.35 Arial,Helvetica,sans-serif;color:#1f2937;margin:0}
+.top{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:6px}.top img{height:46px}
+.top h1{margin:0;font-size:20px;color:#173766}.top p{margin:2px 0 0;color:#555}
+h3{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px;color:#173766}h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}h3 small{font-weight:400;color:#666}
+table{width:100%;border-collapse:collapse;page-break-inside:avoid}th{text-align:left;font-size:10px;text-transform:uppercase;color:#555;border-bottom:1.5px solid #333;padding:4px 6px}
+td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}td small{color:#555}.vis{width:22%}
+.outros{margin:12px 0 0}.aviso{padding:10px;background:#f3f4f6}.rod{margin-top:18px;font-size:10px;color:#777}
+</style></head><body><div class="top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>Escala do dia · ${nomeDia}, ${short(dt)}</h1><p>${esc(SECTORS[state.selectedSector] || '')} · ${p.trab.length} trabalhando · ${p.folga.length} de folga${p.aus.length ? ' · ' + p.aus.length + ' de férias/atestado' : ''}</p></div></div>${corpo}${lista('De folga', p.folga)}${lista('Férias / atestado', p.aus)}<p class="rod">Impresso em ${new Date().toLocaleString('pt-BR')}</p></body></html>`;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open();
+  d.write(html);
+  d.close();
+  setTimeout(() => {
+    try {
+      f.contentWindow.focus();
+      f.contentWindow.print();
+    } catch (_) {}
+    setTimeout(() => f.remove(), 60000);
+  }, 350);
 }
 function fechaDia() {
   const ov = document.getElementById('diaModal');
@@ -1965,6 +2093,7 @@ document.addEventListener('click', (ev) => {
   const ov = t.closest('#diaModal');
   if (!ov) return;
   if (t === ov || t.closest('[data-ds-fecha]')) return fechaDia();
+  if (t.closest('[data-ds-print]')) return imprimeDia(ov.dataset.dia);
   const nv = t.closest('[data-ds-nav]');
   if (nv) {
     const i = DAYS.findIndex((d) => d[0] === ov.dataset.dia) + +nv.dataset.dsNav;
@@ -1977,6 +2106,24 @@ document.addEventListener('click', (ev) => {
     const lk = [...document.querySelectorAll('#scheduleTable .employee-link')].find((x) => x.dataset.jump === nm.dataset.emp);
     if (lk) lk.click();
   }
+});
+document.addEventListener('change', (ev) => {
+  const sel = ev.target.closest && ev.target.closest('#diaModal [data-ds-pdv]');
+  if (!sel) return;
+  const ov = document.getElementById('diaModal'),
+    key = ov.dataset.dia,
+    w = week();
+  if (w.travada) return abreDia(key);
+  snapDesfazer();
+  w.pdvDia = w.pdvDia || {};
+  const dia = (w.pdvDia[key] = w.pdvDia[key] || {});
+  if (sel.value === '') delete dia[sel.dataset.dsPdv];
+  else dia[sel.dataset.dsPdv] = +sel.value;
+  if (!Object.keys(dia).length) delete w.pdvDia[key];
+  if (!Object.keys(w.pdvDia).length) delete w.pdvDia;
+  render();
+  abreDia(key);
+  toast(sel.value === '' ? 'PDV voltou para o automático neste dia.' : 'PDV trocado só neste dia; a escala da semana continua igual.', true);
 });
 document.addEventListener('keydown', (ev) => {
   const ov = document.getElementById('diaModal');
@@ -3286,6 +3433,7 @@ async function replicate(kind) {
       delete sector().weeks[index].travada;
       delete sector().weeks[index].planoAntes;
       delete sector().weeks[index].realizadaLiberada;
+      delete sector().weeks[index].pdvDia; /* PDV trocado à mão num dia é só daquela semana */
       normalizeWeek(sector().weeks[index]);
       sortShifts(sector().weeks[index]);
       fixSundays(sector().weeks[index], source, index);
@@ -4335,6 +4483,7 @@ async function completarSemanas() {
   delete base.travada;
   delete base.planoAntes;
   delete base.realizadaLiberada;
+  delete base.pdvDia;
   depois.forEach((index) => {
     if (weeks[index].travada) return; /* semana travada (cadeado) fica como está */
     weeks[index] = clone(base);
@@ -8006,6 +8155,8 @@ document.addEventListener('change', (e) => {
   }
   t.checked ? cur.add(v) : cur.delete(v);
   sec.pdvPlan[sh] = [...cur].sort((a, b) => a - b);
+  /* build 251: quem estava revezando ou fora da lista vai para o PDV recém-marcado (semanas travadas não mudam) */
+  sec.weeks.forEach((w, wi) => !w.travada && assignPdvs(w, wi));
   render();
 });
 document.addEventListener('click', (e) => {
