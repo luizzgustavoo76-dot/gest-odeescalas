@@ -287,6 +287,11 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 252 — "Turnos por posto" nunca mexe para trás
+- Ligar ou desligar **Turnos por posto** agora vale **da semana aberta para frente**. Semanas anteriores à aberta e semanas **travadas** ficam exatamente como estavam (turnos, horários, foto do cadeado) — também depois de destravar.
+- Antes (build 250) a semana travada era convertida para turnos por posto; na frente de caixa a Semana 1 tinha ficado com 14 turnos (6 no Caixa).
+- Teste `turnos-por-posto-travada.js` atualizado para a regra nova (inclui ligar estando na Semana 3: Semanas 1 e 2 não mudam).
+
 ## Build 246 — PDVs seguem sempre os PDVs marcados para cada turno
 - **Bug:** a lista "PDVs de cada turno" só era usada no Gerar/Aplicar. Ao refazer folgas ou completar semanas, o app escolhia qualquer PDV livre — e quem não cabia nos PDVs marcados ia para um PDV **não marcado** (ex.: PDV 9), aparecendo assim na Escala do dia.
 - **Agora:** em toda redistribuição o app usa primeiro os PDVs marcados do turno (e o revezamento entre eles). Só usa outro PDV quando não tem jeito (mais operadoras trabalhando juntas do que PDVs marcados).

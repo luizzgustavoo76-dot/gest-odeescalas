@@ -1,4 +1,4 @@
-/* build 250: semana travada ANTES de ligar "turnos por posto": os horários aparecem e, ao destravar, não duplica os turnos do Caixa */
+/* build 250/251: semana travada ANTES de ligar "turnos por posto": para trás nunca se mexe — ela fica com os turnos gerais, igual estava; ao destravar continua igual */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -15,21 +15,25 @@ const horAntes=await A.evaluate(()=>{const w=week();return w.employees.map(e=>w.
 await A.click('#lockWeekBtn');await A.waitForTimeout(200);
 await A.evaluate(()=>{state.selectedWeek=1;render()});await A.click('[data-tab="shifts"]').catch(()=>{});
 await A.evaluate(()=>{const c=document.querySelector('[data-porposto]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(300);await A.evaluate(()=>{state.selectedWeek=0;render()});await A.waitForTimeout(200);
-const tr=await A.evaluate(()=>{const w=week();const ps=postKeys();return {trav:!!w.travada,porPosto:w.shifts.every(s=>s.posto),cada:ps.map(p=>grupoPosto(w,p).length),ok:w.employees.every(e=>w.shifts[e.shift]&&w.shifts[e.shift].posto===e.station),hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
+const tr=await A.evaluate(()=>{const w=week();return {trav:!!w.travada,geral:!w.shifts.some(s=>s.posto),n:w.shifts.length,foto:JSON.stringify(w.travada.foto.shifts)===JSON.stringify(w.shifts),pp:porPosto(),hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
 T('semana continua travada',tr.trav);
-T('travada: turnos já por posto (3 por posto, sem duplicar)',tr.porPosto&&tr.cada.every(n=>n===3),JSON.stringify(tr.cada));
-T('travada: cada pessoa num turno do seu posto',tr.ok);
+T('travada: continua com os 3 turnos gerais (não virou turnos por posto)',tr.geral&&tr.n===3,JSON.stringify(tr));
+T('travada: foto do cadeado igual',tr.foto);
 T('travada: ninguém mudou de horário',JSON.stringify(tr.hor)===JSON.stringify(horAntes));
-T('travada: horários aparecem nos cartões dos postos',await A.evaluate(()=>[...document.querySelectorAll('.ppt-card')].every(c=>/\d\d:\d\d–\d\d:\d\d/.test(c.textContent))));
+T('travada: a tela mostra os turnos gerais (quantidade de turnos)',!tr.pp&&await A.evaluate(()=>!document.getElementById('shiftCount').closest('.setting-block').hidden));
+T('semanas seguintes ficaram por posto',await A.evaluate(()=>sector().weeks.slice(1).every(w=>w.shifts.every(s=>s.posto))));
 await A.evaluate(()=>render());await A.waitForTimeout(200);
-T('redesenhar não volta para os turnos gerais',await A.evaluate(()=>week().shifts.every(s=>s.posto)));
+T('redesenhar não converte a semana travada',await A.evaluate(()=>!week().shifts.some(s=>s.posto)&&week().shifts.length===3));
 await A.click('#lockWeekBtn');await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="destravar"]');await A.waitForTimeout(300);
-const de=await A.evaluate(()=>{const w=week();return {trav:!!w.travada,cada:postKeys().map(p=>grupoPosto(w,p).length),hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
+const de=await A.evaluate(()=>{const w=week();return {trav:!!w.travada,geral:!w.shifts.some(s=>s.posto),n:w.shifts.length,hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
 T('destravada',!de.trav);
-T('destravar não duplica turnos do Caixa',de.cada.every(n=>n===3),JSON.stringify(de.cada));
+T('destravar: continua com os turnos gerais (nada duplicado)',de.geral&&de.n===3,JSON.stringify(de));
 T('destravar: ninguém mudou de horário',JSON.stringify(de.hor)===JSON.stringify(horAntes));
-/* semana antiga só com turnos gerais (dados de antes da correção) também não duplica */
-const v=await A.evaluate(()=>{const w=sector().weeks[1];const g=clone(w.shiftsGeral);w.shifts=g;w.employees.forEach(e=>e.shift=e.shiftGeral||0);normalize();return postKeys().map(p=>grupoPosto(w,p).length)});
-T('semana só com turnos gerais: converte sem duplicar',v.every(n=>n===3),JSON.stringify(v));
+// semana anterior à aberta (sem cadeado) também não muda; ligar estando na Semana 3
+await A.evaluate(()=>{const c=document.querySelector('[data-porposto]');state.selectedWeek=1;render();const d=document.querySelector('[data-porposto]');d.checked=false;d.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(300);
+await A.evaluate(()=>{state.selectedWeek=2;render();const d=document.querySelector('[data-porposto]');d.checked=true;d.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(300);
+T('ligar na Semana 3: Semanas 1 e 2 ficam como estavam; 3 e 4 por posto',await A.evaluate(()=>{const ws=sector().weeks;return !ws[0].shifts.some(s=>s.posto)&&!ws[1].shifts.some(s=>s.posto)&&ws[2].shifts.every(s=>s.posto)&&ws[3].shifts.every(s=>s.posto)}));
+await A.evaluate(()=>{state.selectedWeek=1;render();state.selectedWeek=2;render()});
+T('depois de abrir a Semana 2, ela continua com turnos gerais',await A.evaluate(()=>!sector().weeks[1].shifts.some(s=>s.posto)));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

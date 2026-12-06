@@ -580,11 +580,10 @@ function sortShifts(w = week()) {
 function normalize() {
   registraPostos();
   state.settings = { ...DEFAULTS, ...state.settings };
-  const pp = porPosto();
   sector().weeks.forEach((x, k) => {
     normalizeWeek(x);
     sortShifts(x);
-    if (pp) postoDoTurnoOk(x);
+    if (porPosto(sector(), x)) postoDoTurnoOk(x);
     /* almoços coincidentes (dados antigos ou edição): refaz a cascata para sempre haver alguém trabalhando */
     /* build 220: se o gerente deixou os almoços coincidirem de propósito (alerta amarelo), não desfaz */
     if (gapOf(x) && !x.almocoLivre) autoLunch(x, k, 0);
@@ -1681,7 +1680,7 @@ function restauraTravadas() {
     const t = w.travada;
     if (!t || !t.foto) return;
     /* build 250: cadeado fechado antes de ligar/desligar "turnos por posto": acerta o formato da foto (mesmos horários de cada pessoa) */
-    const pp = porPosto(sec),
+    const pp = porPosto(sec, w),
       fotoPosto = (t.foto.shifts || []).some((s) => s.posto);
     if (pp !== fotoPosto) {
       const tmp = { ...w, shifts: clone(t.foto.shifts), employees: w.employees.map((e, i) => ({ ...e, ...(t.foto.emp[i] || {}) })) };
@@ -2175,13 +2174,20 @@ function renderWeekSticky() {
    Ligado: cada semana guarda em w.shifts a lista de TODOS os turnos de todos os postos, cada um com s.posto; a pessoa só usa os turnos do posto dela.
    Os turnos gerais ficam guardados (w.shiftsGeral + e.shiftGeral) e voltam ao desligar; os por posto também ficam guardados
    (w.shiftsPostoSalvo + e.shiftPostoSalvo) e voltam ao ligar de novo. O domingo não muda. */
-function porPosto(s) {
+/* build 251: "turnos por posto" vale da semana aberta para frente. Semanas para trás e travadas guardam o formato que tinham
+   (w.ppFixo = true/false) e nunca são convertidas. Sem w, usa a semana aberta. */
+function porPosto(s, w) {
   try {
-    if (s === undefined) s = sector();
+    if (s === undefined) {
+      s = sector();
+      if (w === undefined) w = week();
+    }
   } catch (e) {
     return false;
   }
-  return !!(s && s.turnoPorPosto && hasPosts());
+  if (!s || !hasPosts()) return false;
+  if (w && typeof w.ppFixo === 'boolean') return w.ppFixo;
+  return !!s.turnoPorPosto;
 }
 function grupoPosto(w, p) {
   return w.shifts.map((s, i) => ({ s, i })).filter((x) => x.s.posto === p);
@@ -2254,9 +2260,15 @@ function setPorPosto(on) {
   snapDesfazer();
   const sec = sector(),
     ps = postKeys();
-  sec.weeks.forEach((w) => {
-    /* build 250: semana travada também muda de formato (os horários de cada pessoa continuam os mesmos) e a foto do cadeado acompanha */
-    if (converteSemanaPosto(w, on, ps) && w.travada && w.travada.foto) w.travada.foto = fotoSemana(w);
+  sec.weeks.forEach((w, k) => {
+    /* build 251: para trás nunca se mexe — semanas antes da aberta e semanas travadas ficam como estão */
+    if (k < state.selectedWeek || w.travada) {
+      if (typeof w.ppFixo !== 'boolean') w.ppFixo = w.shifts.some((s) => s.posto);
+      if (w.ppFixo === on) delete w.ppFixo;
+      return;
+    }
+    delete w.ppFixo;
+    converteSemanaPosto(w, on, ps);
   });
   if (on) sec.turnoPorPosto = true;
   else delete sec.turnoPorPosto;
