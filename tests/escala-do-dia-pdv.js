@@ -11,8 +11,8 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 /* 6 operadoras: 1º turno (0,1,2) PDVs 1,2,3 marcados; 2º turno (3,4,5) só PDVs 4,5 marcados → a 6ª fica sem PDV do próprio turno */
 const r=await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';state.selectedWeek=0;setActive(6);setShiftCount(2);
  const w=week();w.employees.forEach((e,i)=>{e.station='caixa';e.shift=i<3?0:1;e.sundayWork=false;e.offDays=i===0?['sábado']:i===2?['segunda']:['quarta']});roster().forEach(r=>r.station='caixa');
- sector().pdvPlan={0:[1,2,3],1:[4,5]};assignPdvs(w,0,true);render();
- return {pdvs:w.employees.map(e=>e.pdv),plan:sector().pdvPlan}});
+ w.pdvPlan={0:[1,2,3],1:[4,5]};assignPdvs(w,0,true);render();
+ return {pdvs:w.employees.map(e=>e.pdv),plan:w.pdvPlan}});
 T('6ª operadora reveza num PDV do 1º turno (não abre PDV não marcado)',[1,2,3].includes(r.pdvs[5]),JSON.stringify(r.pdvs));
 await A.click('.ds-dia[data-dia=sábado]');await A.waitForTimeout(150);
 const sab=await A.evaluate(()=>{const p=pessoasDoDia(0,'sábado');const x=p.trab.find(t=>t.e===week().employees[5]);return {pdv:x.pdv,nota:x.nota||''}});

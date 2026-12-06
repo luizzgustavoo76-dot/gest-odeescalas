@@ -40,6 +40,6 @@ if(info.i>=0){
  for(let p=1;p<=info.n+1;p++){await A.evaluate(([i,p])=>{const c=document.querySelector('[data-pdvshift="'+i+'"][value="'+p+'"]');c.click()},[info.i,p]);await A.waitForTimeout(150)}
  const tz=await A.evaluate(()=>{const t=document.getElementById('toast');return {oculto:t.hidden,txt:t.textContent,bg:getComputedStyle(t).backgroundColor}});
  T('PDV a mais que operadoras mostra erro vermelho',!tz.oculto&&/^Erro/.test(tz.txt)&&tz.bg==='rgb(161, 22, 26)',tz.txt+' | '+tz.bg);
- T('o PDV excedente não foi marcado',await A.evaluate(i=>sector().pdvPlan[i].length,info.i)===info.n);
+ T('o PDV excedente não foi marcado',await A.evaluate(i=>week().pdvPlan[i].length,info.i)===info.n);
 } else T('há turno com operadora para testar',false);
 await b.close()})();

@@ -9,10 +9,10 @@ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 // caso da frente de caixa do Luiz: 1º turno PDVs 1–4, 2º 1,5,6,7,8,10, 3º 2,8,10; o PDV 9 não está marcado
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';state.selectedWeek=0;setActive(12);replicate('team');
- const s=sector();s.pdvPlan={0:[1,2,3,4],1:[1,5,6,7,8,10],2:[2,8,10]};
+ const s=sector();s.weeks.forEach(w=>w.pdvPlan={0:[1,2,3,4],1:[1,5,6,7,8,10],2:[2,8,10]});
  s.weeks.forEach(w=>{w.pdvCount=10;w.employees.forEach((e,i)=>{e.station='caixa';e.shift=i<4?0:i<9?1:2;e.offDays=[['segunda','terça'],['terça','quarta'],['quarta','quinta'],['quinta','sexta']][i%4];e.sundayWork=false;e.pdv=0})});render()});
 const pdvs=(wi)=>A.evaluate((wi)=>sector().weeks[wi].employees.map(e=>[e.shift,e.pdv]),wi);
-const fora=(wi)=>A.evaluate((wi)=>{const p=sector().pdvPlan;return sector().weeks[wi].employees.filter(e=>!p[e.shift].includes(e.pdv)).map(e=>e.name+':'+e.pdv)},wi);
+const fora=(wi)=>A.evaluate((wi)=>{const p=sector().weeks[wi].pdvPlan;return sector().weeks[wi].employees.filter(e=>!p[e.shift].includes(e.pdv)).map(e=>e.name+':'+e.pdv)},wi);
 await A.evaluate(()=>sector().weeks.forEach((w,wi)=>assignPdvs(w,wi,true)));
 T('Gerar/Aplicar: todo mundo em PDV marcado para o próprio turno',(await fora(1)).length===0,JSON.stringify(await pdvs(1)));
 T('ninguém no PDV 9',await A.evaluate(()=>sector().weeks.every(w=>w.employees.every(e=>e.pdv!==9))));

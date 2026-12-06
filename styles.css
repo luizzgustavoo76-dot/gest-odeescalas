@@ -1092,3 +1092,4 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .ds-box .ask-actions{gap:8px}
 .ds-tab select.ds-pdv{min-width:0!important;width:auto!important;padding:2px 22px 2px 6px!important;font:inherit;font-weight:700;border:1px solid #c5ccd6;border-radius:6px;background-color:#fff;height:auto!important;min-height:28px}
 .ds-tab small.ds-nota.mao{color:#92400e}
+.pdv-plan-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pdv-plan-btns .button{flex:1 1 200px}

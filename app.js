@@ -593,7 +593,15 @@ function normalize() {
      nas semanas que não estão travadas; quem já está num PDV do próprio turno não muda */
   {
     const sec = sector();
-    if (hasPdv() && sec.pdvPlan && Object.keys(sec.pdvPlan).length && !sec.pdvRevez) {
+    /* build 255: o plano de PDVs passou a ser de cada semana — o antigo (do setor) vira o plano de todas as semanas */
+    if (sec.pdvPlan) {
+      sec.weeks.forEach((w) => {
+        if (!w.pdvPlan) w.pdvPlan = clone(sec.pdvPlan);
+        if (w.travada && w.travada.foto) w.travada.foto.pdvPlan = clone(w.pdvPlan);
+      });
+      delete sec.pdvPlan;
+    }
+    if (hasPdv() && sec.weeks.some((w) => Object.keys(planoPdv(w)).length) && !sec.pdvRevez) {
       sec.weeks.forEach((w, wi) => !(w.travada || w.realizada) && assignPdvs(w, wi));
       sec.pdvRevez = 1;
     }
@@ -789,7 +797,7 @@ function assignPdvs(w, wi, fresh) {
   /* fresh: quem entra mais cedo (1º turno) pega os PDVs mais baixos, 1 a 4 primeiro */
   if (fresh) emps.sort((a, b) => mins(w.shifts[a.shift].start) - mins(w.shifts[b.shift].start) || a.id - b.id);
   /* build 246: os PDVs marcados para cada turno valem sempre (antes só no Gerar/Aplicar); PDV fora da lista só quando não há outro jeito */
-  const plan = sector().pdvPlan || {},
+  const plan = planoPdv(w),
     reserved = new Set(Object.values(plan).flat());
   /* build 253: sem "fresh", quem já está num PDV marcado do próprio turno fica primeiro (não perde o PDV para quem vem revezar) */
   if (!fresh) {
@@ -1927,7 +1935,7 @@ function pessoasDoDia(wi, key) {
    no mesmo horário, passa para um PDV marcado que está livre naquele dia (a dona está de folga/férias) — primeiro os do
    próprio turno, depois os do 1º turno em diante. Os outros dias e a escala da semana não mudam. */
 function pdvDoDia(w, out, key) {
-  const plan = sector().pdvPlan || {},
+  const plan = planoPdv(w),
     act = activePdvs(w),
     cx = out.trab.filter((x) => x.e.station === 'caixa'),
     mao = (w.pdvDia && w.pdvDia[key]) || {};
@@ -5027,7 +5035,7 @@ function postsPanel() {
   return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno ${{ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana'}. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
   <div class="pp-grid">${cards}</div>
   <p class="helper">Dica: a soma de cada quadro deve ser igual ao número de colaboradoras daquele posto nesta semana. Quem tem restrição de horário fica nos turnos cedo.</p>
-  <div class="pp-acoes"><button class="button secondary" id="applyPosts" type="button">Aplicar rodízio nas 4 semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
+  <div class="pp-acoes"><button class="button outline" id="applyPostsSemana" type="button">Aplicar rodízio só nesta semana</button><button class="button secondary" id="applyPosts" type="button">Aplicar rodízio nas 4 semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
   <p class="helper">Muda o turno de todas as colaboradoras que estão em algum posto; as demais não são alteradas.</p></div>`;
 }
 /* ===== excluir colaboradora (recalcula numeração, rodízio, folgas e PDVs) ===== */
@@ -7441,10 +7449,10 @@ function compliance() {
     });
   }
   /* build 246: alguém num PDV que não está marcado para o turno dele (faltou PDV marcado para todas trabalharem juntas) */
-  if (hasPdv() && sector().pdvPlan) {
-    const plano = sector().pdvPlan;
+  if (hasPdv()) {
     weeks.forEach((w, wi) => {
       if (!w || w.travada) return;
+      const plano = planoPdv(w);
       w.employees.forEach((e) => {
         const mine = plano[e.shift] || [];
         if (e.station !== 'caixa' || foraSemana(e, wi) || !e.pdv || !mine.length || mine.includes(e.pdv) || !w.shifts[e.shift]) return;
@@ -7980,6 +7988,7 @@ document.addEventListener('click', (event) => {
     allOff = event.target.closest('[data-suggest-off-all]'),
     comp = event.target.closest('[data-complete]'),
     posts = event.target.closest('#applyPosts'),
+    postsSem = event.target.closest('#applyPostsSemana'),
     clearPosts = event.target.closest('#clearPosts'),
     gen = event.target.closest('#genRun'),
     und = event.target.closest('#genUndo');
@@ -8030,6 +8039,26 @@ document.addEventListener('click', (event) => {
   if (allOff) suggestOffAll();
   if (comp) completarSemanas();
   if (posts) applyPostPlan(false);
+  /* build 256: rodízio só na semana aberta — calcula o rodízio normal e guarda o resultado só nesta semana; as outras não mudam */
+  if (postsSem) {
+    const sec = sector(),
+      wi = state.selectedWeek,
+      w = sec.weeks[wi];
+    if (w.travada || w.realizada) return toast('Semana travada: o rodízio não muda nada nela.');
+    snapDesfazer();
+    const antes = clone(sec.weeks);
+    const ok = applyPostPlan(true);
+    if (ok === false) {
+      sec.weeks = antes;
+      render();
+      return;
+    }
+    const nova = sec.weeks[wi];
+    sec.weeks = antes;
+    sec.weeks[wi] = nova;
+    render();
+    toast('Rodízio aplicado só na Semana ' + (wi + 1) + '. As outras semanas não mudaram.', true);
+  }
   if (clearPosts) {
     const sec = sector();
     delete sec.postShifts;
@@ -8140,10 +8169,15 @@ window.addEventListener('afterprint', () => {
 });
 
 /* ===== PDVs por turno (selecionável) ===== */
+/* build 255: PDVs de cada turno é da SEMANA (w.pdvPlan). Planos antigos do setor viram o plano de cada semana. */
+function planoPdv(w) {
+  return (w && w.pdvPlan) || {};
+}
 function pdvPlanPanel() {
   if (!hasPdv()) return '';
   const w = week(),
-    plan = sector().pdvPlan || {};
+    plan = planoPdv(w),
+    trav = !!(w.travada || w.realizada);
   const rows = w.shifts
     .map((sh, i) => {
       /* turnos por posto: PDV é só da Operadora Caixa, então só os turnos do caixa aparecem aqui */
@@ -8154,22 +8188,23 @@ function pdvPlanPanel() {
       const chips = activePdvs(w)
         .map(
           (p) =>
-            `<label class="pdv-chip"><input type="checkbox" data-pdvshift="${i}" value="${p}" ${sel.includes(p) ? 'checked' : ''} /><span>${pdvN(p)}</span></label>`,
+            `<label class="pdv-chip"><input type="checkbox" data-pdvshift="${i}" value="${p}" ${sel.includes(p) ? 'checked' : ''} ${trav ? 'disabled' : ''} /><span>${pdvN(p)}</span></label>`,
         )
         .join('');
       return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
     })
     .join('');
-  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). Vale ao aplicar o rodízio, ao gerar a escala e no botão abaixo. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}<button class="button outline full" id="applyPdvPlan" type="button">${state.selectedWeek >= sector().weeks.length - 1 ? 'Aplicar PDVs nesta semana' : 'Aplicar PDVs da Semana ' + (state.selectedWeek + 1) + ' em diante'}</button><button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
+  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). <b>Vale só para a semana aberta</b> (cada semana pode ter os seus PDVs, se faltar gente numa delas); use o botão abaixo para levar para as próximas semanas. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}${trav ? '<p class="helper">Semana travada: os PDVs não mudam.</p>' : `<div class="pdv-plan-btns"><button class="button outline" id="applyPdvPlan" type="button">Aplicar PDVs nesta semana</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button class="button secondary" id="applyPdvPlanSeg" type="button">Aplicar nesta e nas próximas semanas</button>' : ''}</div>`}<button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (!t.matches || !t.matches('[data-pdvshift]')) return;
   const sh = +t.dataset.pdvshift,
-    sec = sector(),
-    lim = week().employees.filter((x) => x.station === 'caixa' && x.shift === sh).length;
-  sec.pdvPlan = sec.pdvPlan || {};
-  const cur = new Set(sec.pdvPlan[sh] || []),
+    w0 = week(),
+    lim = w0.employees.filter((x) => x.station === 'caixa' && x.shift === sh).length;
+  if (w0.travada || w0.realizada) return render();
+  w0.pdvPlan = w0.pdvPlan || {};
+  const cur = new Set(w0.pdvPlan[sh] || []),
     v = +t.value;
   if (t.checked && cur.size >= lim) {
     render();
@@ -8182,28 +8217,37 @@ document.addEventListener('change', (e) => {
     return;
   }
   t.checked ? cur.add(v) : cur.delete(v);
-  sec.pdvPlan[sh] = [...cur].sort((a, b) => a - b);
-  /* build 254: quem estava revezando ou fora da lista vai para o PDV recém-marcado — da semana aberta em diante; travadas não mudam */
-  sec.weeks.forEach((w, wi) => wi >= state.selectedWeek && !(w.travada || w.realizada) && assignPdvs(w, wi));
+  w0.pdvPlan[sh] = [...cur].sort((a, b) => a - b);
+  /* só esta semana: quem estava revezando ou fora da lista vai para o PDV recém-marcado */
+  assignPdvs(w0, state.selectedWeek);
   render();
 });
 document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('#applyPdvPlan,#clearPdvPlan,#applyPdvActive');
+  const b = e.target.closest && e.target.closest('#applyPdvPlan,#applyPdvPlanSeg,#clearPdvPlan,#applyPdvActive');
   if (!b) return;
-  const sec = sector();
+  const w0 = week();
   if (b.id === 'clearPdvPlan') {
-    sec.pdvPlan = {};
+    if (w0.travada || w0.realizada) return toast('Semana travada: os PDVs não mudam.');
+    w0.pdvPlan = {};
     render();
-    toast('PDVs por turno voltaram ao automático.');
+    toast('PDVs por turno desta semana voltaram ao automático.');
+    return;
+  }
+  if (b.id === 'applyPdvPlan') {
+    assignPdvs(w0, state.selectedWeek, true);
+    render();
+    toast('PDVs aplicados na Semana ' + (state.selectedWeek + 1) + '.', true);
     return;
   }
   /* build 254: igual ao Gerar — vale da semana aberta em diante; semanas travadas (cadeado) ou já realizadas ficam como estão */
   const de = state.selectedWeek,
     feitas = [],
     puladas = [];
+  const plano = clone(planoPdv(w0));
   sector().weeks.forEach((w, wi) => {
     if (wi < de) return;
     if (w.travada || w.realizada) return puladas.push(wi + 1);
+    if (b.id === 'applyPdvPlanSeg') w.pdvPlan = clone(plano); /* leva os PDVs de cada turno desta semana para as próximas */
     assignPdvs(w, wi, true);
     feitas.push(wi + 1);
   });
@@ -9411,16 +9455,13 @@ function tentaVarias(opcoes, okMsg, semOpcaoMsg) {
     sec = sector(),
     snap = JSON.stringify(sec.weeks),
     ps = JSON.stringify(sec.postShifts || null),
-    plano = JSON.stringify(sec.pdvPlan || null);
+    plano = null;
   let ultimo = '';
   const volta = () => {
     sec.weeks = JSON.parse(snap);
     const o = JSON.parse(ps);
     if (o) sec.postShifts = o;
     else delete sec.postShifts;
-    const pl = JSON.parse(plano);
-    if (pl) sec.pdvPlan = pl;
-    else delete sec.pdvPlan;
   };
   for (const op of opcoes.slice(0, 40)) {
     const r = op();
