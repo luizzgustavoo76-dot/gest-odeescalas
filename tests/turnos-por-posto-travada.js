@@ -1,0 +1,35 @@
+/* build 250: semana travada ANTES de ligar "turnos por posto": os horários aparecem e, ao destravar, não duplica os turnos do Caixa */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-12-04T11:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';state.selectedWeek=0;setActive(10);setShiftCount(3);
+ const ps=postKeys();sector().weeks.forEach(w=>w.employees.forEach((e,i)=>{e.station=i<6?'caixa':i<8?ps.find(p=>p!=='caixa'):ps.filter(p=>p!=='caixa')[1]||ps[1];e.shift=i%3}));
+ sector().weeks[0].employees.forEach((e,i)=>roster()[i].station=e.station);render()});
+const horAntes=await A.evaluate(()=>{const w=week();return w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)});
+await A.click('#lockWeekBtn');await A.waitForTimeout(200);
+await A.evaluate(()=>{state.selectedWeek=1;render()});await A.click('[data-tab="shifts"]').catch(()=>{});
+await A.evaluate(()=>{const c=document.querySelector('[data-porposto]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(300);await A.evaluate(()=>{state.selectedWeek=0;render()});await A.waitForTimeout(200);
+const tr=await A.evaluate(()=>{const w=week();const ps=postKeys();return {trav:!!w.travada,porPosto:w.shifts.every(s=>s.posto),cada:ps.map(p=>grupoPosto(w,p).length),ok:w.employees.every(e=>w.shifts[e.shift]&&w.shifts[e.shift].posto===e.station),hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
+T('semana continua travada',tr.trav);
+T('travada: turnos já por posto (3 por posto, sem duplicar)',tr.porPosto&&tr.cada.every(n=>n===3),JSON.stringify(tr.cada));
+T('travada: cada pessoa num turno do seu posto',tr.ok);
+T('travada: ninguém mudou de horário',JSON.stringify(tr.hor)===JSON.stringify(horAntes));
+T('travada: horários aparecem nos cartões dos postos',await A.evaluate(()=>[...document.querySelectorAll('.ppt-card')].every(c=>/\d\d:\d\d–\d\d:\d\d/.test(c.textContent))));
+await A.evaluate(()=>render());await A.waitForTimeout(200);
+T('redesenhar não volta para os turnos gerais',await A.evaluate(()=>week().shifts.every(s=>s.posto)));
+await A.click('#lockWeekBtn');await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="destravar"]');await A.waitForTimeout(300);
+const de=await A.evaluate(()=>{const w=week();return {trav:!!w.travada,cada:postKeys().map(p=>grupoPosto(w,p).length),hor:w.employees.map(e=>w.shifts[e.shift].start+'/'+w.shifts[e.shift].lunchStart+'/'+w.shifts[e.shift].end)}});
+T('destravada',!de.trav);
+T('destravar não duplica turnos do Caixa',de.cada.every(n=>n===3),JSON.stringify(de.cada));
+T('destravar: ninguém mudou de horário',JSON.stringify(de.hor)===JSON.stringify(horAntes));
+/* semana antiga só com turnos gerais (dados de antes da correção) também não duplica */
+const v=await A.evaluate(()=>{const w=sector().weeks[1];const g=clone(w.shiftsGeral);w.shifts=g;w.employees.forEach(e=>e.shift=e.shiftGeral||0);normalize();return postKeys().map(p=>grupoPosto(w,p).length)});
+T('semana só com turnos gerais: converte sem duplicar',v.every(n=>n===3),JSON.stringify(v));
+T('sem erros de script',!errs.length,errs.join(' | '));
+await b.close()})();

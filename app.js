@@ -1669,6 +1669,18 @@ function restauraTravadas() {
   sec.weeks.forEach((w, wi) => {
     const t = w.travada;
     if (!t || !t.foto) return;
+    /* build 250: cadeado fechado antes de ligar/desligar "turnos por posto": acerta o formato da foto (mesmos horários de cada pessoa) */
+    const pp = porPosto(sec),
+      fotoPosto = (t.foto.shifts || []).some((s) => s.posto);
+    if (pp !== fotoPosto) {
+      const tmp = { ...w, shifts: clone(t.foto.shifts), employees: w.employees.map((e, i) => ({ ...e, ...(t.foto.emp[i] || {}) })) };
+      converteSemanaPosto(tmp, pp);
+      Object.assign(w, { shiftsGeral: tmp.shiftsGeral, shiftsPostoSalvo: tmp.shiftsPostoSalvo });
+      t.foto = { ...t.foto, shifts: clone(tmp.shifts), emp: t.foto.emp.map((x, i) => ({ ...x, shift: tmp.employees[i] ? tmp.employees[i].shift : x.shift })) };
+      tmp.employees.forEach((e, i) => {
+        if (w.employees[i]) Object.assign(w.employees[i], { shiftGeral: e.shiftGeral, shiftPostoSalvo: e.shiftPostoSalvo });
+      });
+    }
     const f = t.foto,
       antes = JSON.stringify(fotoSemana(w));
     w.model = f.model;
@@ -2030,6 +2042,12 @@ function grupoPosto(w, p) {
 function postoDoTurnoOk(w) {
   /* rede de segurança: todo posto em uso tem turno; quem estiver num turno de outro posto volta para um do seu posto */
   const ps = postKeys();
+  /* build 250: semana ainda com turnos gerais (ex.: travada antes de ligar "turnos por posto") — converte inteira.
+     Antes os turnos gerais eram copiados para cada posto E também viravam turnos do 1º posto, duplicando os do Caixa. */
+  if (!w.shifts.some((s) => s.posto)) {
+    converteSemanaPosto(w, true, ps);
+    if (w.travada && w.travada.foto) w.travada.foto = fotoSemana(w);
+  }
   ps.forEach((p) => {
     if (!w.shifts.some((s) => s.posto === p)) {
       const base = (w.shiftsGeral && w.shiftsGeral.length ? w.shiftsGeral : w.shifts.filter((s) => !s.posto)).map(clone);
@@ -2047,45 +2065,51 @@ function postoDoTurnoOk(w) {
     e.shift = g[Math.max(0, Math.min(rank, g.length - 1))].i;
   });
 }
+/* liga/desliga os turnos por posto numa semana (guarda os gerais e os por posto para voltar depois) */
+function converteSemanaPosto(w, on, ps = postKeys()) {
+  if (on) {
+    if (w.shifts.some((s) => s.posto)) return false;
+    w.shiftsGeral = clone(w.shifts);
+    w.employees.forEach((e) => (e.shiftGeral = e.shift));
+    const salvo = w.shiftsPostoSalvo || {},
+      lista = [],
+      inicio = {};
+    ps.forEach((p) => {
+      inicio[p] = lista.length;
+      (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).forEach((s) => lista.push({ ...clone(s), posto: p }));
+    });
+    w.shifts = lista;
+    w.employees.forEach((e) => {
+      const p = ps.includes(e.station) ? e.station : ps[0],
+        n = (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).length,
+        loc = Number.isInteger(e.shiftPostoSalvo) && salvo[p] ? e.shiftPostoSalvo : e.shiftGeral;
+      e.shift = inicio[p] + Math.max(0, Math.min(+loc || 0, n - 1));
+    });
+    sortShifts(w);
+    return true;
+  }
+  if (!w.shifts.some((s) => s.posto)) return false;
+  const salvo = {};
+  w.shifts.forEach((s) => {
+    const { posto, ...resto } = s;
+    (salvo[posto] = salvo[posto] || []).push(clone(resto));
+  });
+  w.employees.forEach((e) => {
+    const cur = w.shifts[e.shift];
+    if (cur) e.shiftPostoSalvo = w.shifts.filter((s) => s.posto === cur.posto).indexOf(cur);
+  });
+  w.shiftsPostoSalvo = salvo;
+  w.shifts = w.shiftsGeral && w.shiftsGeral.length ? clone(w.shiftsGeral) : Object.values(salvo)[0] || w.shifts;
+  w.employees.forEach((e) => (e.shift = Math.max(0, Math.min(Number.isInteger(e.shiftGeral) ? e.shiftGeral : 0, w.shifts.length - 1))));
+  return true;
+}
 function setPorPosto(on) {
   snapDesfazer();
   const sec = sector(),
     ps = postKeys();
   sec.weeks.forEach((w) => {
-    if (on) {
-      if (w.shifts.some((s) => s.posto)) return;
-      w.shiftsGeral = clone(w.shifts);
-      w.employees.forEach((e) => (e.shiftGeral = e.shift));
-      const salvo = w.shiftsPostoSalvo || {},
-        lista = [],
-        inicio = {};
-      ps.forEach((p) => {
-        inicio[p] = lista.length;
-        (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).forEach((s) => lista.push({ ...clone(s), posto: p }));
-      });
-      w.shifts = lista;
-      w.employees.forEach((e) => {
-        const p = ps.includes(e.station) ? e.station : ps[0],
-          n = (salvo[p] && salvo[p].length ? salvo[p] : w.shiftsGeral).length,
-          loc = Number.isInteger(e.shiftPostoSalvo) && salvo[p] ? e.shiftPostoSalvo : e.shiftGeral;
-        e.shift = inicio[p] + Math.max(0, Math.min(+loc || 0, n - 1));
-      });
-      sortShifts(w);
-    } else {
-      if (!w.shifts.some((s) => s.posto)) return;
-      const salvo = {};
-      w.shifts.forEach((s) => {
-        const { posto, ...resto } = s;
-        (salvo[posto] = salvo[posto] || []).push(clone(resto));
-      });
-      w.employees.forEach((e) => {
-        const cur = w.shifts[e.shift];
-        if (cur) e.shiftPostoSalvo = w.shifts.filter((s) => s.posto === cur.posto).indexOf(cur);
-      });
-      w.shiftsPostoSalvo = salvo;
-      w.shifts = w.shiftsGeral && w.shiftsGeral.length ? clone(w.shiftsGeral) : Object.values(salvo)[0] || w.shifts;
-      w.employees.forEach((e) => (e.shift = Math.max(0, Math.min(Number.isInteger(e.shiftGeral) ? e.shiftGeral : 0, w.shifts.length - 1))));
-    }
+    /* build 250: semana travada também muda de formato (os horários de cada pessoa continuam os mesmos) e a foto do cadeado acompanha */
+    if (converteSemanaPosto(w, on, ps) && w.travada && w.travada.foto) w.travada.foto = fotoSemana(w);
   });
   if (on) sec.turnoPorPosto = true;
   else delete sec.turnoPorPosto;
