@@ -9329,6 +9329,65 @@ afterRender.push(renderSeguidos);
 /* build 236/238: textos de ajuda longos em Regras ficam resumidos (2 linhas) com "Saiba mais".
    O botão só aparece quando há bastante texto escondido (mais de 3 linhas na largura atual);
    se o texto cabe em até 3 linhas, mostra inteiro e sem botão. Recalcula ao mudar o tamanho da tela. */
+/* build 257: etiqueta ao lado do título de cada configuração dizendo se vale só para a semana aberta ou para as 4 semanas */
+const ESCOPOS = [
+  ['Quantidade de colaboradoras ativas', 'semana'],
+  ['Modelo de escala', 'semana'],
+  ['PDVs disponíveis', 'semana'],
+  ['PDVs em funcionamento', 'semana'],
+  ['Quantidade de turnos', 'semana'],
+  ['Domingo com vários turnos', 'todas'],
+  ['Domingos', 'todas'],
+  ['Domingo', 'semana'],
+  ['Modelo do rodízio', 'todas'],
+  ['Rodízio de turnos dos postos', 'todas'],
+  ['Usar números de PDV', 'todas'],
+  ['PDVs de cada turno', 'semana'],
+  ['Postos de', 'todas'],
+  ['Dias seguidos de trabalho', 'setores'],
+  ['Preferências do Gerar', 'todas'],
+  ['Horário de funcionamento', 'todas'],
+  ['Feriados e horários especiais', 'todas'],
+];
+function marcaEscopos() {
+  const n = state.selectedWeek + 1,
+    txt = { semana: 'só da Semana ' + n, todas: 'vale para as 4 semanas', setores: 'vale para todos os setores' },
+    dica = {
+      semana: 'Muda só a Semana ' + n + '. Para levar às outras semanas use Replicar, Copiar ou o botão "nas próximas semanas".',
+      todas: 'É uma regra do setor: vale igual para as 4 semanas.',
+      setores: 'Regra geral da conta: vale para todos os setores.',
+    };
+  document.querySelectorAll('.config-tabs ~ * .setting-block > label:first-child, [data-panel] .setting-block > label:first-child, [data-panel] .pdv-plan > label:first-child').forEach((l) => {
+    const t = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : l.textContent).trim();
+    const hit = ESCOPOS.find(([pre]) => t.startsWith(pre));
+    let tag = l.querySelector(':scope > .escopo');
+    if (!hit) return tag && tag.remove();
+    if (!tag) {
+      tag = document.createElement('span');
+      l.appendChild(tag);
+    }
+    const k = hit[1];
+    if (tag.dataset.k !== k + n) {
+      tag.className = 'escopo ' + k;
+      tag.dataset.k = k + n;
+      tag.textContent = txt[k];
+      tag.title = dica[k];
+    }
+  });
+}
+{
+  let ag = false;
+  const roda = () => {
+    if (ag) return;
+    ag = true;
+    requestAnimationFrame(() => {
+      ag = false;
+      marcaEscopos();
+    });
+  };
+  document.querySelectorAll('[data-panel]').forEach((p) => typeof MutationObserver === 'function' && new MutationObserver(roda).observe(p, { childList: true, subtree: true }));
+  afterRender.push(roda);
+}
 const ajudaAberta = new Set();
 function resumeAjudas() {
   const painel = document.querySelector('[data-panel="rules"]');
