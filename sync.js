@@ -45,6 +45,10 @@
   const ver={};              // versão (atualizado_em) de cada setor, como está na nuvem
   const synced={};           // JSON de cada setor, como está na nuvem
   const sent=[];
+  /* build 258: o banco (jsonb) devolve as chaves em outra ordem, então o "eco" do que eu salvei nunca era reconhecido pelo texto.
+     canon() compara com as chaves em ordem; voando guarda o que está sendo salvo agora (o eco pode chegar antes da resposta). */
+  const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+  const voando={};
   let blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
   window.souAdmin=ehAdmin;
@@ -215,9 +219,16 @@
       status('Salvando na nuvem…','busy');
       const negado=[],conflito=[];
       for(const it of lista){
-        const r=await gravar(it);
-        if(r==='ok'){synced[it.setor]=it.j;sent.push(JSON.stringify(it.dados));if(sent.length>30)sent.shift()}
+        const cj=canon(it.dados);voando[it.setor]=cj;sent.push(cj);if(sent.length>30)sent.shift();
+        let r;try{r=await gravar(it)}finally{delete voando[it.setor]}
+        if(r==='ok'){synced[it.setor]=it.j}
         else if(r==='conflito')conflito.push(it.setor);else negado.push(it.setor);
+      }
+      /* build 258: "conflito" que é só a minha própria gravação anterior (versão local desatualizada): acerta a versão e salva de novo, sem perder nada */
+      if(conflito.length){
+        const {data:srv,error:e2}=await sb.from('escalas').select('*').eq('dono',alvo).in('setor',conflito);
+        if(e2)throw e2;
+        (srv||[]).forEach(l=>{if(sent.includes(canon(l.dados))){ver[l.setor]=l.atualizado_em;conflito.splice(conflito.indexOf(l.setor),1);again=true}});
       }
       if(negado.length||conflito.length){
         if(conflito.length)warn('Outra pessoa alterou '+conflito.map(nomeSetor).join(', ')+' antes de você salvar. Carreguei a versão mais recente: refaça sua alteração.');
@@ -307,9 +318,12 @@
     if(channel)sb.removeChannel(channel);
     channel=sb.channel('escalas-tempo-real').on('postgres_changes',{event:'*',schema:'public',table:'escalas'},p=>{
       const l=p.new;if(!l||!l.setor||!pronto||l.dono!==alvo)return;
-      const j=JSON.stringify(l.dados);
-      if(l.atualizado_em===ver[l.setor]||sent.includes(j)||j===synced[l.setor])return; // eco do que eu mesmo salvei
-      const meu=l.setor==='_config'?JSON.stringify(cfgDados())!==synced._config:(state.sectors[l.setor]&&JSON.stringify(carga(l.setor))!==synced[l.setor]);
+      if(l.setor!=='_config'&&state.sectors[l.setor]===undefined)return;
+      const c=canon(l.dados);
+      if(l.atualizado_em===ver[l.setor]||voando[l.setor]===c||sent.includes(c))return; // eco do que eu mesmo salvei (mesmo chegando antes da resposta)
+      const local=l.setor==='_config'?cfgDados():carga(l.setor);
+      if(canon(local)===c){ver[l.setor]=l.atualizado_em;synced[l.setor]=JSON.stringify(local);return} // igual ao que já tenho
+      const meu=JSON.stringify(local)!==synced[l.setor];
       aplicar([l]);
       status('Atualizado por outra pessoa · '+hora(),'ok');
       if(meu)warn('Outra pessoa alterou '+nomeSetor(l.setor)+'. Suas alterações pendentes nesse setor foram substituídas pela versão mais nova.');

@@ -1920,7 +1920,7 @@ function pessoasDoDia(wi, key) {
     if (!worksOn(e, key, wi)) return out.folga.push({ e, i, fixa: (e.folgaFixa || []).includes(key) });
     if (key === 'domingo') {
       const pl = sundayPlan(w, e);
-      out.trab.push({ e, i, grupo: pl.nome || 'Domingo', ini: pl.st, alm: pl.brk, fim: pl.en, posto: hasPosts() ? POST_NAMES[e.station] || '' : '' });
+      out.trab.push({ e, i, grupo: pl.nome || 'Domingo', ini: pl.st, alm: pl.brk, fim: pl.en, posto: hasPosts() ? (e.station === 'caixa' && hasPdv() && wi === state.selectedWeek ? sundayStationText(e) : POST_NAMES[e.station] || '') : '' });
     } else {
       const s = w.shifts[e.shift];
       if (!s) return;
@@ -2039,8 +2039,17 @@ function abreDia(key) {
   ov.dataset.dia = key;
   ov.innerHTML = `<div class="ask-box ds-box" role="dialog" aria-modal="true" aria-label="Escala do dia"><div class="ds-topo"><button type="button" class="ds-nav" data-ds-nav="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Dia anterior">‹</button><div><h3>${nomeDia}, ${short(dt)}</h3><p class="ds-resumo">${escape(SECTORS[state.selectedSector] || '')} · Semana ${wi + 1}${resumo ? ' · ' + resumo : ''}</p></div><button type="button" class="ds-nav" data-ds-nav="1" ${idx === 6 ? 'disabled' : ''} aria-label="Próximo dia">›</button></div>${corpo}${lista('De folga', p.folga, 'folga')}${lista('Férias / atestado', p.aus, 'aus')}<div class="ask-actions"><button type="button" class="button outline" data-ds-print>🖨 Imprimir o dia</button><button type="button" class="button" data-ds-fecha>Fechar</button></div></div>`;
 }
-/* build 251: imprimir o dia (mesmo conteúdo da janela, numa folha A4) */
-async function imprimeDia(key) {
+/* build 258: folha de um dia (usada no "Imprimir" da janela do dia e nas "folhas por dia" do Baixar para imprimir) */
+const FOLHA_DIA_CSS = `
+@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12.5px/1.35 Arial,Helvetica,sans-serif;color:#1f2937;margin:0}
+.top{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:6px}.top img{height:46px}
+.top h1{margin:0;font-size:20px;color:#173766}.top p{margin:2px 0 0;color:#555}
+h3{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px;color:#173766}h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}h3 small{font-weight:400;color:#666}
+table{width:100%;border-collapse:collapse;page-break-inside:avoid}th{text-align:left;font-size:10px;text-transform:uppercase;color:#555;border-bottom:1.5px solid #333;padding:4px 6px}
+td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}td small{color:#555}.vis{width:22%}
+.outros{margin:12px 0 0}.aviso{padding:10px;background:#f3f4f6}.rod{margin-top:18px;font-size:10px;color:#777}
+`;
+function folhaDiaHtml(key, logo) {
   const wi = state.selectedWeek,
     p = pessoasDoDia(wi, key),
     dt = date(key, wi),
@@ -2048,16 +2057,6 @@ async function imprimeDia(key) {
     hm = (m) => (m == null ? '—' : time(m)),
     nomeDia = key.charAt(0).toUpperCase() + key.slice(1),
     posts = hasPosts();
-  let logo = '';
-  try {
-    const b = await (await fetch('logo-web.png')).blob();
-    logo = await new Promise((ok) => {
-      const f = new FileReader();
-      f.onload = () => ok(f.result);
-      f.onerror = () => ok('');
-      f.readAsDataURL(b);
-    });
-  } catch (_) {}
   let corpo = '';
   if (p.fechado) corpo = `<p class="aviso">Loja fechada: ${esc(p.fechado)}.</p>`;
   else if (p.ferAberto) corpo = `<p class="aviso">${esc(p.ferAberto)} com horário especial: veja a escala do feriado.</p>`;
@@ -2078,15 +2077,26 @@ async function imprimeDia(key) {
       .join('');
   }
   const lista = (rot, l) => (l.length ? `<p class="outros"><b>${rot} (${l.length}):</b> ${l.map((x) => esc(x.e.name)).join(', ')}</p>` : '');
-  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala do dia ${short(dt)}</title><style>
-@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12.5px/1.35 Arial,Helvetica,sans-serif;color:#1f2937;margin:0}
-.top{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:6px}.top img{height:46px}
-.top h1{margin:0;font-size:20px;color:#173766}.top p{margin:2px 0 0;color:#555}
-h3{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px;color:#173766}h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}h3 small{font-weight:400;color:#666}
-table{width:100%;border-collapse:collapse;page-break-inside:avoid}th{text-align:left;font-size:10px;text-transform:uppercase;color:#555;border-bottom:1.5px solid #333;padding:4px 6px}
-td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}td small{color:#555}.vis{width:22%}
-.outros{margin:12px 0 0}.aviso{padding:10px;background:#f3f4f6}.rod{margin-top:18px;font-size:10px;color:#777}
-</style></head><body><div class="top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>Escala do dia · ${nomeDia}, ${short(dt)}</h1><p>${esc(SECTORS[state.selectedSector] || '')} · ${p.trab.length} trabalhando · ${p.folga.length} de folga${p.aus.length ? ' · ' + p.aus.length + ' de férias/atestado' : ''}</p></div></div>${corpo}${lista('De folga', p.folga)}${lista('Férias / atestado', p.aus)}<p class="rod">Impresso em ${new Date().toLocaleString('pt-BR')}</p></body></html>`;
+  return `<div class="top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>Escala do dia · ${nomeDia}, ${short(dt)}</h1><p>${esc(SECTORS[state.selectedSector] || '')} · ${p.trab.length} trabalhando · ${p.folga.length} de folga${p.aus.length ? ' · ' + p.aus.length + ' de férias/atestado' : ''}</p></div></div>${corpo}${lista('De folga', p.folga)}${lista('Férias / atestado', p.aus)}<p class="rod">Impresso em ${new Date().toLocaleString('pt-BR')}</p>`;
+}
+async function logoWebData() {
+  try {
+    const b = await (await fetch('logo-web.png')).blob();
+    return await new Promise((ok) => {
+      const f = new FileReader();
+      f.onload = () => ok(f.result);
+      f.onerror = () => ok('');
+      f.readAsDataURL(b);
+    });
+  } catch (_) {
+    return '';
+  }
+}
+/* build 251: imprimir o dia (mesmo conteúdo da janela, numa folha A4) */
+async function imprimeDia(key) {
+  const dt = date(key, state.selectedWeek),
+    logo = await logoWebData(),
+    html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala do dia ${short(dt)}</title><style>${FOLHA_DIA_CSS}</style></head><body>${folhaDiaHtml(key, logo)}</body></html>`;
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
@@ -2742,6 +2752,30 @@ function cobMinuto(d, list) {
   for (let i = 1; i < 1441; i++) v[i] += v[i - 1];
   return (c.m[k] = v);
 }
+/* build 258: números dos PDVs ativos em cada faixa da cobertura por horário (operadoras que trabalham pelo menos metade da faixa, fora do almoço).
+   Segunda a sábado: PDV do dia (o mesmo da "Escala do dia", com as trocas na folga da dona); domingo: PDVs do domingo. */
+function pdvsDaFaixaFn(emps) {
+  if (!hasPdv() || (boardPosto && boardPosto !== 'caixa')) return () => '';
+  const dom = pdvsDomingo(),
+    porDia = {};
+  DAYS.forEach((d) => {
+    if (closedDay(d[0])) return (porDia[d[0]] = []);
+    if (d[0] === 'domingo') return (porDia[d[0]] = sundayCaixa().filter((e) => emps.includes(e)).map((e) => ({ e, pdv: dom.get(e) })));
+    const ids = new Set(emps.map((e) => e.id));
+    porDia[d[0]] = pessoasDoDia(state.selectedWeek, d[0]).trab.filter((x) => x.e.station === 'caixa' && ids.has(x.e.id)).map((x) => ({ e: x.e, pdv: x.pdv }));
+  });
+  return (d, start, end) => {
+    const a = mins(start),
+      b = mins(end),
+      meio = Math.max(1, (b - a) / 2),
+      ns = (porDia[d[0]] || [])
+        .filter((x) => x.pdv && intervalosAtivo(x.e, d).reduce((t, [i, f]) => t + Math.max(0, Math.min(f, b) - Math.max(i, a)), 0) >= meio)
+        .map((x) => +pdvN(x.pdv))
+        .filter((n, i, l) => l.indexOf(n) === i)
+        .sort((x, y) => x - y);
+    return ns.length ? `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.join(' · ')}</small>` : '';
+  };
+}
 function coverDetalhe(d, start, end, emps) {
   const list = emps || week().employees,
     tempo = {},
@@ -2820,7 +2854,8 @@ function renderBoard() {
       ? `<div class="board-chips" role="group" aria-label="Posto"><button type="button" class="chip${boardPosto ? '' : ' on'}" data-bpost="">Todos</button>${keys.map((k) => `<button type="button" class="chip${boardPosto === k ? ' on' : ''}" data-bpost="${k}">${POST_NAMES[k]}</button>`).join('')}</div>`
       : '') +
     `<div class="board-chips board-passo" role="group" aria-label="Intervalo"><span class="bp-rot">Intervalo:</span>${BOARD_PASSOS.map(([v, r]) => `<button type="button" class="chip${passo === v ? ' on' : ''}" data-bpasso="${v}">${r}</button>`).join('')}</div>` +
-    `<button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button>`;
+    `<button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button>` +
+    podeTrocarPainel();
   const rows = bands.map(([label, start, end]) => ({
       label,
       start,
@@ -2857,6 +2892,7 @@ function renderBoard() {
     };
   document.getElementById('coverageBoardHead').innerHTML =
     `<tr><th>Período</th>${DAYS.map((d) => `<th>${d[1]}<br>${short(date(d[0]))}${holidayTag(d[0])}</th>`).join('')}</tr>`;
+  const pdvTag = pdvsDaFaixaFn(emps);
   document.getElementById('coverageBoardBody').innerHTML = rows
     .map(
       (r) =>
@@ -2866,7 +2902,8 @@ function renderBoard() {
             const x = r.det[i],
               buraco = ehBuraco(x, rows.indexOf(r), i),
               nota = x && x.min !== undefined ? `<small class="cov-nota${buraco ? ' baixa' : ''}" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${buraco ? '⚠ ' : ''}${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
-            return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
+            const pv = n ? pdvTag(d, r.start, r.end) : '';
+            return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${pv}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
           })
           .join('')}</tr>`,
     )
@@ -6019,7 +6056,7 @@ function renderOffAnalysis() {
       '6x1 com a semana de domingo a sábado: cada semana tem 1 folga. Quem trabalha o domingo folga 1 dia útil; quem não trabalha, o domingo já é a folga. Na emenda entre semanas pode passar de 6 dias seguidos de trabalho; quando acontecer, o aviso aparece em Conformidade.',
     );
   if (!obs.length) obs.push('Sem pontos de atenção nesta semana.');
-  el.innerHTML = `<div class="section-heading"><div><p class="eyebrow">ANÁLISE DE FOLGAS · SEMANA ${wi + 1}</p><h2>Quantidade de folgas por turno e posto</h2><p>Cada linha é um posto em um turno e mostra quantas colaboradoras estão de <b>folga</b> em cada dia (embaixo, quantas trabalham). Verde: 3 ou mais trabalhando; amarelo: 2; vermelho: 0 ou 1.</p></div><div class="op-head-actions"><button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button><button class="button outline" id="toggleOff" type="button" aria-expanded="true">Recolher configuração ▴</button></div></div>
+  el.innerHTML = `<div class="section-heading"><div><p class="eyebrow">ANÁLISE DE FOLGAS · SEMANA ${wi + 1}</p><h2>Quantidade de folgas por turno e posto</h2><p>Cada linha é um posto em um turno e mostra quantas colaboradoras estão de <b>folga</b> em cada dia (embaixo, quantas trabalham). Verde: 3 ou mais trabalhando; amarelo: 2; vermelho: 0 ou 1.</p></div><div class="op-head-actions"><button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button><button type="button" class="button outline" data-imprime="folgas" title="Imprime quem está de folga em cada dia da semana aberta (só este setor)">🖨 Imprimir folgas</button><button class="button outline" id="toggleOff" type="button" aria-expanded="true">Recolher configuração ▴</button></div></div>
   ${modoAjuste ? '<p class="oa-dica">Modo ajuste: em "Folgas por dia, posto e turno" o <b>+</b> e o <b>−</b> mudam livremente quantas pessoas folgam em cada dia (ex.: 2 na segunda no 1º turno e 4 no 2º). Nada muda na escala até você clicar em <b>Aplicar</b>; enquanto isso, os erros aparecem em vermelho logo acima da tabela. Em "Pessoas por posto e turno" o + e − continuam aplicando na hora e refazem o rodízio das 4 semanas.</p>' : ''}
   <div class="oa-obs"><h3>Pontos de atenção</h3><ul>${obs.map((o) => '<li>' + o + '</li>').join('')}</ul></div>
   <h3 class="oa-title">Folgas por dia, posto e turno</h3>${modoAjuste ? rascPainel() : ''}<div class="table-wrap"><table class="oa-table oa-unif"><thead><tr>${dayHead}</tr></thead><tbody>${movRow}${unified}${totalRow}</tbody></table></div>
@@ -8479,6 +8516,88 @@ async function printNow() {
     }, 400);
   f.srcdoc = html;
 }
+/* ===== build 258: botões de impressão nos quadros (sempre só o setor selecionado) =====
+   Cobertura por horário: "Imprimir cobertura" (com os PDVs abertos) e "Folhas por dia" (domingo a sábado, uma folha por dia).
+   Quantidade de folgas: "Imprimir folgas" (quem folga em cada dia). O "Baixar para imprimir" do topo continua igual. */
+/* deixa o CSS de uma folha valendo só dentro de .xf (para juntar com a escala da semana no mesmo arquivo) */
+const escopaXf = (css) =>
+  css
+    .replace(/@page\{[^}]*\}/g, '')
+    .replace(/(^|\})\s*([^@{}][^{}]*)\{/g, (m, a, sel) => a + sel.split(',').map((x) => (/^(body|html)$/.test(x.trim()) ? '.xf' : '.xf ' + x.trim())).join(',') + '{');
+const XF_CSS = () =>
+  `@page dia{size:A4 portrait;margin:12mm}
+.xf{font:12.5px/1.35 Arial,Helvetica,sans-serif;color:#1f2937;break-before:page;page-break-before:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body>.xf:first-child{break-before:auto;page-break-before:auto}.xf.pg-dia{page:dia}
+${escopaXf(FOLHA_DIA_CSS)}
+.xf table.xf-folgas td{font-size:12px}.xf table.xf-folgas td:first-child{white-space:nowrap;font-weight:700;width:14%}.xf .xf-n{width:9%;text-align:center}
+.xf table.xf-cob{table-layout:fixed}.xf table.xf-cob th,.xf table.xf-cob td{text-align:center;border:1px solid #cbd5e1;padding:3px 2px;font-size:11px;font-weight:700}
+.xf table.xf-cob td:first-child,.xf table.xf-cob th:first-child{width:11%;font-weight:600}.xf table.xf-cob th{text-transform:none;font-size:10px;color:#173766}
+.xf table.xf-cob small{display:block;font-size:8.5px;font-weight:600;color:#475569;line-height:1.15}.xf table.xf-cob .cov-pdv{color:#173766}
+.xf .coverage-high{background:#dcfce7}.xf .coverage-low{background:#fee2e2}.xf .coverage-mid{background:#fef9c3}.xf .coverage-none{background:#f3f4f6;color:#9ca3af}
+.xf .xf-nota{font-size:10px;color:#555;margin:6px 0 0}`;
+function xfTopo(logo, titulo, sub) {
+  return `<div class="top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>${titulo}</h1><p>${sub}</p></div></div>`;
+}
+function folhaFolgasHtml(logo) {
+  const wi = state.selectedWeek,
+    esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const linhas = DAYS.map((d) => {
+    const p = pessoasDoDia(wi, d[0]),
+      dt = date(d[0], wi),
+      nomes = (l) => l.map((x) => esc(x.e.name) + (x.fixa ? ' 🔒' : '') + (hasPosts() && POST_NAMES[x.e.station] ? ' <small>(' + esc(POST_NAMES[x.e.station]) + ')</small>' : '')).join(', ') || '—';
+    if (p.fechado) return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">—</td><td colspan="2">Loja fechada: ${esc(p.fechado)}</td></tr>`;
+    return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">${p.ferAberto ? '—' : p.trab.length}</td><td>${p.ferAberto ? 'Feriado: veja a escala do feriado' : nomes(p.folga)}</td><td>${nomes(p.aus)}</td></tr>`;
+  }).join('');
+  return `${xfTopo(logo, 'Folgas da semana', esc(SECTORS[state.selectedSector] || '') + ' · ' + short(date('domingo', wi)) + ' a ' + short(date('sábado', wi)))}<table class="xf-folgas"><thead><tr><th>Dia</th><th class="xf-n">Trabalham</th><th>De folga</th><th>Férias / atestado</th></tr></thead><tbody>${linhas}</tbody></table><p class="rod">🔒 = folga fixa · Impresso em ${new Date().toLocaleString('pt-BR')}</p>`;
+}
+function folhaCoberturaHtml(logo) {
+  const wi = state.selectedWeek;
+  renderBoard();
+  const t = document.getElementById('coverageBoard');
+  if (!t) return '';
+  const c = t.cloneNode(true);
+  c.querySelectorAll('.oa-ctl,button').forEach((x) => x.remove());
+  c.querySelectorAll('[title]').forEach((x) => x.removeAttribute('title'));
+  c.removeAttribute('id');
+  c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+  c.className = 'xf-cob';
+  const posto = boardPosto ? POST_NAMES[boardPosto] : 'Todos os postos',
+    passo = (BOARD_PASSOS.find((p) => p[0] === boardPasso()) || [0, ''])[1];
+  return `${xfTopo(logo, 'Cobertura por horário', escape(SECTORS[state.selectedSector] || '') + ' · ' + short(date('domingo', wi)) + ' a ' + short(date('sábado', wi)) + ' · ' + escape(posto) + ' · intervalo de ' + passo)}${c.outerHTML}<p class="xf-nota">Número = quantas pessoas trabalham na maior parte da faixa (fora do almoço). Linha pequena = outro número dentro da faixa e o horário. ${hasPdv() && (!boardPosto || boardPosto === 'caixa') ? '"PDV" = PDVs abertos na faixa (operadoras que trabalham pelo menos metade dela). ' : ''}Verde = mais gente, vermelho = menos.</p><p class="rod">Impresso em ${new Date().toLocaleString('pt-BR')}</p>`;
+}
+async function imprimeFolhas(op) {
+  const ini = addDias(state.baseMonday, 7 * state.selectedWeek),
+    titulo = (op.cob ? 'Cobertura' : op.dias ? 'Folhas por dia' : 'Folgas') + ' ' + (SECTORS[state.selectedSector] || '') + ' ' + periodoArquivo(ini, addDias(ini, 6)),
+    logo = await logoWebData();
+  let extra = '';
+  if (op.dias) extra += DAYS.map((d) => `<section class="xf pg-dia">${folhaDiaHtml(d[0], logo)}</section>`).join('');
+  if (op.folgas) extra += `<section class="xf">${folhaFolgasHtml(logo)}</section>`;
+  if (op.cob) extra += `<section class="xf">${folhaCoberturaHtml(logo)}</section>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escape(titulo)}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0}${XF_CSS()}</style></head><body>${extra}</body></html>`;
+  window.__ultimaImpressao = html;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open();
+  d.write(html);
+  d.close();
+  setTimeout(() => {
+    try {
+      f.contentWindow.focus();
+      f.contentWindow.print();
+    } catch (_) {
+      toast('Não deu para imprimir aqui.');
+    }
+    setTimeout(() => f.remove(), 60000);
+  }, 400);
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-imprime]');
+  if (!b) return;
+  const k = b.dataset.imprime;
+  imprimeFolhas({ [k]: true });
+});
 document.getElementById('printFileButton').addEventListener('click', printFile);
 /* build 198: as 4 semanas do ciclo num arquivo só (cada semana com a página da semana e a do domingo, na ordem) */
 async function printFile4() {
@@ -9543,7 +9662,7 @@ function tentaVarias(opcoes, okMsg, semOpcaoMsg) {
   return false;
 }
 /* mexe nas folgas da semana aberta: delta=+1 → mais uma pessoa do grupo trabalhando nesse dia; −1 → uma a menos */
-function moveFolga(G, rotulo, dKey, delta) {
+function moveFolga(G, rotulo, dKey, delta, senao) {
   const w = week(),
     wi = state.selectedWeek,
     D = DAYS.find((d) => d[0] === dKey),
@@ -9569,6 +9688,8 @@ function moveFolga(G, rotulo, dKey, delta) {
     const so = G.filter((e) => trab(e, D)).length;
     if (so <= 1 && G.length > 1 && cov(D) <= 1) return toast('Erro: ' + rotulo + ' ficaria sem ninguém em ' + D[0] + '.');
   }
+  /* build 258: sem folga para trazer, tenta trocar o turno de quem foi marcada em "Quem pode trocar de turno" */
+  if (!pares.length && senao) return senao();
   if (!pares.length && delta > 0 && !G.some((e) => !trab(e, D)))
     return toast('Erro: todas (' + rotulo + ') já trabalham em ' + D[0] + ': não há folga nesse dia para trazer para cá.');
   if (!pares.length)
@@ -9596,6 +9717,80 @@ function moveFolga(G, rotulo, dKey, delta) {
     'não encontrei troca possível.',
   );
 }
+/* ===== build 258: "Quem pode trocar de turno" (no Ajustar escala por aqui) =====
+   O gerente marca as pessoas (ou um turno inteiro) que podem mudar de turno. No + da cobertura, se não houver folga para trazer,
+   o app passa uma dessas pessoas para um turno que cobre o horário, só na semana aberta e sem quebrar regra (11h, restrição, 6h...).
+   No + do rodízio por posto, o turno que cede gente é, de preferência, um turno com pessoas marcadas. */
+function podeTrocarIds() {
+  const l = sector().podeTrocar;
+  return Array.isArray(l) ? l : [];
+}
+function trocaTurnoFaixa(dKey, ini, fim, post) {
+  const w = week(),
+    wi = state.selectedWeek,
+    ids = podeTrocarIds(),
+    a = mins(ini),
+    b = mins(fim),
+    cobre = (s) => s && mins(s.start) <= a && Math.min(mins(s.end), mins(fechaSem())) >= b && !(mins(s.lunchStart) < b && mins(s.lunchEnd) > a),
+    alvo = w.shifts.map((s, q) => q).filter((q) => cobre(w.shifts[q])),
+    noDia = (q) => w.employees.filter((e) => e.shift === q && worksOn(e, dKey, wi)).length;
+  if (!alvo.length) return toast('Erro: nenhum turno cobre ' + ini + '–' + fim + ' inteiro (fora do almoço). Ajuste os turnos na aba Turnos.');
+  const cand = w.employees
+    .filter((e) => ids.includes(e.id) && (!post || e.station === post) && worksOn(e, dKey, wi) && !foraSemana(e, wi) && !alvo.includes(e.shift))
+    .sort((x, y) => noDia(y.shift) - noDia(x.shift));
+  if (!cand.length)
+    return toast(
+      'Erro: não há folga para trazer em ' + dKey + ' e nenhuma pessoa marcada em "Quem pode trocar de turno"' + (post ? ' (' + POST_NAMES[post] + ')' : '') + ' trabalha nesse dia em outro turno. Marque mais pessoas ou turnos.',
+    );
+  const ops = [];
+  cand.forEach((c) =>
+    alvo
+      .filter((q) => !w.shifts[q].posto || w.shifts[q].posto === c.station)
+      .forEach((q) =>
+        ops.push(() => {
+          const w2 = week(),
+            e = w2.employees[w.employees.indexOf(c)],
+            de = w2.shifts[e.shift].name;
+          e.shift = q;
+          if (hasPdv()) assignPdvs(w2, wi, true);
+          return { e, de, para: w2.shifts[q].name };
+        }),
+      ),
+  );
+  return tentaVarias(ops, (r) => 'Mais 1 em ' + dKey + ' ' + ini + '–' + fim + ': ' + r.e.name + ' passou do ' + r.de + ' para o ' + r.para + ' nesta semana (Semana ' + (wi + 1) + '). Ela era marcada como "pode trocar de turno".', 'não encontrei troca possível.');
+}
+function podeTrocarPainel() {
+  if (!modoAjuste) return '';
+  const w = week(),
+    ids = podeTrocarIds(),
+    grupos = w.shifts
+      .map((s, q) => ({ s, q, l: w.employees.filter((e) => e.shift === q && e.name && !foraSemana(e, state.selectedWeek)) }))
+      .filter((g) => g.l.length);
+  return `<details class="pt-box" ${ids.length ? '' : 'open'}><summary><b>Quem pode trocar de turno</b> <small>${ids.length ? ids.length + ' marcada' + (ids.length === 1 ? '' : 's') : 'ninguém marcado'}</small></summary><p class="helper">Marque quem pode mudar de turno (ou o turno inteiro). No <b>+</b> da cobertura, se não houver folga para trazer, o app passa uma dessas pessoas para um turno que cubra o horário, só nesta semana e sem quebrar regra. No <b>+</b> do rodízio por posto, o turno que cede gente é um turno com pessoas marcadas. Um "Gerar" refaz os turnos pelo rodízio.</p><div class="pt-grupos">${grupos
+    .map(
+      (g) =>
+        `<div class="pt-grupo"><label class="pt-turno"><input type="checkbox" data-pt-turno="${g.q}" ${g.l.every((e) => ids.includes(e.id)) ? 'checked' : ''}/> <i class="shift-pill" style="background:${g.s.color}"></i><b>${escape((g.s.posto ? (POST_NAMES[g.s.posto] || g.s.posto) + ' · ' : '') + g.s.name)}</b> <small>${g.s.start}–${g.s.end}</small></label>${g.l
+          .map((e) => `<label class="pt-pessoa"><input type="checkbox" data-pt-id="${e.id}" ${ids.includes(e.id) ? 'checked' : ''}/> ${escape(e.name)}${hasPosts() && POST_NAMES[e.station] ? ` <small>${escape(POST_NAMES[e.station])}</small>` : ''}</label>`)
+          .join('')}</div>`,
+    )
+    .join('')}</div></details>`;
+}
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (!t || !t.closest || !t.closest('.pt-box')) return;
+  const sec = sector(),
+    set = new Set(podeTrocarIds()),
+    w = week();
+  if (t.dataset.ptId) t.checked ? set.add(+t.dataset.ptId) : set.delete(+t.dataset.ptId);
+  else if (t.dataset.ptTurno != null) w.employees.filter((e) => e.shift === +t.dataset.ptTurno).forEach((e) => (t.checked ? set.add(e.id) : set.delete(e.id)));
+  else return;
+  sec.podeTrocar = [...set].sort((a, b) => a - b);
+  if (!sec.podeTrocar.length) delete sec.podeTrocar;
+  save();
+  renderBoard();
+  const d = document.querySelector('.pt-box');
+  if (d) d.open = true;
+});
 function moveTurno(k, i, delta) {
   /* o + e − mudam a REGRA do rodízio do posto (Rodízio por posto), não a contagem da semana: quem está de férias/atestado não entra na conta,
      e nas semanas com gente fora o app reparte a regra entre quem está trabalhando */
@@ -9610,7 +9805,9 @@ function moveTurno(k, i, delta) {
     if (cur[i] + 1 > lim)
       return toast('Erro: o ' + nome(i) + ' já tem ' + cur[i] + ' operadora' + (cur[i] === 1 ? '' : 's') + ' e só há ' + lim + ' PDV' + (lim === 1 ? '' : 's') + ' em uso: não cabe mais 1.');
     const doPosto = (x) => !w.shifts[x].posto || w.shifts[x].posto === k,
-      outros = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n > 0 && doPosto(x)).sort((a, b) => b[0] - a[0]);
+      ids = podeTrocarIds(),
+      marc = (x) => w.employees.filter((e) => e.station === k && e.shift === x && ids.includes(e.id)).length,
+      outros = cur.map((n, x) => [n, x]).filter(([n, x]) => x !== i && n > 0 && doPosto(x)).sort((a, b) => (marc(b[1]) > 0) - (marc(a[1]) > 0) || b[0] - a[0]);
     if (!outros.length) return toast('Erro: ' + (POST_NAMES[k] || k) + ' não tem ninguém em outro turno para passar para o ' + nome(i) + '.');
     j = outros[0][1];
   } else {
@@ -9684,7 +9881,10 @@ document.addEventListener('click', (e) => {
     return moveFolga(w.employees.filter((x) => x.shift === +id), w.shifts[+id].name, t.dataset.day, -dl);
   }
   if (t.dataset.oa === 'faixa') {
-    const G = w.employees.filter((x) => (!t.dataset.post || x.station === t.dataset.post) && cobreFaixa(x, t.dataset.ini, t.dataset.fim));
+    const G = w.employees.filter((x) => (!t.dataset.post || x.station === t.dataset.post) && cobreFaixa(x, t.dataset.ini, t.dataset.fim)),
+      troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
+    if (!G.length && troca) return troca();
+    if (G.length) return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl, troca);
     if (!G.length) return toast('Erro: nenhuma colaboradora' + (t.dataset.post ? ' de ' + POST_NAMES[t.dataset.post] : '') + ' tem turno que cubra ' + t.dataset.ini + '–' + t.dataset.fim + '.');
     return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl);
   }

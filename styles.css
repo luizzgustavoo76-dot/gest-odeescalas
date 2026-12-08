@@ -1099,3 +1099,12 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .escopo.semana{background:#e8eefb;color:#1e3a8a;border:1px solid #b9c8ee}
 .escopo.todas{background:#e7f5ec;color:#166534;border:1px solid #b5dec3}
 .escopo.setores{background:#f3e8ff;color:#6b21a8;border:1px solid #dcc3f5}
+.cov-pdv{display:block;font-size:10px;font-weight:600;color:var(--navy);opacity:.85;margin-top:2px;white-space:normal;line-height:1.2}
+/* build 258: Quem pode trocar de turno */
+.pt-box{flex-basis:100%;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:10px 14px;margin-top:8px}
+.pt-box summary{cursor:pointer;color:var(--navy)}.pt-box summary small{color:var(--muted,#64748b);font-weight:400;margin-left:6px}
+.pt-grupos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:8px}
+.pt-grupo{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#f8fafc}
+.pt-turno{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:4px}.pt-turno small{color:var(--muted,#64748b)}
+.pt-pessoa{display:flex;align-items:center;gap:6px;font-size:13px;padding:2px 0 2px 18px}.pt-pessoa small{color:var(--muted,#64748b);font-size:11px}
+.section-heading .op-head-actions:has([data-imprime]){display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:flex-end;align-items:flex-start;gap:8px;flex:none}.section-heading .op-head-actions:has([data-imprime]) .button{white-space:nowrap}@media(max-width:760px){.section-heading .op-head-actions:has([data-imprime]){flex-wrap:wrap;flex:1 1 100%}}

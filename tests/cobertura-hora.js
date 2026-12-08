@@ -11,7 +11,7 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 const r=await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-11-29';setActive(8);const w=week();
  w.shifts=[{name:'1º turno',start:'07:40',lunchStart:'11:00',lunchEnd:'13:00',end:'18:04',color:'#d12d32'},{name:'2º turno',start:'09:06',lunchStart:'13:00',lunchEnd:'15:00',end:'19:30',color:'#245da8'}];
  w.employees.forEach((e,k)=>{e.shift=k<3?0:1;e.offDays=['sábado'];e.sundayWork=false;e.fixo=k<3?0:1});w.autoSaida=false;w.autoAlmoco=false;boardPosto='';render();
- const linha=(l)=>{const tr=[...document.querySelectorAll('#coverageBoardBody tr')].find(t=>t.children[0].textContent===l);return tr?tr.children[2].innerText.replace(/\n/g,' '):''};
+ const linha=(l)=>{const tr=[...document.querySelectorAll('#coverageBoardBody tr')].find(t=>t.children[0].textContent===l);return tr?tr.children[2].innerText.replace(/\n/g,' ').replace(/ ?PDV [0-9 ·]+$/,''):''};
  return {h9:linha('09:00–10:00'),h7:linha('07:00–08:00'),h11:linha('11:00–12:00'),h13:linha('13:00–14:00'),h16:linha('16:00–17:00')}});
 T('09:00–10:00: conta o 2º turno que entra às 09:06 (8) e mostra "3 até 09:06"',r.h9==='8 3 até 09:06',r.h9);
 T('07:00–08:00: mostra que o 1º turno entra às 07:40',/3 das 07:40/.test(r.h7),r.h7);
