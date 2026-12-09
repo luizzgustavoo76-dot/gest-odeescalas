@@ -1124,3 +1124,5 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 section.operators.cad-travado .cad-trava{background:#fff4e5;border-color:#f0a919;color:#92400e}
 section.operators.cad-travado #operatorsList{pointer-events:none;opacity:.85}
 section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
+.cov-pdv .pdv-fora{color:#b45309;text-decoration:underline dotted;cursor:help;font-weight:800}
+.cov-pdv-aviso{margin:4px 0 0;font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px}

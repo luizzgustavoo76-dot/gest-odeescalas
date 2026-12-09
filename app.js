@@ -2795,26 +2795,47 @@ function cobMinuto(d, list) {
 /* build 258: números dos PDVs ativos em cada faixa da cobertura por horário (operadoras que trabalham pelo menos metade da faixa, fora do almoço).
    Segunda a sábado: PDV do dia (o mesmo da "Escala do dia", com as trocas na folga da dona); domingo: PDVs do domingo. */
 function pdvsDaFaixaFn(emps) {
-  if (!hasPdv() || (boardPosto && boardPosto !== 'caixa')) return () => '';
+  if (!hasPdv() || (boardPosto && boardPosto !== 'caixa')) return Object.assign(() => '', { avisos: new Set() });
+  const avisos = new Set();
   const dom = pdvsDomingo(),
     porDia = {};
   DAYS.forEach((d) => {
     if (closedDay(d[0])) return (porDia[d[0]] = []);
-    if (d[0] === 'domingo') return (porDia[d[0]] = sundayCaixa().filter((e) => emps.includes(e)).map((e) => ({ e, pdv: dom.get(e) })));
+    if (d[0] === 'domingo') return (porDia[d[0]] = sundayCaixa().filter((e) => emps.includes(e)).map((e) => ({ e, pdv: dom.get(e), dom: true })));
     const ids = new Set(emps.map((e) => e.id));
-    porDia[d[0]] = pessoasDoDia(state.selectedWeek, d[0]).trab.filter((x) => x.e.station === 'caixa' && ids.has(x.e.id)).map((x) => ({ e: x.e, pdv: x.pdv }));
+    porDia[d[0]] = pessoasDoDia(state.selectedWeek, d[0]).trab.filter((x) => x.e.station === 'caixa' && ids.has(x.e.id)).map((x) => ({ e: x.e, pdv: x.pdv, manual: x.manual }));
   });
-  return (d, start, end) => {
+  /* build 262: PDV fora dos "PDVs de cada turno" fica destacado e explica o motivo (trocado à mão no dia, ou mais operadoras que PDVs marcados) */
+  const plano = planoPdv(week()),
+    marcados = new Set(Object.values(plano).flat().map(Number)),
+    temPlano = marcados.size > 0;
+  const fn = (d, start, end) => {
     const a = mins(start),
       b = mins(end),
       meio = Math.max(1, (b - a) / 2),
-      ns = (porDia[d[0]] || [])
-        .filter((x) => x.pdv && intervalosAtivo(x.e, d).reduce((t, [i, f]) => t + Math.max(0, Math.min(f, b) - Math.max(i, a)), 0) >= meio)
+      ativos = (porDia[d[0]] || []).filter((x) => x.pdv && intervalosAtivo(x.e, d).reduce((t, [i, f]) => t + Math.max(0, Math.min(f, b) - Math.max(i, a)), 0) >= meio),
+      ns = ativos
         .map((x) => +pdvN(x.pdv))
         .filter((n, i, l) => l.indexOf(n) === i)
         .sort((x, y) => x - y);
-    return ns.length ? `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.join(' · ')}</small>` : '';
+    if (!ns.length) return '';
+    const marca = (n) => {
+      const xs = ativos.filter((x) => +pdvN(x.pdv) === n),
+        mao = xs.find((x) => x.manual);
+      if (mao) avisos.add(`PDV ${n} na ${d[1].replace('.', '').toLowerCase()}: trocado à mão para ${escape(mao.e.name.split(' ')[0])} na Escala do dia`);
+      if (mao) return `<u class="pdv-fora" title="PDV ${n}: trocado à mão só neste dia para ${escape(mao.e.name)} (Escala do dia). Para voltar ao automático, abra a Escala do dia ou use Aplicar PDVs.">${n}</u>`;
+      if (temPlano && !xs.some((x) => x.dom) && !marcados.has(Number(n))) {
+        const t = xs[0] && week().shifts[xs[0].e.shift],
+          noTurno = xs[0] ? (plano[xs[0].e.shift] || []).length : 0,
+          juntas = xs[0] ? (porDia[d[0]] || []).filter((y) => y.e.shift === xs[0].e.shift).length : 0;
+        avisos.add(`PDV ${n} na ${d[1].replace('.', '').toLowerCase()}: fora dos PDVs marcados (${t ? escape(t.name) + ' com ' : ''}${juntas} operadoras e ${noTurno} PDV${noTurno === 1 ? '' : 's'} marcado${noTurno === 1 ? '' : 's'})`);
+        return `<u class="pdv-fora" title="PDV ${n} não está marcado em PDVs de cada turno. ${xs.map((x) => escape(x.e.name)).join(', ')}${t ? ' (' + escape(t.name) + ')' : ''}: neste dia ${juntas} operadora${juntas === 1 ? '' : 's'} desse turno trabalha${juntas === 1 ? '' : 'm'} e só ${noTurno} PDV${noTurno === 1 ? ' está marcado' : 's estão marcados'} para ele, e os PDVs dos outros turnos estão ocupados nesse horário. Marque mais um PDV para o turno ou mude uma folga para esse dia.">${n}</u>`;
+      }
+      return String(n);
+    };
+    return `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.map(marca).join(' · ')}</small>`;
   };
+  return Object.assign(fn, { avisos });
 }
 function coverDetalhe(d, start, end, emps) {
   const list = emps || week().employees,
@@ -2956,6 +2977,20 @@ function renderBoard() {
     }),
   );
   buracos.sort((a, b) => a.ord - b.ord);
+  /* build 262: aviso visível (no celular não há "passar o mouse") dos PDVs fora dos marcados */
+  const notaEl = document.getElementById('boardNote');
+  if (notaEl) {
+    let av = notaEl.parentNode.querySelector('.cov-pdv-aviso');
+    const l = [...(pdvTag.avisos || [])];
+    if (l.length) {
+      if (!av) {
+        av = document.createElement('p');
+        av.className = 'cov-pdv-aviso';
+        notaEl.after(av);
+      }
+      av.innerHTML = '⚠ ' + l.join(' · ');
+    } else if (av) av.remove();
+  }
   const tab = document.getElementById('coverageBoardBody').closest('table');
   let av = document.getElementById('covBuracos');
   if (!av && tab) {
@@ -8562,28 +8597,38 @@ document.addEventListener('click', (e) => {
     toast('PDVs por turno desta semana voltaram ao automático.');
     return;
   }
+  /* build 262: aplicar os PDVs também refaz os dias: tira os PDVs trocados à mão em cada dia (Escala do dia) */
+  const limpaDias = (w) => {
+    const n = w.pdvDia ? Object.values(w.pdvDia).reduce((t, d) => t + Object.keys(d || {}).length, 0) : 0;
+    delete w.pdvDia;
+    return n;
+  };
   if (b.id === 'applyPdvPlan') {
+    if (w0.travada || w0.realizada) return toast('Semana travada: os PDVs não mudam.');
     assignPdvs(w0, state.selectedWeek, true);
+    const nd = limpaDias(w0);
     render();
-    toast('PDVs aplicados na Semana ' + (state.selectedWeek + 1) + '.', true);
+    toast('PDVs aplicados na Semana ' + (state.selectedWeek + 1) + (nd ? ', e os dias também (' + nd + ' troca' + (nd === 1 ? '' : 's') + ' feita' + (nd === 1 ? '' : 's') + ' à mão na Escala do dia voltou' + (nd === 1 ? '' : 'aram') + ' ao automático)' : '') + '.', true);
     return;
   }
   /* build 254: igual ao Gerar — vale da semana aberta em diante; semanas travadas (cadeado) ou já realizadas ficam como estão */
   const de = state.selectedWeek,
     feitas = [],
     puladas = [];
+  let diasLimpos = 0;
   const plano = clone(planoPdv(w0));
   sector().weeks.forEach((w, wi) => {
     if (wi < de) return;
     if (w.travada || w.realizada) return puladas.push(wi + 1);
     if (b.id === 'applyPdvPlanSeg') w.pdvPlan = clone(plano); /* leva os PDVs de cada turno desta semana para as próximas */
     assignPdvs(w, wi, true);
+    diasLimpos += limpaDias(w);
     feitas.push(wi + 1);
   });
   render();
   const lst = (a) => (a.length === 1 ? 'Semana ' + a[0] : 'Semanas ' + a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1]);
   if (!feitas.length) toast('Nada aplicado: ' + lst(puladas) + ' está travada. Destrave para mudar os PDVs.');
-  else toast('PDVs aplicados: ' + lst(feitas) + '.' + (puladas.length ? ' ' + lst(puladas) + ' travada' + (puladas.length > 1 ? 's' : '') + ', não mudou.' : ''), true);
+  else toast('PDVs aplicados: ' + lst(feitas) + (diasLimpos ? ', com os dias (' + diasLimpos + ' troca' + (diasLimpos === 1 ? '' : 's') + ' feita' + (diasLimpos === 1 ? '' : 's') + ' à mão voltou' + (diasLimpos === 1 ? '' : 'aram') + ' ao automático)' : '') + '.' + (puladas.length ? ' ' + lst(puladas) + ' travada' + (puladas.length > 1 ? 's' : '') + ', não mudou.' : ''), true);
 });
 
 /* resumo das trocas de operadora no mesmo PDV (semana selecionada) */
