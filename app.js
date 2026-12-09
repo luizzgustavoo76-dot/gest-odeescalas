@@ -5477,45 +5477,124 @@ async function resolvePendencias(res) {
   }
   return true;
 }
+/* build 259: importar planilha casando pelo NOME (não pela posição). Antes a planilha regravava a lista na ordem dela e
+   as escalas ficavam no lugar antigo — as pessoas trocavam de folga/PDV entre si e as semanas travadas também mudavam.
+   Agora: quem já existe fica no mesmo lugar com a escala dela; nome parecido (ex.: Kauanny/Kauany) só atualiza o nome;
+   quem é novo entra no fim; quem não veio na planilha NÃO é tirado (só avisa); semana travada não muda (só o nome). */
+const normNome = (t) =>
+  String(t || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z ]/g, ' ')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+const ehVaga = (r) => !r || !r.name || /^Colaboradora \d+$/.test(r.name);
+function planoImportacao(sec, L) {
+  const orig = state.selectedSector;
+  state.selectedSector = sec;
+  const r = roster(),
+    weeks = sector().weeks;
+  let base = 0;
+  r.forEach((x, i) => !ehVaga(x) && (base = i + 1));
+  const usados = new Set(),
+    acha = (x) => {
+      const n = normNome(x.name),
+        tk = n.split(' ');
+      let i = r.findIndex((y, k) => k < base && !usados.has(k) && !ehVaga(y) && normNome(y.name) === n);
+      if (i < 0 && tk.length > 1)
+        i = r.findIndex((y, k) => {
+          if (k >= base || usados.has(k) || ehVaga(y)) return false;
+          const t2 = normNome(y.name).split(' ');
+          return t2[0] === tk[0] && t2[t2.length - 1] === tk[tk.length - 1];
+        });
+      return i;
+    };
+  const casa = [],
+    novos = [];
+  L.forEach((x) => {
+    const i = acha(x);
+    if (i >= 0) {
+      usados.add(i);
+      casa.push({ i, x, renomeia: r[i].name !== x.name ? r[i].name : null });
+    } else novos.push(x);
+  });
+  const fora = r.slice(0, base).map((y, i) => (!ehVaga(y) && !usados.has(i) ? y.name : null)).filter(Boolean),
+    travadas = weeks.map((w, wi) => (w.travada || w.realizada ? wi + 1 : 0)).filter(Boolean),
+    curtas = weeks.map((w, wi) => (!(w.travada || w.realizada) && novos.length && w.employees.length < base ? wi + 1 : 0)).filter(Boolean);
+  state.selectedSector = orig;
+  return { sec, base, casa, novos, fora, travadas, curtas };
+}
+function textoPlanoImportacao(pl) {
+  const nm = SECTORS[pl.sec],
+    lst = (a) => a.slice(0, 8).join(', ') + (a.length > 8 ? ' e mais ' + (a.length - 8) : ''),
+    sem = (a) => (a.length === 1 ? 'Semana ' + a[0] : 'Semanas ' + a.join(', '));
+  const l = ['— ' + nm + ' —', pl.casa.length + ' já estão no app e continuam com a escala delas.'];
+  if (pl.novos.length) l.push('Entram ' + pl.novos.length + ' novas: ' + lst(pl.novos.map((x) => x.name)) + '.');
+  const ren = pl.casa.filter((c) => c.renomeia);
+  if (ren.length) l.push('Nome atualizado: ' + lst(ren.map((c) => c.renomeia + ' → ' + c.x.name)) + '.');
+  if (pl.fora.length) l.push('⚠ NÃO vieram na planilha (continuam no app; tire à mão se saíram): ' + lst(pl.fora) + '.');
+  if (pl.travadas.length) l.push('🔒 ' + sem(pl.travadas) + ' travada' + (pl.travadas.length > 1 ? 's' : '') + ': não muda nada (só o nome, se mudou).');
+  if (pl.curtas.length) l.push('⚠ ' + sem(pl.curtas) + ' tem menos ativas que a lista: as novas não entram nela (aumente a quantidade lá se precisar).');
+  return l.join('\n');
+}
 function aplicarPlanilha(res) {
   const orig = state.selectedSector,
     secs = Object.keys(res.bySector);
   secs.forEach((sec) => {
-    state.selectedSector = sec;
     const L = res.bySector[sec].slice(0, 50),
-      weeks = sector().weeks,
-      n = L.length;
+      pl = planoImportacao(sec, L);
+    state.selectedSector = sec;
+    const weeks = sector().weeks,
+      r = roster();
     state.undo = {
       ...(state.undo || {}),
-      [sec]: {
-        at: new Date().toISOString(),
-        weeks: clone(weeks),
-        roster: clone((state.roster && state.roster[sec]) || []),
-      },
+      [sec]: { at: new Date().toISOString(), weeks: clone(weeks), roster: clone(r) },
     };
-    weeks.forEach((w) => {
-      w.activeCount = n;
-      w.employees = (w.employees || []).slice(0, n);
-      normalizeWeek(w);
-      w.rotation = rotation(n, w.shifts.length);
+    const livre = (w) => !(w.travada || w.realizada);
+    /* quem já existe: nome, posto e restrição (posto/restrição só nas semanas não travadas) */
+    pl.casa.forEach(({ i, x }) => {
+      r[i].name = x.name;
+      r[i].restricted = x.restricted;
+      if (x.post) r[i].station = x.post.station;
+      weeks.forEach((w) => {
+        const e = w.employees[i];
+        if (!e) return;
+        e.name = x.name;
+        if (w.travada && w.travada.foto && w.travada.foto.emp && w.travada.foto.emp[i]) w.travada.foto.emp[i].name = x.name;
+        if (!livre(w)) return;
+        e.restricted = x.restricted;
+        if (x.post) {
+          e.station = x.post.station;
+          if (x.post.station === 'caixa' && x.post.pdv) e.pdv = Math.min(w.pdvCount, x.post.pdv);
+        }
+      });
     });
-    state.roster = state.roster || {};
-    state.roster[sec] = L.map((x, i) => ({
-      name: x.name,
-      restricted: x.restricted,
-      station: x.post ? x.post.station : stationOk(null, i + 1),
-    }));
-    weeks.forEach((w) =>
-      w.employees.forEach((e, i) => {
-        const x = L[i];
+    /* novas: no fim da lista; entram nas semanas não travadas que já têm todo mundo */
+    pl.novos.forEach((x, t) => {
+      const j = pl.base + t;
+      if (j >= 50) return;
+      r[j] = { ...(r[j] || {}), name: x.name, restricted: x.restricted, station: x.post ? x.post.station : stationOk(null, j + 1) };
+      delete r[j].aus;
+    });
+    weeks.forEach((w, wi) => {
+      if (!livre(w) || !pl.novos.length || w.employees.length < pl.base) return;
+      pl.novos.forEach((x, t) => {
+        const j = pl.base + t;
+        if (j >= 50) return;
+        while (w.employees.length <= j) w.employees.push(worker(w.employees.length + 1, w.shifts.length));
+        const e = w.employees[j];
         e.name = x.name;
         e.restricted = x.restricted;
         if (x.post) {
           e.station = x.post.station;
           if (x.post.station === 'caixa' && x.post.pdv) e.pdv = Math.min(w.pdvCount, x.post.pdv);
         }
-      }),
-    );
+      });
+      w.activeCount = Math.max(w.activeCount, w.employees.length);
+      w.rotation = rotation(w.activeCount, w.shifts.length);
+    });
     normalize();
   });
   state.selectedSector = secs.includes(orig) ? orig : secs[0];
@@ -5523,7 +5602,7 @@ function aplicarPlanilha(res) {
   const msg =
     'Planilha importada: ' +
     secs.map((s) => SECTORS[s] + ' (' + res.bySector[s].length + ')').join(', ') +
-    '. Nomes, setor, posto e restrição foram aplicados nas 4 semanas. Use "Sugerir folgas" ou "Gerar" para montar a escala; dá para desfazer na aba Gerar.' +
+    '. Quem já estava no app ficou com a escala dela; as novas entraram no fim da lista; semanas travadas não mudaram. Dá para desfazer na aba Gerar.' +
     (res.warn.length ? ' Avisos: ' + res.warn.slice(0, 5).join('; ') + (res.warn.length > 5 ? '…' : '') + '.' : '');
   state.notice = msg;
   render();
@@ -5559,12 +5638,15 @@ async function importarPlanilha(file) {
       toast('Não encontrei colaboradoras na planilha. Use as colunas Nome, Setor e Posto.');
       return;
     }
+    /* build 259: alerta com o que vai acontecer em cada setor antes de importar */
+    const planos = secs.map((s) => planoImportacao(s, res.bySector[s].slice(0, 50)));
     if (
       !(await askConfirm(
-        'Importar ' +
-          secs.map((s) => res.bySector[s].length + ' em ' + SECTORS[s]).join(', ') +
-          '?\n\nIsso substitui nomes, quantidade, postos e restrições desses setores nas 4 semanas (turnos, folgas e domingos de quem já existe ficam por ordem). Você pode desfazer depois na aba Gerar.' +
-          (res.warn.length ? '\n\nAvisos:\n- ' + res.warn.slice(0, 6).join('\n- ') : ''),
+        '⚠ ATENÇÃO: importar planilha de funcionárias\n\n' +
+          planos.map(textoPlanoImportacao).join('\n\n') +
+          '\n\nNinguém é tirado e ninguém troca de escala. Dá para desfazer na aba Gerar.' +
+          (res.warn.length ? '\n\nAvisos da planilha:\n- ' + res.warn.slice(0, 6).join('\n- ') : '') +
+          '\n\nContinuar com a importação?',
       ))
     )
       return volta();
