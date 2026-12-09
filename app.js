@@ -3521,6 +3521,15 @@ async function replicate(kind) {
     if (kind === 'shifts') {
       target.shifts = clone(source.shifts);
       target.sunday = clone(source.sunday);
+      /* build 259: leva junto "Domingo com vários turnos" e os turnos do domingo (quem fica em cada turno continua de cada domingo) */
+      const dv = betaDomTurnos(sector(), source);
+      target.domVarios = dv;
+      if (dv && Array.isArray(source.domTurnos) && source.domTurnos.length) {
+        target.domTurnos = clone(source.domTurnos);
+        if (source.domModo) target.domModo = source.domModo;
+        else delete target.domModo;
+        delete target.domTurnoSel;
+      }
     }
     if (kind === 'rotation') {
       target.rotation = clone(source.rotation);
@@ -3783,11 +3792,16 @@ function sundayPlan(w, e) {
 /* opcional por setor (build 207): chave "Domingo com vários turnos" na aba Regras, desligada no padrão.
    Setor que já tinha turnos de domingo salvos fica ligado sozinho. Desligado, os turnos guardados são ignorados
    (o domingo volta ao horário único) e voltam se ligar de novo. */
-function betaDomTurnos(s = sector()) {
+/* build 259: a chave passa a ser de CADA SEMANA (semana.domVarios). Semana que ainda não tem a sua segue a chave antiga do setor.
+   "Replicar turnos nas outras semanas" leva a chave e os turnos do domingo junto. */
+function betaDomTurnos(s = sector(), w = null) {
   if (!s) return false;
   if (s.domVarios === undefined) s.domVarios = !!((Array.isArray(s.domTurnos) && s.domTurnos.length) || (s.weeks || []).some((w) => Array.isArray(w.domTurnos) && w.domTurnos.length));
-  return !!s.domVarios;
+  const ws = s.weeks || [],
+    ww = w || ws[state.selectedWeek] || ws[0];
+  return ww && ww.domVarios !== undefined ? !!ww.domVarios : !!s.domVarios;
 }
+const algumDomVarios = (s = sector()) => !!s && (s.weeks || []).some((w) => betaDomTurnos(s, w));
 /* ===== build 210: abertura do setor (segunda a sábado e domingo), cada setor com a sua; o fechamento continua da loja toda =====
    sector().abertura = { sem, dom }. Contas antigas: começa igual à entrada do 1º turno e ao início do domingo de hoje (nada muda sozinho). */
 function aberturaSetor(s = sector()) {
@@ -3857,14 +3871,14 @@ function prefGerarPanel() {
 }
 function domVariosPanel() {
   const on = betaDomTurnos();
-  return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale para este setor. ${
+  return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale só para a Semana ${state.selectedWeek + 1}. "Replicar turnos nas outras semanas" leva esta escolha e os turnos do domingo para as outras. ${
     on
       ? 'Ligado: cada domingo pode ter vários turnos (botão "Turnos deste domingo" na escala do domingo), o Gerar distribui as pessoas nos turnos, a impressão mostra a coluna Turno e a semana avisa turno abaixo do mínimo e hora sem ninguém.'
       : 'Desligado: o domingo tem um horário só para todo mundo. Ligue se este setor precisa dividir o domingo em turnos (ex.: manhã e tarde).'
   }</p>`;
 }
 function turnosDomingo(w = week()) {
-  if (!betaDomTurnos() || !w) return null;
+  if (!w || !betaDomTurnos(sector(), w)) return null;
   const s = sector();
   /* versão anterior guardava os turnos no setor (iguais em todos os domingos): passa para cada semana */
   if (Array.isArray(s.domTurnos) && s.domTurnos.length) {
@@ -3920,7 +3934,7 @@ function turnoDomQueResolve(wi, i) {
 }
 /* roda em todas as semanas a partir de "desde" (semanas travadas e as que vieram do ponto não mudam); devolve quantas pessoas mudaram de turno */
 function ajustaTurnosDomDescanso(desde = 0) {
-  if (!betaDomTurnos()) return 0;
+  if (!algumDomVarios()) return 0;
   let n = 0;
   sector().weeks.forEach((w, wi) => {
     if (wi < desde || w.travada || w.realizada || !turnosDomingo(w)) return;
@@ -4175,6 +4189,7 @@ ${rasc.modo === 'inteiro' ? `<label class="fer-nalm">Horários de almoço (leque
           .map((x, k) => [x, k])
           .filter(([x, k]) => k === wi0 || (b.dataset.dx === 'rep' && k > wi0 && !x.travada && !x.realizada));
       alvo.forEach(([x]) => {
+        x.domVarios = true;
         x.domTurnos = JSON.parse(JSON.stringify(rasc.turnos));
         x.domModo = rasc.modo;
         if (x !== week()) delete x.domTurnoSel; /* replica só os turnos: quem fica em cada um você escolhe em cada domingo */
@@ -7655,9 +7670,14 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (t.id === 'domVarios') {
-    sector().domVarios = t.checked;
+    week().domVarios = t.checked;
     render();
-    toast(t.checked ? 'Domingo com vários turnos ligado neste setor. No cartão Domingo (aba Turnos) use "Dividir este domingo em turnos".' : 'Domingo com vários turnos desligado neste setor: o domingo volta ao horário único. Os turnos montados ficam guardados e voltam se ligar de novo.', true);
+    toast(
+      t.checked
+        ? 'Domingo com vários turnos ligado só na Semana ' + (state.selectedWeek + 1) + '. No cartão Domingo use "Dividir este domingo em turnos". Para as outras semanas: "Replicar turnos nas outras semanas".'
+        : 'Domingo com vários turnos desligado só na Semana ' + (state.selectedWeek + 1) + ': esse domingo volta ao horário único. Os turnos montados ficam guardados e voltam se ligar de novo.',
+      true,
+    );
     return;
   }
   if (t.id === 'usaPdv') {
@@ -9455,7 +9475,7 @@ const ESCOPOS = [
   ['PDVs disponíveis', 'semana'],
   ['PDVs em funcionamento', 'semana'],
   ['Quantidade de turnos', 'semana'],
-  ['Domingo com vários turnos', 'todas'],
+  ['Domingo com vários turnos', 'semana'],
   ['Domingos', 'todas'],
   ['Domingo', 'semana'],
   ['Modelo do rodízio', 'todas'],
@@ -9609,7 +9629,7 @@ try {
     ['[data-replicate="team"]', 'Equipe e modelo copiados para as outras semanas.'],
     ['[data-replicate="pdvs"]', 'Quantidade de PDVs copiada para as outras semanas.'],
     ['[data-replicate="all"]', 'Preenchimento completo copiado para as outras semanas.'],
-    ['[data-replicate="shifts"]', 'Turnos replicados nas outras semanas.'],
+    ['[data-replicate="shifts"]', 'Turnos replicados nas outras semanas (com o domingo: vários turnos ou horário único, igual a esta semana).'],
     ['[data-suggest-off-all]', 'Folgas sugeridas nas 4 semanas.'],
     ['[data-suggest-off]', 'Folgas sugeridas para esta semana.'],
     ['[data-suggest-sundays]', 'Domingos alternados sugeridos nas 4 semanas.'],

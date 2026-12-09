@@ -287,6 +287,13 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 259 — "Domingo com vários turnos" de cada semana
+- A chave **Domingo com vários turnos** (aba Turnos) agora vale **só para a semana aberta** (etiqueta "só da Semana N"). Dá para ter turnos no domingo numa semana e horário único em outra.
+- **Replicar turnos nas outras semanas** leva junto a chave e os turnos do domingo (quem fica em cada turno continua sendo escolhido em cada domingo). Replicar de uma semana desligada desliga nas outras; os turnos guardados não se perdem e voltam se ligar de novo.
+- "Salvar e replicar nos próximos domingos" (balão dos turnos do domingo) também liga a chave nesses domingos.
+- Contas antigas: semana que ainda não tem a sua escolha segue a chave antiga do setor, então nada muda sozinho.
+- Teste `tests/domingo-varios-por-semana.js`.
+
 ## Build 258 — Salvar sem perder alterações, impressão com escolhas, PDVs na cobertura e "Quem pode trocar de turno"
 - **"Outra pessoa alterou… suas alterações pendentes foram substituídas"** (e não salvava): era o eco da própria gravação. O banco devolve o JSON com as chaves em outra ordem e o aviso de tempo real às vezes chega antes da resposta da gravação; o app achava que era de outra pessoa e trocava o que estava na tela pela versão anterior. Agora compara com as chaves em ordem e guarda o que está sendo salvo; se a nuvem tiver a minha própria versão anterior, acerta a versão e salva de novo sem perder nada. Teste `tests/sync-eco.js`.
 - **Cobertura por horário:** conferida minuto a minuto com a Escala do dia (bate). Cada célula mostra os **PDVs abertos** na faixa (operadoras de caixa que trabalham pelo menos metade dela; segunda a sábado o PDV do dia, domingo os PDVs do domingo). Teste `tests/cobertura-soma-pdv.js`.
