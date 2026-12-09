@@ -1,0 +1,31 @@
+/* build 260: semana travada não muda por nada — desfazer em lote, restaurar, excluir e quantidade avisam e param */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-12-04T11:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='padaria';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6)}state.selectedWeek=1;render()});
+/* alteração em lote feita ANTES de travar */
+await A.evaluate(()=>{snapDesfazer();sector().weeks[1].employees[0].offDays=['sábado'];render()});
+await A.click('#lockWeekBtn');await A.waitForTimeout(150);
+const foto=()=>A.evaluate(()=>JSON.stringify(sector().weeks[1].employees.map(e=>[e.offDays,e.shift,e.sundayWork]))+sector().weeks[1].employees.length);
+const antes=await foto();
+const caixa=async()=>{await A.waitForTimeout(120);const t=await A.evaluate(()=>{const o=[...document.querySelectorAll('.ask-overlay')].pop();return o?o.textContent:''});await A.evaluate(()=>{const o=[...document.querySelectorAll('.ask-overlay')].pop();if(o){const b=o.querySelector('[data-e="ok"],[data-e=""]');b&&b.click()}});return t};
+await A.evaluate(()=>{window.__u=undoGenerate()});let t=await caixa();
+T('desfazer em lote avisa semana travada',/Semana 2 está travada/.test(t)&&/desfazer/.test(t),t);
+T('desfazer não mudou a semana travada',(await foto())===antes);
+await A.evaluate(()=>document.getElementById('resetAllButton').click());t=await caixa();
+T('restaurar 4 semanas avisa e para',/travada/.test(t)&&(await foto())===antes,t);
+await A.evaluate(()=>document.getElementById('resetButton').click());t=await caixa();
+T('restaurar esta semana avisa e para',/restaurar esta semana/.test(t)&&(await foto())===antes,t);
+await A.evaluate(()=>{window.__r=removeEmployee(2)});t=await caixa();
+T('excluir colaboradora avisa e para',/excluir/.test(t)&&(await foto())===antes,t);
+await A.evaluate(()=>setActive(4));t=await caixa();
+T('mudar quantidade na semana travada avisa e para',/quantidade/.test(t)&&(await foto())===antes,t);
+T('adicionar colaboradora não entra na semana travada',await A.evaluate(()=>{addEmployee(undefined,'Nova Pessoa');return sector().weeks.map(w=>w.employees.length).join(',')})==='7,6,7,7');
+T('semana continua travada e igual',(await foto())===antes&&await A.evaluate(()=>!!sector().weeks[1].travada));
+T('sem erros de script',!errs.length,errs.join(' | '));
+await b.close()})();

@@ -1117,3 +1117,10 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .dif-semana p{margin:0 0 4px;font-size:13px;color:#78350f}.dif-semana .helper{color:#92400e}
 .dif-semana .dif-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .postos-semana{margin:10px 0}.postos-semana .escopo{margin-right:4px}
+
+/* build 260: travar cadastro da semana */
+.cad-trava{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;padding:6px 10px;border:1px solid #d5dbe4;border-radius:999px;background:#fff;white-space:nowrap}
+.cad-trava input{width:18px;height:18px;margin:0}
+section.operators.cad-travado .cad-trava{background:#fff4e5;border-color:#f0a919;color:#92400e}
+section.operators.cad-travado #operatorsList{pointer-events:none;opacity:.85}
+section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}

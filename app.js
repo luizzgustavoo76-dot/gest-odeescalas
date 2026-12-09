@@ -1107,6 +1107,10 @@ async function undoGenerate() {
   const sel = state.selectedSector,
     u = state.undo && state.undo[sel];
   if (!u) return;
+  {
+    const tv = travadasQueMudariam(u.weeks);
+    if (tv.length) return alertaTravada(tv, 'desfazer a alteração em lote');
+  }
   if (
     !(await askConfirm('Desfazer a última alteração grande de ' + SECTORS[sel] + '? O setor volta ao que estava antes dela.'))
   )
@@ -1812,6 +1816,17 @@ function render() {
     }
   }
   document.getElementById('activeEmployees').value = w.activeCount;
+  {
+    const ct = document.getElementById('cadTravaChk'),
+      on = cadTravado(w);
+    if (ct) ct.checked = on;
+    const sec = document.querySelector('section.operators');
+    if (sec) sec.classList.toggle('cad-travado', on);
+    ['activeEmployees', 'decreaseActive', 'increaseActive'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = on;
+    });
+  }
   document.getElementById('pdvCount').value = w.pdvCount;
   {
     const pi = document.getElementById('pdvInicio');
@@ -1898,6 +1913,19 @@ function marcaTravada() {
       }
     })
   );
+  /* build 261: cadastro travado — fichas inteiras (com nome e Excluir) e nome/posto na tabela */
+  const ct = cadTravado();
+  document.querySelectorAll('.operator-card input, .operator-card select, .operator-card button, #scheduleTable [data-field="station"], #scheduleTable [data-field="name"]').forEach((el) => {
+    if (ct) {
+      if (!el.disabled) {
+        el.disabled = true;
+        el.dataset.cadDis = '1';
+      }
+    } else if (el.dataset.cadDis) {
+      el.disabled = false;
+      delete el.dataset.cadDis;
+    }
+  });
 }
 /* etiqueta de cada semana: realizada (tem ponto), passada sem ponto, em andamento ou planejada */
 function estadoSemana(i) {
@@ -3329,6 +3357,14 @@ document.addEventListener('click', (ev) => {
   }
 });
 function setActive(n) {
+  if (week().travada) {
+    alertaTravada([state.selectedWeek + 1], 'mudar a quantidade de colaboradoras');
+    return render();
+  }
+  if (cadTravado()) {
+    avisaCadTravado();
+    return render();
+  }
   week().activeCount = Math.min(50, Math.max(1, +n || 1));
   render();
 }
@@ -5197,12 +5233,38 @@ function postsPanel() {
   <p class="helper">Muda o turno de todas as colaboradoras que estão em algum posto; as demais não são alteradas.</p></div>`;
 }
 /* ===== excluir colaboradora (recalcula numeração, rodízio, folgas e PDVs) ===== */
+/* build 261: "Travar cadastro" da semana (caixinha no topo de "Colaboradoras ativas"): ninguém muda nomes, quantidade,
+   turno, folgas, domingo, posto ou restrição naquela semana, nem a importação de planilha */
+const cadTravado = (w = week()) => !!(w && w.cadTravado);
+function avisaCadTravado(wi = state.selectedWeek) {
+  toast('🔒 O cadastro da Semana ' + (wi + 1) + ' está travado. Para mudar, desmarque "Travar cadastro" no topo de Colaboradoras ativas.');
+}
+/* build 261: semana travada não muda por nada — desfazer em lote, restaurar, excluir colaboradora etc. avisam e param */
+function travadasQueMudariam(novas) {
+  const atuais = sector().weeks;
+  return atuais
+    .map((w, wi) => (w.travada && JSON.stringify(w) !== JSON.stringify(novas ? novas[wi] : null) ? wi + 1 : 0))
+    .filter(Boolean);
+}
+function alertaTravada(semanas, acao) {
+  const lst = semanas.length === 1 ? 'A Semana ' + semanas[0] + ' está travada' : 'As Semanas ' + semanas.join(', ') + ' estão travadas';
+  askEscolha('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.', [['ok', 'Entendi']]);
+  const ov = [...document.querySelectorAll('.ask-overlay')].pop(),
+    cancela = ov && ov.querySelector('[data-e=""]');
+  if (cancela) cancela.remove(); /* aviso: só "Entendi" */
+}
 async function removeEmployee(i) {
   const sel = state.selectedSector,
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
   const w0 = weeks[0];
   if (!w0.employees[i]) return;
+  {
+    const tv = weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
+    if (tv.length) return alertaTravada(tv, 'excluir a colaboradora');
+    const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
+    if (tr.length) return toast('🔒 Cadastro travado na Semana ' + tr.join(', ') + ': excluir tiraria a pessoa de lá também. Destrave o cadastro antes de excluir.');
+  }
   if (w0.employees.length <= 1) {
     toast('O setor precisa ter pelo menos 1 colaboradora.');
     return;
@@ -5627,10 +5689,10 @@ function planoImportacao(sec, L) {
     } else novos.push(x);
   });
   const fora = r.slice(0, base).map((y, i) => (!ehVaga(y) && !usados.has(i) ? y.name : null)).filter(Boolean),
-    travadas = weeks.map((w, wi) => (w.travada || w.realizada ? wi + 1 : 0)).filter(Boolean),
-    curtas = weeks.map((w, wi) => (!(w.travada || w.realizada) && novos.length && w.employees.length < base ? wi + 1 : 0)).filter(Boolean);
+    travadas = weeks.map((w, wi) => (w.travada || w.realizada || w.cadTravado ? wi + 1 : 0)).filter(Boolean),
+    curtas = weeks.map((w, wi) => (!(w.travada || w.realizada || w.cadTravado) && novos.length && w.employees.length < base ? wi + 1 : 0)).filter(Boolean);
   state.selectedSector = orig;
-  return { sec, base, casa, novos, fora, travadas, curtas };
+  return { sec, base, casa, novos, fora, travadas, curtas, cad: weeks.some((w) => w.cadTravado) };
 }
 function textoPlanoImportacao(pl) {
   const nm = SECTORS[pl.sec],
@@ -5639,9 +5701,10 @@ function textoPlanoImportacao(pl) {
   const l = ['— ' + nm + ' —', pl.casa.length + ' já estão no app e continuam com a escala delas.'];
   if (pl.novos.length) l.push('Entram ' + pl.novos.length + ' novas: ' + lst(pl.novos.map((x) => x.name)) + '.');
   const ren = pl.casa.filter((c) => c.renomeia);
-  if (ren.length) l.push('Nome atualizado: ' + lst(ren.map((c) => c.renomeia + ' → ' + c.x.name)) + '.');
+  if (ren.length && pl.cad) l.push('🔒 Cadastro travado: os nomes ficam como estão no app.');
+  else if (ren.length) l.push('Nome atualizado: ' + lst(ren.map((c) => c.renomeia + ' → ' + c.x.name)) + '.');
   if (pl.fora.length) l.push('⚠ NÃO vieram na planilha (continuam no app; tire à mão se saíram): ' + lst(pl.fora) + '.');
-  if (pl.travadas.length) l.push('🔒 ' + sem(pl.travadas) + ' travada' + (pl.travadas.length > 1 ? 's' : '') + ': não muda nada (só o nome, se mudou).');
+  if (pl.travadas.length) l.push('🔒 ' + sem(pl.travadas) + ' travada' + (pl.travadas.length > 1 ? 's' : '') + ': não muda nada (com o cadastro travado, nem o nome).');
   if (pl.curtas.length) l.push('⚠ ' + sem(pl.curtas) + ' tem menos ativas que a lista: as novas não entram nela (aumente a quantidade lá se precisar).');
   return l.join('\n');
 }
@@ -5658,15 +5721,18 @@ function aplicarPlanilha(res) {
       ...(state.undo || {}),
       [sec]: { at: new Date().toISOString(), weeks: clone(weeks), roster: clone(r) },
     };
-    const livre = (w) => !(w.travada || w.realizada);
+    const livre = (w) => !(w.travada || w.realizada || w.cadTravado);
     /* quem já existe: nome, posto e restrição (posto/restrição só nas semanas não travadas) */
+    /* com alguma semana de cadastro travado, a ficha (nome, posto, restrição) de quem já existe não muda */
+    const algumaCad = weeks.some((w) => w.cadTravado);
     pl.casa.forEach(({ i, x }) => {
+      if (algumaCad) return;
       r[i].name = x.name;
       r[i].restricted = x.restricted;
       if (x.post) r[i].station = x.post.station;
       weeks.forEach((w) => {
         const e = w.employees[i];
-        if (!e) return;
+        if (!e || w.cadTravado) return;
         e.name = x.name;
         if (w.travada && w.travada.foto && w.travada.foto.emp && w.travada.foto.emp[i]) w.travada.foto.emp[i].name = x.name;
         if (!livre(w)) return;
@@ -7757,6 +7823,19 @@ function renderCompliance() {
 document.addEventListener('change', async (event) => {
   const t = event.target,
     w = week();
+  if (t.id === 'cadTravaChk') {
+    if (t.checked) w.cadTravado = { em: new Date().toISOString() };
+    else delete w.cadTravado;
+    render();
+    toast(t.checked ? '🔒 Cadastro da Semana ' + (state.selectedWeek + 1) + ' travado: nomes, quantidade, turno, folgas, domingo, posto e restrição não mudam.' : 'Cadastro da Semana ' + (state.selectedWeek + 1) + ' destravado.', true);
+    return;
+  }
+  /* cadastro travado: nada muda na ficha das colaboradoras nem no nome/posto da tabela desta semana */
+  if (cadTravado(w) && t.closest && (t.closest('.operator-card') || (t.closest('#scheduleTable') && ['name', 'station', 'restricted'].includes(t.dataset.field)) || t.id === 'activeEmployees')) {
+    avisaCadTravado();
+    render();
+    return;
+  }
   /* semana travada (cadeado): não aceita edição da escala */
   if (w.travada && t.closest && t.closest('#scheduleTable,.operator-card,#shiftsEditor,#sundaySchedule') && t.dataset.field !== 'name') {
     toast('Semana ' + (state.selectedWeek + 1) + ' está travada 🔒. Para mudar, clique em "Semana travada · destravar".');
@@ -8322,6 +8401,10 @@ const pb = document.getElementById('printButton');
 if (pb) pb.addEventListener('click', printNow);
 window.addEventListener('afterprint', () => delete document.body.dataset.printMode);
 document.getElementById('resetAllButton').addEventListener('click', async () => {
+  {
+    const tv = sector().weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
+    if (tv.length) return alertaTravada(tv, 'restaurar as 4 semanas');
+  }
   if (
     await await askConfirm(
       'Restaurar as 4 semanas de ' +
@@ -8337,6 +8420,7 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
   }
 });
 document.getElementById('resetButton').addEventListener('click', async () => {
+  if (week().travada) return alertaTravada([state.selectedWeek + 1], 'restaurar esta semana');
   if (await await askConfirm('Restaurar somente a semana aberta? Esta ação não muda as outras semanas.')) {
     sector().weeks[state.selectedWeek] = newWeek();
     render();
@@ -9213,7 +9297,9 @@ function addEmployee(station, nameIn) {
     restricted: false,
     station: hasPosts() ? station || postKeys()[0] : undefined,
   };
-  weeks.forEach((w) => {
+  const pulou = [];
+  weeks.forEach((w, wi) => {
+    if (cadTravado(w) || w.travada || w.employees.length !== n) return pulou.push(wi + 1);
     w.activeCount = n + 1;
     const e = worker(n + 1, w.shifts.length);
     if (hasPosts()) e.station = r[n].station;
@@ -9221,14 +9307,17 @@ function addEmployee(station, nameIn) {
     w.rotation = rotation(w.activeCount, w.shifts.length);
   });
   normalize();
+  const recebeu = (wi) => !pulou.includes(wi + 1);
   /* turno: o que tiver menos gente do mesmo posto */
-  weeks.forEach((w) => {
+  weeks.forEach((w, wi) => {
+    if (!recebeu(wi) || !w.employees[n]) return;
     const e = w.employees[n],
       c = w.shifts.map((sh, i) => (sh.posto && sh.posto !== e.station ? Infinity : w.employees.filter((x) => x !== e && x.station === e.station && x.shift === i).length));
     e.shift = c.indexOf(Math.min(...c));
   });
-  weeks.forEach((w) => balanceOffs(w, true));
-  if (hasPdv()) weeks.forEach((w, wi) => assignPdvs(w, wi));
+  weeks.forEach((w, wi) => recebeu(wi) && !w.travada && balanceOffs(w, true));
+  if (hasPdv()) weeks.forEach((w, wi) => recebeu(wi) && !w.travada && assignPdvs(w, wi));
+  if (pulou.length) toast('🔒 ' + r[n].name + ' não entrou na Semana ' + pulou.join(', ') + ' (semana ou cadastro travado, ou com outra quantidade de ativas).');
   state.notice =
     r[n].name +
     ' adicionada' +
