@@ -890,7 +890,7 @@ function postoVazioNoDia(wi) {
 function corrigePostoVazio(wi, posto, dia) {
   const w = sector().weeks[wi],
     mem = w.employees.filter((e) => e.station === posto && !foraSemana(e, wi)),
-    lim = maxSeguidos();
+    lim = maxSeguidos(wi);
   let melhor = null;
   mem.forEach((e) => {
     if (!e.offDays.includes(dia) || travada(e, dia)) return;
@@ -3074,20 +3074,25 @@ function corrigirSequencia(i, minWeek = 0) {
     return s;
   };
   let mexeu = 0;
+  /* build 264: o limite é o do modelo da semana (5x2: 5 ou 6 da aba Regras; 6x1: 7) */
   const pre = diasAntesDoCiclo(i),
-    lim = maxSeguidos();
+    limDi = (di) => maxSeguidos(Math.max(0, Math.min(weeks.length - 1, Math.floor(di / 7))));
   for (let guard = 0; guard < 12; guard++) {
     const s = seq();
     let run = pre,
-      ini = -pre;
+      ini = -pre,
+      lim = 0;
     for (let di = 0; di < s.length; di++) {
       if (s[di]) {
         if (!run) ini = di;
         run++;
-        if (run > lim) break;
+        if (run > limiteSequencia(ini, di, weeks.length)) {
+          lim = limiteSequencia(ini, di, weeks.length);
+          break;
+        }
       } else run = 0;
     }
-    if (run <= lim) break;
+    if (!lim) break;
     let feito = false;
     for (let t = ini + lim; t > ini && t >= 0 && !feito; t--) {
       const wi = Math.floor(t / 7),
@@ -3109,14 +3114,14 @@ function corrigirSequencia(i, minWeek = 0) {
         const s = seq();
         let r = pre,
           tot = 0;
-        s.forEach((v) => {
+        s.forEach((v, di) => {
           if (v) r++;
           else {
-            tot += Math.max(0, r - lim);
+            tot += Math.max(0, r - limDi(di - 1));
             r = 0;
           }
         });
-        return tot + Math.max(0, r - lim);
+        return tot + Math.max(0, r - limDi(s.length - 1));
       };
       const ex0 = excesso();
       let melhor = null;
@@ -6103,7 +6108,7 @@ function seqComFolgas(e, wi, folgas) {
   return Math.max(max, run + depois);
 }
 function melhoraSequencias(P, dias, wi, pode) {
-  const lim = maxSeguidos(),
+  const lim = maxSeguidos(wi),
     orig = P.map((p) => new Set(p.e.offDays.filter((d) => dias.includes(d)))),
     todas = (p) => new Set([...p.fixos, ...p.tem]);
   const custo = (k) => {
@@ -6665,7 +6670,7 @@ function horarioDia(nome, d) {
 }
 function bloqueioFeriado(e, d, t, wi, key) {
   if (ausente(e, key, wi)) return 'de férias/atestado nesse dia';
-  const lim = maxSeguidos(),
+  const lim = maxSeguidos(wi),
     run = seguidosComFeriado(e.name, d);
   if (run > lim) return 'passaria a ' + run + ' dias seguidos de trabalho (limite ' + lim + ')';
   if (t) {
@@ -7766,7 +7771,9 @@ function compliance() {
         if (!run) startDay = di;
         run++;
       }
-      if ((!v || di === seq.length - 1) && run > maxSeguidos()) {
+      /* limite das semanas por onde a sequência passa (a maior: uma sequência que começa no 6x1 pode ir a 7) */
+      const limFim = limiteSequencia(startDay, v ? di : di - 1, emps.length);
+      if ((!v || di === seq.length - 1) && run > limFim) {
         const endDay = v ? di : di - 1,
           ws = [];
         for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);
@@ -7780,15 +7787,15 @@ function compliance() {
             (ws.length > 1 ? ' a ' + (ws[ws.length - 1] + 1) : '') +
             (startDay < 0 ? ', contando o fim do ciclo anterior' : '') +
             '); ' +
-            (maxSeguidos() === 5
+            (limFim === 5
               ? 'regra da loja: no máximo 5 dias seguidos (o 6º dia é folga).'
-              : maxSeguidos() === 7
+              : limFim === 7
                 ? 'no 6x1, no máximo 7 dias seguidos (ex.: folga no domingo, trabalha a semana e o domingo seguinte, folga na segunda).'
                 : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
           ws,
           'sequencia:' + i,
         );
-      } else if ((!v || di === seq.length - 1) && run === 7 && setor6x1()) {
+      } else if ((!v || di === seq.length - 1) && run === 7 && limFim === 7) {
         /* build 224: no 6x1 os 7 dias seguidos (folga no domingo → trabalha a semana e o domingo seguinte → folga na segunda) não são erro,
            mas ficam como alerta amarelo: o TST (OJ 410) manda pagar em dobro a folga dada depois do 7º dia seguido */
         const endDay = v ? di : di - 1,
@@ -9629,16 +9636,16 @@ function renderSeguidos() {
   const el = document.getElementById('seguidosPanel');
   if (!el) return;
   /* build 223/224: a escolha de dias seguidos é só do 5x2 — no setor em 6x1 o quadro some (lá o limite é 7 dias seguidos) */
-  if (setor6x1()) {
+  if (setorSo6x1()) {
     el.innerHTML = '';
     return;
   }
-  const lim = maxSeguidos(),
+  const lim = escolhaSeguidos() === 6 ? 6 : 5,
     escolha = escolhaSeguidos(),
     nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
   el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
     `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
-    `<p class="helper">Vale só para os setores em <b>5x2</b>: erros, Corrigir, Completar e ciclo novo. No 6x1 o limite é 7 dias seguidos (folga no domingo e, na semana seguinte, na segunda). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
+    `<p class="helper">Vale para as <b>semanas em 5x2</b> (cada semana conta pelo modelo dela): erros, Corrigir, Completar e ciclo novo. Semana em 6x1 tem limite de 7 dias seguidos (folga no domingo e, na semana seguinte, na segunda). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
 /* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher).
    No setor em 6x1 o limite é sempre 6: com 1 folga por semana não dá para folgar a cada 5 dias. */
@@ -9649,10 +9656,27 @@ function setor6x1() {
   const s = sector();
   return !!(s && s.weeks && s.weeks.some((w) => w && w.model === '6x1'));
 }
+/* build 264: setor só com 6x1 (o quadro "Dias seguidos" some só nesse caso) */
+function setorSo6x1() {
+  const s = sector();
+  return !!(s && s.weeks && s.weeks.length && s.weeks.every((w) => w && w.model === '6x1'));
+}
 /* build 224: no 6x1 o limite é 7 dias seguidos — folga no domingo, trabalha a semana, trabalha o domingo seguinte e folga na segunda
    (pedido da gerência em 04/12/2026; fica como alerta amarelo por causa da OJ 410 do TST). No 5x2 continua a escolha da Regras (5 ou 6). */
-function maxSeguidos() {
-  if (setor6x1()) return 7;
+/* limite de uma sequência de dias (índices do ciclo): o maior entre as semanas que ela toca */
+function limiteSequencia(ini, fim, nSem) {
+  const a = Math.max(0, Math.min(nSem - 1, Math.floor(ini / 7))),
+    b = Math.max(0, Math.min(nSem - 1, Math.floor(fim / 7)));
+  let m = 0;
+  for (let x = a; x <= b; x++) m = Math.max(m, maxSeguidos(x));
+  return m || maxSeguidos();
+}
+/* build 264: o limite é da SEMANA, não do setor. Antes, bastava UMA semana em 6x1 para o setor inteiro passar a aceitar 7 dias
+   seguidos e o quadro "Dias seguidos" sumir da aba Regras (por isso 6 dias seguidos no 5x2 não davam erro). */
+function maxSeguidos(wi = state.selectedWeek) {
+  const ws = (sector() || {}).weeks || [],
+    w = ws[wi];
+  if (w ? w.model === '6x1' : setorSo6x1()) return 7;
   return escolhaSeguidos() === 6 ? 6 : 5;
 }
 function regraDoSetor(s = state.selectedSector) {

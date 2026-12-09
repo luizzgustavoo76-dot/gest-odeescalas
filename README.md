@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 264 — Limite de dias seguidos pelo modelo de cada semana
+- Antes, bastava **uma** semana do setor em 6x1 para o setor inteiro aceitar 7 dias seguidos e o quadro **Dias seguidos de trabalho** sumir da aba Regras. Por isso 6 dias seguidos numa semana em 5x2 não davam erro (caso Maria Luísa: 15 a 20/12).
+- Agora cada semana usa o limite do modelo dela: 5x2 segue a escolha da aba Regras (5, padrão, ou 6); 6x1 fica com 7 (alerta amarelo). A sequência que passa de uma semana para outra usa o maior limite entre as semanas que ela toca (quem sai de uma semana em 6x1 ainda pode chegar a 7). Vale para erros, Corrigir, Recalcular, Completar, feriados e ciclo novo.
+- O quadro só some quando **todas** as semanas do setor estão em 6x1.
+- Teste `tests/dias-seguidos-por-semana.js`.
+
 ## Build 263 — No dia, a dona fica no PDV do turno dela
 - Caso real (Segunda 14/12, Frente de Caixa): Anne, do 1º turno e dona do PDV 1, aparecia "hoje no PDV 11" porque a Kelyn, do 2º turno, estava no PDV 1 por revezamento. No acerto do dia, em empate, quem entrava mais cedo era tirada do PDV.
 - Agora, quem está num PDV marcado para **outro** turno muda primeiro e, em empate, **quem entra mais tarde é quem muda**. A operadora do 1º turno fica no PDV marcado para ela, e a do 2º vai para um PDV livre.
