@@ -1986,19 +1986,27 @@ function pdvDoDia(w, out, key) {
       .filter((k) => w.shifts[k] && (!w.shifts[k].posto || w.shifts[k].posto === 'caixa'))
       .sort((a, b) => mins(w.shifts[a].start) - mins(w.shifts[b].start) || a - b),
     folgados = [...out.folga, ...out.aus].map((y) => y.e).filter((e) => e.station === 'caixa');
-  /* quem está fora dos PDVs do próprio turno muda primeiro (a dona do PDV fica nele) */
-  const fora = (x) => {
-    const m = plan[x.e.shift] || [];
-    return m.length && !m.includes(x.pdv) ? 0 : 1;
-  };
+  /* quem está fora dos PDVs do próprio turno muda primeiro (a dona do PDV fica nele).
+     build 263: PDV marcado para OUTRO turno também conta como "fora" (ex.: 2º turno no PDV 1 do 1º turno), e no empate
+     quem entra mais tarde é quem muda — antes a operadora do 1º turno, dona do PDV, era tirada dele e ia para um PDV extra (11). */
+  const doOutro = (x) => {
+      const m = plan[x.e.shift] || [];
+      return !m.includes(x.pdv) && Object.keys(plan).some((k) => +k !== x.e.shift && (plan[k] || []).includes(x.pdv));
+    },
+    fora = (x) => {
+      const m = plan[x.e.shift] || [];
+      return (m.length && !m.includes(x.pdv)) || doOutro(x) ? 0 : 1;
+    };
   cx.slice()
-    .sort((a, b) => fora(a) - fora(b) || a.ini - b.ini)
+    .sort((a, b) => fora(a) - fora(b) || b.ini - a.ini)
     .forEach((x) => {
       const mine = plan[x.e.shift] || [];
       if (x.manual) return;
       if (!((mine.length && !mine.includes(x.pdv)) || ocupado(x.pdv, x))) return;
       const cand = [...mine, ...turnos.filter((k) => k !== x.e.shift).flatMap((k) => plan[k])].filter((n, i, a) => act.includes(n) && a.indexOf(n) === i);
-      const n = cand.find((m) => !ocupado(m, x));
+      /* build 263: sem PDV marcado livre, abre um PDV livre (de preferência não marcado para ninguém) em vez de deixar duas no mesmo PDV ao mesmo tempo */
+      const marcadosTodos = new Set(Object.values(plan).flat().map(Number)),
+        n = cand.find((m) => !ocupado(m, x)) || (ocupado(x.pdv, x) ? act.find((m) => !ocupado(m, x) && !marcadosTodos.has(m)) || act.find((m) => !ocupado(m, x)) : 0);
       if (!n || n === x.pdv) return;
       const dona = folgados.find((e) => +e.pdv === n);
       x.troca = { de: x.pdv, dona: dona ? dona.name : '' };

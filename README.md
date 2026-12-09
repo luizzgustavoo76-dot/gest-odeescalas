@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 263 — No dia, a dona fica no PDV do turno dela
+- Caso real (Segunda 14/12, Frente de Caixa): Anne, do 1º turno e dona do PDV 1, aparecia "hoje no PDV 11" porque a Kelyn, do 2º turno, estava no PDV 1 por revezamento. No acerto do dia, em empate, quem entrava mais cedo era tirada do PDV.
+- Agora, quem está num PDV marcado para **outro** turno muda primeiro e, em empate, **quem entra mais tarde é quem muda**. A operadora do 1º turno fica no PDV marcado para ela, e a do 2º vai para um PDV livre.
+- Sem PDV marcado livre, abre um PDV livre (de preferência um não marcado para ninguém, que aparece destacado na cobertura) em vez de deixar duas operadoras no mesmo PDV ao mesmo tempo.
+- Teste `tests/pdv-dia-dona-fica.js`.
+
 ## Build 260 — Regras dos postos por semana, botões iguais e aviso de semana diferente
 - **Por semana:** na aba Regras, **Mínimo no domingo**, **Pode ficar sem ninguém** e **Evitar folga em** de cada posto passam a valer só para a semana aberta (`semana.sundayPostMin` e `semana.regrasPosto`). Na 1ª mudança a semana guarda as regras atuais de todos os postos. Semana sem as suas segue a regra do setor, então nada muda sozinho. **Em uso** e **Não folgam no mesmo dia** continuam do setor. Gerar, Sugerir, Corrigir, domingos e conformidade usam as regras de cada semana.
 - **Botões iguais em tudo que é de cada semana:** "⇉ Em todas as semanas" e "↪ Nesta e nas próximas" na aba Equipe (quantidade, modelo e PDVs disponíveis, sem copiar folgas nem pessoas), na aba Turnos (turnos e domingo; substitui "Replicar turnos nas outras semanas") e na aba Regras (regras dos postos da semana). Os botões do rodízio, dos PDVs de cada turno e dos turnos por posto passam a usar os mesmos nomes ("Só nesta semana", "Em todas as semanas", "Nesta e nas próximas").
