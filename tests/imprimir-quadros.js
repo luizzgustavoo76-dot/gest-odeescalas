@@ -20,7 +20,7 @@ let h=await imp('.coverage-board [data-imprime="cob"]');
 T('Imprimir cobertura: quadro com PDVs, sem botões + e −',/Cobertura por horário/.test(h)&&/class="cov-pdv"/.test(h)&&!/oa-b/.test(h));
 T('só o setor selecionado',/Frente de Caixa/.test(h)&&!/Padaria|Açougue/.test(h));
 h=await imp('.coverage-board [data-imprime="dias"]');
-T('Folhas por dia: 7 folhas',(h.match(/class="xf pg-dia"/g)||[]).length===7);
+T('Folhas por dia: 7 folhas',(h.match(/class="xf pg-dia[^"]*"/g)||[]).length===7);
 T('folha do dia mostra quem está de folga e o PDV',/De folga \(\d+\)/.test(h)&&/Operadora Caixa · PDV \d/.test(h));
 h=await imp('[data-imprime="folgas"]');
 T('Imprimir folgas: folha com quem folga em cada dia',/Folgas da semana/.test(h)&&/xf-folgas/.test(h)&&/Seg 07\/12/.test(h));

@@ -2083,6 +2083,12 @@ table{width:100%;border-collapse:collapse;page-break-inside:avoid}th{text-align:
 td{border-bottom:1px solid #ccc;padding:6px;vertical-align:top}td small{color:#555}.vis{width:22%}
 .outros{margin:12px 0 0}.aviso{padding:10px;background:#f3f4f6}.rod{margin-top:18px;font-size:10px;color:#777}
 `;
+/* build 262: cada folha cabe numa página só — encolhe (zoom) o que passar da altura da folha. Vai junto no HTML impresso. */
+const ENCAIXA_JS = `<script>(function(){var px=function(mm){return mm*96/25.4};
+function fit(){var l=document.querySelectorAll('.fit');for(var i=0;i<l.length;i++){var el=l[i],W=px(+el.getAttribute('data-w')),H=px(+el.getAttribute('data-h'))*0.97,z=1;
+el.style.zoom=1;el.style.width=W+'px';for(var k=0;k<3;k++){var h=el.scrollHeight*z;if(h<=H&&z===1)break;z=Math.max(0.35,Math.min(1,z*H/h));el.style.zoom=z;el.style.width=(W/z)+'px';}
+el.style.overflow='hidden';el.style.maxHeight=(H/z)+'px';}}
+window.__encaixa=fit;fit();window.addEventListener('load',fit);window.addEventListener('beforeprint',fit);})();<\/script>`;
 function folhaDiaHtml(key, logo) {
   const wi = state.selectedWeek,
     p = pessoasDoDia(wi, key),
@@ -2130,9 +2136,9 @@ async function logoWebData() {
 async function imprimeDia(key) {
   const dt = date(key, state.selectedWeek),
     logo = await logoWebData(),
-    html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala do dia ${short(dt)}</title><style>${FOLHA_DIA_CSS}</style></head><body>${folhaDiaHtml(key, logo)}</body></html>`;
+    html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escala do dia ${short(dt)}</title><style>${FOLHA_DIA_CSS}</style></head><body><div class="fit" data-w="186" data-h="273">${folhaDiaHtml(key, logo)}</div>${ENCAIXA_JS}</body></html>`;
   const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
   document.body.appendChild(f);
   const d = f.contentDocument;
   d.open();
@@ -8839,7 +8845,7 @@ async function printNow() {
   }
   const html = await buildPrintHtml(false),
     f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
   document.body.appendChild(f);
   f.onload = () =>
     setTimeout(() => {
@@ -8907,13 +8913,14 @@ async function imprimeFolhas(op) {
     titulo = (op.cob ? 'Cobertura' : op.dias ? 'Folhas por dia' : 'Folgas') + ' ' + (SECTORS[state.selectedSector] || '') + ' ' + periodoArquivo(ini, addDias(ini, 6)),
     logo = await logoWebData();
   let extra = '';
-  if (op.dias) extra += DAYS.map((d) => `<section class="xf pg-dia">${folhaDiaHtml(d[0], logo)}</section>`).join('');
-  if (op.folgas) extra += `<section class="xf">${folhaFolgasHtml(logo)}</section>`;
-  if (op.cob) extra += `<section class="xf">${folhaCoberturaHtml(logo)}</section>`;
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escape(titulo)}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0}${XF_CSS()}</style></head><body>${extra}</body></html>`;
+  /* build 262: cada folha numa página só (dia: A4 em pé; folgas e cobertura: A4 deitado) */
+  if (op.dias) extra += DAYS.map((d) => `<section class="xf pg-dia fit" data-w="186" data-h="273">${folhaDiaHtml(d[0], logo)}</section>`).join('');
+  if (op.folgas) extra += `<section class="xf fit" data-w="281" data-h="194">${folhaFolgasHtml(logo)}</section>`;
+  if (op.cob) extra += `<section class="xf fit" data-w="281" data-h="194">${folhaCoberturaHtml(logo)}</section>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escape(titulo)}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0}${XF_CSS()}</style></head><body>${extra}${ENCAIXA_JS}</body></html>`;
   window.__ultimaImpressao = html;
   const f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
   document.body.appendChild(f);
   const d = f.contentDocument;
   d.open();
