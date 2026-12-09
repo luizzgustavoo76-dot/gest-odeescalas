@@ -17,10 +17,13 @@ T('sem a opção: acusa Depósito vazio no sábado',(await vazio())>0);
 await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
 T('Regras mostra "Pode ficar sem ninguém no dia" no Depósito',await A.evaluate(()=>!!document.querySelector('[data-rule-vazio="deposito"]')));
 await A.click('[data-rule-vazio="deposito"]');await A.waitForTimeout(300);
-T('opção gravada nas regras do setor',await A.evaluate(()=>JSON.stringify(regras().podeVazio)==='["deposito"]'),await A.evaluate(()=>JSON.stringify(regras())));
+T('opção gravada na semana aberta (build 260)',await A.evaluate(()=>JSON.stringify(week().regrasPosto.podeVazio)==='["deposito"]'&&!podeVazio('deposito',sector().weeks[1])));
+await A.evaluate(()=>{window.askConfirm=async()=>true;document.querySelector('[data-replicate="postos"][data-alvo="todas"]').click()});await A.waitForTimeout(300);
+T('"Em todas as semanas" leva para as 4 semanas',await A.evaluate(()=>sector().weeks.every(w=>podeVazio('deposito',w))));
 T('com a opção: o alerta de Depósito vazio some',(await vazio())===0);
 T('as folgas do Depósito continuam no sábado',await A.evaluate(()=>week().employees.slice(4,6).every(e=>e.offDays.join()==='sábado')));
 // Sugerir folgas: com o Depósito preferindo o sábado (evitar os outros dias), sem a opção ele separa os dois; com a opção, os dois ficam no sábado
+await A.evaluate(()=>{sector().weeks.forEach(w=>delete w.regrasPosto);regraDoSetor().podeVazio=['deposito']});
 const sugere=()=>A.evaluate(()=>{regraDoSetor().avoidDays={deposito:['segunda','terça','quarta','quinta','sexta']};const w=JSON.parse(JSON.stringify(week()));w.employees.forEach(e=>{e.offDays=[];e.folgaFixa=[]});suggestOffFor(w);return w.employees.slice(4,6).map(e=>e.offDays.join('+')).join(' | ')});
 T('com a opção: Sugerir folgas deixa os dois do Depósito no sábado',(await sugere())==='sábado | sábado',await sugere());
 await A.evaluate(()=>{regraDoSetor().podeVazio=[]});

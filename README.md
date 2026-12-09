@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 260 — Regras dos postos por semana, botões iguais e aviso de semana diferente
+- **Por semana:** na aba Regras, **Mínimo no domingo**, **Pode ficar sem ninguém** e **Evitar folga em** de cada posto passam a valer só para a semana aberta (`semana.sundayPostMin` e `semana.regrasPosto`). Na 1ª mudança a semana guarda as regras atuais de todos os postos. Semana sem as suas segue a regra do setor, então nada muda sozinho. **Em uso** e **Não folgam no mesmo dia** continuam do setor. Gerar, Sugerir, Corrigir, domingos e conformidade usam as regras de cada semana.
+- **Botões iguais em tudo que é de cada semana:** "⇉ Em todas as semanas" e "↪ Nesta e nas próximas" na aba Equipe (quantidade, modelo e PDVs disponíveis, sem copiar folgas nem pessoas), na aba Turnos (turnos e domingo; substitui "Replicar turnos nas outras semanas") e na aba Regras (regras dos postos da semana). Os botões do rodízio, dos PDVs de cada turno e dos turnos por posto passam a usar os mesmos nomes ("Só nesta semana", "Em todas as semanas", "Nesta e nas próximas").
+- **Aviso de semana diferente** no topo da configuração: "A Semana N está diferente de: Semana X (turnos, domingo, quantidade/modelo/PDVs, regras dos postos)", com **Igualar as outras semanas a esta** (copia só o que está diferente; semanas com cadeado não mudam) e **Está certo assim** (esconde até mudar de novo). Semanas travadas ou do ponto não entram na comparação.
+- Teste `tests/semana-regras-diferencas.js`.
+
 ## Build 259 — "Domingo com vários turnos" de cada semana
 - A chave **Domingo com vários turnos** (aba Turnos) agora vale **só para a semana aberta** (etiqueta "só da Semana N"). Dá para ter turnos no domingo numa semana e horário único em outra.
 - **Replicar turnos nas outras semanas** leva junto a chave e os turnos do domingo (quem fica em cada turno continua sendo escolhido em cada domingo). Replicar de uma semana desligada desliga nas outras; os turnos guardados não se perdem e voltam se ligar de novo.

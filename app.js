@@ -65,18 +65,22 @@ const noSameOff = () => {
 };
 /* postos que podem ficar sem ninguém no mesmo dia (aba Regras → "Pode ficar sem ninguém no dia"), ex.: Depósito, Vigia, Administrativo com folga fixa junta:
    não gera o alerta de posto vazio, e Gerar/Sugerir folgas não separam as folgas dessas pessoas */
-const podeVazio = (k) => {
-  const r = regras().podeVazio;
+/* build 260: "Mínimo no domingo", "Pode ficar sem ninguém" e "Evitar folga em" passam a ser de CADA SEMANA
+   (semana.sundayPostMin e semana.regrasPosto = { podeVazio, avoidDays }). Semana sem a sua segue a regra do setor. */
+const podeVazio = (k, w = week()) => {
+  const r = w && w.regrasPosto && Array.isArray(w.regrasPosto.podeVazio) ? w.regrasPosto.podeVazio : regras().podeVazio;
   return Array.isArray(r) && r.includes(k) && postKeys().includes(k);
 };
 const evitaSabado = () => !(state.settings && state.settings.avoidSaturday === false);
 /* dias em que cada posto deve evitar folga (aba Regras): rules[setor].avoidDays[posto] = ['sábado', ...];
    posto sem lista própria segue o padrão (sábado, se "Evitar folga no sábado" estiver marcado) */
-const diasEvitar = (k) => {
+const diasEvitar = (k, w = week()) => {
+  const ws = w && w.regrasPosto && w.regrasPosto.avoidDays && w.regrasPosto.avoidDays[k];
+  if (Array.isArray(ws)) return ws;
   const l = regras().avoidDays && regras().avoidDays[k];
   return Array.isArray(l) ? l : evitaSabado() ? ['sábado'] : [];
 };
-const evitaDia = (k, dia) => dia !== 'domingo' && diasEvitar(k).includes(dia);
+const evitaDia = (k, dia, w) => dia !== 'domingo' && diasEvitar(k, w).includes(dia);
 /* build 240: preferências do Gerar (aba Regras → "Preferências do Gerar", por setor)
    - folgasSeparadas: ao sortear, evita folgas da pessoa uma do lado da outra (preferência, nunca erro)
    - autoCorrigir: no fim do Gerar e do ciclo novo, roda o "Corrigir todos" sozinho (padrão: sim)
@@ -149,12 +153,14 @@ function equilibraDomingos(base = 0) {
 const postKeys = () => postosDoSetor(state.selectedSector),
   hasPosts = () => postKeys().length > 0;
 /* mínimo por posto no domingo: o que o gestor definiu ou o padrão do setor (soma = mínimo anterior do setor) */
-function sundayPostMin(k) {
+function sundayPostMin(k, w = week()) {
+  const ws = w && w.sundayPostMin && w.sundayPostMin[k];
+  if (Number.isFinite(ws)) return ws;
   const st = state.sectors && state.sectors[state.selectedSector],
     v = st && st.sundayPostMin && st.sundayPostMin[k];
   return Number.isFinite(v) ? v : (SUNDAY_POST_MIN[state.selectedSector] || {})[k] || 0;
 }
-const sundayPosts = () => postKeys().filter((k) => sundayPostMin(k) > 0);
+const sundayPosts = (w) => postKeys().filter((k) => sundayPostMin(k, w) > 0);
 const DEFAULTS = {
     earlyBefore: '09:00',
     weekClose: '19:30',
@@ -172,8 +178,8 @@ const SECTORS = {
   'horti-fruit': 'Horti Fruit',
 };
 const SUNDAY_MIN = { 'frente-caixa': 4, 'acougue-frios': 4, 'loja-deposito': 2, padaria: 3, 'horti-fruit': 1 };
-function sundayMin() {
-  return hasPosts() ? postKeys().reduce((t, k) => t + sundayPostMin(k), 0) : SUNDAY_MIN[state.selectedSector] || 0;
+function sundayMin(w) {
+  return hasPosts() ? postKeys().reduce((t, k) => t + sundayPostMin(k, w), 0) : SUNDAY_MIN[state.selectedSector] || 0;
 }
 /* a semana começa no DOMINGO e termina no sábado (o número é o deslocamento a partir do domingo de referência) */
 const DAYS = [
@@ -421,7 +427,7 @@ function gapOf(w) {
   if (w.shifts.some((s) => s.posto)) {
     /* turnos por posto: cada posto (que não pode ficar vazio) precisa de alguém trabalhando */
     for (const p of [...new Set(w.shifts.map((s) => s.posto))]) {
-      if (podeVazio(p)) continue;
+      if (podeVazio(p, w)) continue;
       const g = gapDe(w.shifts.filter((s) => s.posto === p));
       if (g) return Object.assign(g, { posto: p });
     }
@@ -870,7 +876,7 @@ function postoVazioNoDia(wi) {
     out = [];
   postKeys().forEach((k) => {
     const mem = w.employees.filter((e) => e.station === k && !foraSemana(e, wi));
-    if (mem.length < 2 || podeVazio(k)) return;
+    if (mem.length < 2 || podeVazio(k, w)) return;
     DAYS.forEach((d) => {
       if (d[0] === 'domingo' || closedDay(d[0], wi)) return;
       if (mem.some((e) => worksOn(e, d[0], wi))) return;
@@ -1170,8 +1176,8 @@ function avancaDomingos(velhas, novas, reais = velhas) {
         if (i !== undefined && !pick.includes(i) && pick.length < k) pick.push(i);
       };
     if (hasPosts())
-      sundayPosts().forEach((p) => {
-        for (let n = 0; n < sundayPostMin(p); n++) take(cand.find((i) => w.employees[i].station === p && !pick.includes(i)));
+      sundayPosts(w).forEach((p) => {
+        for (let n = 0; n < sundayPostMin(p, w); n++) take(cand.find((i) => w.employees[i].station === p && !pick.includes(i)));
       });
     cand.forEach(take);
     pick.forEach((i) => {
@@ -1347,7 +1353,7 @@ function acertaFolgasSemana(w, wi) {
       const custo = (d) =>
         w.employees.filter((o) => o !== e && o.station === e.station && o.shift === e.shift && o.offDays.includes(d)).length * 10 +
         w.employees.filter((o) => o !== e && o.station === e.station && o.offDays.includes(d)).length * 3 +
-        (evitaDia(e.station, d) ? 5 : 0) +
+        (evitaDia(e.station, d, w) ? 5 : 0) +
         folgaColada(w, wi, e, d, ok) * 8;
       cand.sort((x, y) => custo(x) - custo(y) || ord(x) - ord(y));
       ok.push(cand[0]);
@@ -2335,7 +2341,7 @@ function ppModalHtml(p) {
         `<div class="shift-card fer-card"><div class="fer-card-top"><span class="fer-tnome fer-tnome-fixo"><i class="shift-pill" style="background:${s.color}"></i>${escape(s.name)}</span>${g.length > 1 ? `<button type="button" class="fer-card-del" data-pp-del="${i}" aria-label="Remover ${escape(s.name)}" title="Remover turno">×</button>` : ''}</div><div class="time-grid"><label>Entrada<input data-shift="${i}" data-field="start" type="time" value="${s.start}" max="${time(maxStartTol(w.model, wi))}" /></label><label>${autoSaida(w) ? 'Saída calculada' : 'Saída'}<input type="time" value="${s.end}" ${autoSaida(w) ? 'disabled' : `data-shift="${i}" data-field="end" max="${plus(fechaSem(), TOL_FECH)}"`} /></label><label>Saída para almoço<input data-shift="${i}" data-field="lunchStart" type="time" value="${s.lunchStart}" /></label><label>Retorno (+2h)<input type="time" value="${s.lunchEnd}" disabled /></label></div></div>`,
     )
     .join('');
-  return `<div class="ask-box fer-box pp-box" role="dialog" aria-modal="true"><h3>Turnos de ${escape(POST_NAMES[p] || p)} · Semana ${wi + 1}</h3><p class="helper">Valem só para quem está no posto ${escape(POST_NAMES[p] || p)}. As mudanças são gravadas na hora, nesta semana; use "Replicar" para levar às próximas.</p><div class="fer-cards pp-cards">${cards}<button type="button" class="fer-card-add" data-pp-add="${p}">+ Adicionar turno</button></div><div class="ask-actions">${wi < sector().weeks.length - 1 ? `<button type="button" class="button outline" data-pp-rep="${p}">Replicar nas próximas semanas</button>` : ''}<button type="button" class="button" data-pp-close="1">Fechar</button></div></div>`;
+  return `<div class="ask-box fer-box pp-box" role="dialog" aria-modal="true"><h3>Turnos de ${escape(POST_NAMES[p] || p)} · Semana ${wi + 1}</h3><p class="helper">Valem só para quem está no posto ${escape(POST_NAMES[p] || p)}. As mudanças são gravadas na hora, nesta semana; use "Replicar" para levar às próximas.</p><div class="fer-cards pp-cards">${cards}<button type="button" class="fer-card-add" data-pp-add="${p}">+ Adicionar turno</button></div><div class="ask-actions">${wi < sector().weeks.length - 1 ? `<button type="button" class="button outline" data-pp-rep="${p}">↪ Nesta e nas próximas</button>` : ''}<button type="button" class="button" data-pp-close="1">Fechar</button></div></div>`;
 }
 function abrePpModal(p) {
   ppAberto = p;
@@ -2441,6 +2447,12 @@ function renderRotation() {
   if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
+  /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
+  const re = document.getElementById('repEquipe');
+  if (re) re.innerHTML = repPar('cfgEquipe', 'Quantidade, modelo e PDVs disponíveis');
+  const rt = document.getElementById('repTurnos');
+  if (rt) rt.innerHTML = repPar('shifts', 'Turnos e domingo');
+  renderDifSemana();
   const pg = document.getElementById('prefGerarPanel');
   if (pg) pg.innerHTML = prefGerarPanel();
   /* abertura do setor fica no mesmo cartão do fechamento (Horário de funcionamento) */
@@ -3480,12 +3492,88 @@ function applyRotation() {
   });
   render();
 }
-async function replicate(kind) {
+/* build 260: os mesmos dois botões em toda configuração que é de cada semana */
+/* ===== build 260: aviso quando a semana aberta está diferente das outras (turnos, domingo, equipe, regras dos postos) ===== */
+function assinaturaSemana(w) {
+  const pk = postKeys(),
+    sh = (w.shifts || []).map((x) => [x.name, x.start, x.end, x.lunchStart, x.lunchEnd, x.posto || ''].join('|')).join(';'),
+    dv = betaDomTurnos(sector(), w),
+    dom = dv ? 'v:' + (turnosDomingo(w) || []).map((t) => [t.nome, t.ini, t.fim].join('|')).join(';') : 'u:' + [(w.sunday || {}).start, (w.sunday || {}).end, (w.sunday || {}).mode].join('|');
+  return {
+    equipe: [w.activeCount, w.model, hasPdv() ? w.pdvCount : ''].join('|'),
+    turnos: sh,
+    domingo: dom,
+    postos: pk.map((k) => [k, sundayPostMin(k, w), podeVazio(k, w) ? 1 : 0, diasEvitar(k, w).join(',')].join('|')).join(';'),
+  };
+}
+const DIF_NOMES = { equipe: 'quantidade, modelo ou PDVs', turnos: 'turnos', domingo: 'domingo', postos: 'regras dos postos' },
+  DIF_KIND = { equipe: 'cfgEquipe', turnos: 'shifts', domingo: 'shifts', postos: 'postos' };
+function diferencasSemana(wi = state.selectedWeek) {
+  const ws = sector().weeks,
+    a = assinaturaSemana(ws[wi]),
+    out = [];
+  ws.forEach((w, k) => {
+    if (k === wi || w.travada || w.realizada) return;
+    const b = assinaturaSemana(w),
+      campos = Object.keys(a).filter((c) => a[c] !== b[c]);
+    if (campos.length) out.push({ k, campos });
+  });
+  return out;
+}
+function renderDifSemana() {
+  const el = document.getElementById('difSemana');
+  if (!el) return;
+  const d = diferencasSemana(),
+    wi = state.selectedWeek;
+  let ign = {};
+  try {
+    ign = JSON.parse(localStorage.getItem('bd_dif_ign') || '{}');
+  } catch (_) {}
+  const chave = state.selectedSector + ':' + wi + ':' + d.map((x) => x.k + '-' + x.campos.join('.')).join('_');
+  if (!d.length || ign[chave]) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  el.innerHTML = `<p><b>A Semana ${wi + 1} está diferente</b> de: ${d.map((x) => `Semana ${x.k + 1} (${x.campos.map((c) => DIF_NOMES[c]).join(', ')})`).join(' · ')}.</p><p class="helper">Pode ser de propósito (ex.: semana de Natal). Se não for, iguale as outras a esta.</p><div class="dif-acoes"><button type="button" class="button secondary" data-dif-igualar>Igualar as outras semanas a esta</button><button type="button" class="button outline" data-dif-ok data-chave="${escape(chave)}">Está certo assim</button></div>`;
+}
+document.addEventListener('click', async (ev) => {
+  const t = ev.target.closest && ev.target.closest('[data-dif-igualar],[data-dif-ok]');
+  if (!t) return;
+  if (t.dataset.difOk !== undefined) {
+    let ign = {};
+    try {
+      ign = JSON.parse(localStorage.getItem('bd_dif_ign') || '{}');
+      ign[t.dataset.chave] = 1;
+      localStorage.setItem('bd_dif_ign', JSON.stringify(ign));
+    } catch (_) {}
+    renderDifSemana();
+    return;
+  }
+  const d = diferencasSemana(),
+    kinds = [...new Set(d.flatMap((x) => x.campos.map((c) => DIF_KIND[c])))];
+  if (!kinds.length) return;
+  const nomes = [...new Set(d.flatMap((x) => x.campos.map((c) => DIF_NOMES[c])))].join(', ');
+  if (!(await askConfirm('Copiar da Semana ' + (state.selectedWeek + 1) + ' para as outras semanas: ' + nomes + '?\n\nFolgas, domingos de cada pessoa e semanas com cadeado não mudam. Dá para desfazer.', 'Igualar')))
+    return toast('Nada foi alterado.', true);
+  for (const k of kinds) await replicate(k, 'todas');
+  toast('Outras semanas igualadas à Semana ' + (state.selectedWeek + 1) + ': ' + nomes + '.', true);
+});
+function repPar(kind, oque) {
+  const ult = state.selectedWeek >= sector().weeks.length - 1;
+  return `<div class="rep-par" role="group" aria-label="Levar ${escape(oque)} para outras semanas"><span class="rep-rot">${escape(oque)}:</span><button type="button" class="button outline" data-replicate="${kind}" data-alvo="todas" title="Copia da Semana ${state.selectedWeek + 1} para as outras semanas (semanas com cadeado não mudam)">⇉ Em todas as semanas</button><button type="button" class="button outline" data-replicate="${kind}" data-alvo="prox" ${ult ? 'disabled' : ''} title="Copia da Semana ${state.selectedWeek + 1} só para as semanas depois dela">↪ Nesta e nas próximas</button></div>`;
+}
+/* build 260: alvo = 'todas' (as outras 3 semanas) ou 'prox' (só as semanas depois desta) */
+async function replicate(kind, alvo = 'todas') {
   const origem = state.selectedWeek,
-    soSeguintes = kind === 'all'; /* preenchimento completo: só as semanas depois desta */
+    soSeguintes = kind === 'all' || alvo === 'prox'; /* preenchimento completo: só as semanas depois desta */
   if (soSeguintes) {
     const dest = sector().weeks.map((_, i) => i).filter((i) => i > origem);
     if (!dest.length) return toast('Esta é a última semana do ciclo: não há semanas depois dela para receber a cópia.', true);
+  }
+  if (kind === 'all') {
+    const dest = sector().weeks.map((_, i) => i).filter((i) => i > origem);
     const nm = dest.map((i) => i + 1).join(', ');
     if (!(await askConfirm('Copiar o preenchimento completo da Semana ' + (origem + 1) + ' para a(s) semana(s) ' + nm + '?\n\nO que está nelas será substituído. As semanas anteriores não mudam. Dá para voltar com o botão Desfazer.')))
       return toast('Nada foi alterado.', true);
@@ -3535,6 +3623,24 @@ async function replicate(kind) {
       target.rotation = clone(source.rotation);
     }
     if (kind === 'pdvs' && hasPdv()) target.pdvCount = source.pdvCount;
+    /* build 260: regras dos postos da semana (mínimo no domingo, pode ficar sem ninguém, evitar folga em) */
+    if (kind === 'postos') {
+      if (source.sundayPostMin) target.sundayPostMin = clone(source.sundayPostMin);
+      else delete target.sundayPostMin;
+      if (source.regrasPosto) target.regrasPosto = clone(source.regrasPosto);
+      else delete target.regrasPosto;
+    }
+    /* build 260: quantidade de colaboradoras, modelo de escala e PDVs disponíveis (sem copiar folgas nem pessoas) */
+    if (kind === 'cfgEquipe') {
+      if (target.model !== source.model) {
+        const keep = state.selectedWeek;
+        state.selectedWeek = index;
+        setModel(source.model);
+        state.selectedWeek = keep;
+      }
+      target.activeCount = source.activeCount;
+      if (source.pdvCount) target.pdvCount = source.pdvCount;
+    }
     normalizeWeek(target);
     sortShifts(target);
   });
@@ -3641,12 +3747,12 @@ function balanceOffs(w, chain) {
     const cs = get(e.shift, d) + picked.filter((x) => x === d).length;
     let c = (2 * (cs - tgt(e.shift, d)) + 1) * 100 + (2 * (tot[d] - tgtTot(d)) + 1) * 30; // segue o movimento esperado do dia
     if (!picked.length) c += seqCost(e, d);
-    if (evitaDia(e.station, dayKeys[d])) c += 400; // evita os dias marcados para o posto (regra configurável; padrão: sábado)
+    if (evitaDia(e.station, dayKeys[d], w)) c += 400; // evita os dias marcados para o posto (regra configurável; padrão: sábado)
     c += folgaColada(w, wi, e, dayKeys[d], picked.map((x) => dayKeys[x])) * 350; // folgas não seguidas (preferência da aba Regras)
     const M = shiftMem[e.shift] || 0;
     if (M >= 2 && M - (cs + 1) < Math.ceil(M / 2)) c += 8000; // pelo menos metade do turno presente
     if (noSameOff().includes(e.station) && used['nso-' + d]) c += 5000; // Fiscal/Recepção (todos os postos marcados formam um grupo): mesmo dia só se não houver saída
-    if (hasPosts() && !podeVazio(e.station) && (postMem[e.station] || 0) >= 2 && (postCnt[e.station + '-' + d] || 0) + 1 >= postMem[e.station])
+    if (hasPosts() && !podeVazio(e.station, w) && (postMem[e.station] || 0) >= 2 && (postCnt[e.station + '-' + d] || 0) + 1 >= postMem[e.station])
       c += 8000; // nunca deixar o posto sem ninguém
     return c + picked.filter((x) => x === d).length * 9999;
   };
@@ -3871,7 +3977,7 @@ function prefGerarPanel() {
 }
 function domVariosPanel() {
   const on = betaDomTurnos();
-  return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale só para a Semana ${state.selectedWeek + 1}. "Replicar turnos nas outras semanas" leva esta escolha e os turnos do domingo para as outras. ${
+  return `<label class="check-row"><input type="checkbox" id="domVarios" ${on ? 'checked' : ''} /> <b>Domingo com vários turnos</b></label><p class="helper">Vale só para a Semana ${state.selectedWeek + 1}. Os botões "Turnos e domingo" (embaixo dos turnos) levam esta escolha e os turnos do domingo para as outras semanas. ${
     on
       ? 'Ligado: cada domingo pode ter vários turnos (botão "Turnos deste domingo" na escala do domingo), o Gerar distribui as pessoas nos turnos, a impressão mostra a coluna Turno e a semana avisa turno abaixo do mínimo e hora sem ninguém.'
       : 'Desligado: o domingo tem um horário só para todo mundo. Ligue se este setor precisa dividir o domingo em turnos (ex.: manhã e tarde).'
@@ -4297,8 +4403,8 @@ function fillSundays(base = 0) {
         if (i !== undefined && !pick.includes(i) && pick.length < k) pick.push(i);
       };
     if (hasPosts())
-      sundayPosts().forEach((p) => {
-        for (let n = 0; n < sundayPostMin(p); n++) {
+      sundayPosts(w).forEach((p) => {
+        for (let n = 0; n < sundayPostMin(p, w); n++) {
           const c = cand.find((i) => w.employees[i].station === p && !pick.includes(i));
           if (c === undefined) {
             if (n === 0) noPost.push(wi + 1 + ' (' + POST_NAMES[p] + ')');
@@ -4365,7 +4471,7 @@ function corrigirDomingos(base = 0) {
       for (let q = 0; q < n; q++) {
         const eq = w.employees[q];
         if (q === p || works(wi, q) || (eq.folgaFixa && eq.folgaFixa.includes('domingo')) || sundayEligible(q)) continue;
-        if (hasPosts() && eq.station !== sp && w.employees.filter((e) => e.station === sp && e.sundayWork).length - 1 < sundayPostMin(sp)) continue;
+        if (hasPosts() && eq.station !== sp && w.employees.filter((e) => e.station === sp && e.sundayWork).length - 1 < sundayPostMin(sp, w)) continue;
         cand.push(q);
       }
       cand.sort((x, y) => (w.employees[x].station === sp ? 0 : 1) - (w.employees[y].station === sp ? 0 : 1) || worked(x) - worked(y) || x - y);
@@ -4379,7 +4485,7 @@ function corrigirDomingos(base = 0) {
       }
       /* ninguém livre para trocar, mas o domingo tem gente além do mínimo (do posto ou do setor): ela só folga esse domingo */
       const noDom = (f) => w.employees.filter((e, q) => f(e) && works(wi, q)).length;
-      if (hasPosts() ? noDom((e) => e.station === sp) - 1 >= sundayPostMin(sp) && noDom(() => true) - 1 >= sundayMin() : noDom(() => true) - 1 >= sundayMin()) {
+      if (hasPosts() ? noDom((e) => e.station === sp) - 1 >= sundayPostMin(sp, w) && noDom(() => true) - 1 >= sundayMin(w) : noDom(() => true) - 1 >= sundayMin(w)) {
         w.employees[p].sundayWork = false;
         mudou.add(wi);
         trocas++;
@@ -4436,7 +4542,7 @@ function corrigirDomingos(base = 0) {
         };
         const idx = [];
         for (let i = 0; i < n; i++) if (pode(i)) idx.push(i);
-        const precisa = Math.max(sp === null ? sundayMin() : sundayPostMin(sp), 0),
+        const precisa = Math.max(sp === null ? sundayMin(w) : sundayPostMin(sp, w), 0),
           quantos = Math.min(idx.length, Math.max(precisa, Math.min(idx.filter((i) => w.employees[i].sundayWork).length, precisa)));
         const feitos = (i) => weeks.filter((_, k) => k < wi && works(k, i)).length;
         idx.sort((x, y) => (works(wi - 1, x) ? 1 : 0) - (works(wi - 1, y) ? 1 : 0) || feitos(x) - feitos(y) || x - y);
@@ -4537,13 +4643,13 @@ async function completarSemanas() {
     auto = true;
     const n = wb.employees.length,
       /* com postos que têm mínimo de domingo, o total é exatamente a soma dos mínimos (ex.: Produção 1 = uma vaga, que roda entre as 4 pessoas); sem isso, 40% da equipe */
-      alvo = hasPosts() && sundayPosts().length ? Math.max(1, sundayMin() || 0) : Math.max(1, Math.min(Math.max(sundayMin() || 0, Math.ceil(n * 0.4)), Math.floor(n / 2) || 1));
+      alvo = hasPosts() && sundayPosts(wb).length ? Math.max(1, sundayMin(wb) || 0) : Math.max(1, Math.min(Math.max(sundayMin(wb) || 0, Math.ceil(n * 0.4)), Math.floor(n / 2) || 1));
     const marca = (e) => {
       if (e && !e.sundayWork) e.sundayWork = true;
     };
     if (hasPosts())
-      sundayPosts().forEach((p) => {
-        for (let k = wb.employees.filter((e) => e.station === p && e.sundayWork).length; k < sundayPostMin(p); k++) {
+      sundayPosts(wb).forEach((p) => {
+        for (let k = wb.employees.filter((e) => e.station === p && e.sundayWork).length; k < sundayPostMin(p, wb); k++) {
           const c = wb.employees.find((e) => e.station === p && !e.sundayWork && !ausente(e, 'domingo', b));
           if (!c) break;
           marca(c);
@@ -5087,7 +5193,7 @@ function postsPanel() {
   return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno ${{ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana'}. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
   <div class="pp-grid">${cards}</div>
   <p class="helper">Dica: a soma de cada quadro deve ser igual ao número de colaboradoras daquele posto nesta semana. Quem tem restrição de horário fica nos turnos cedo.</p>
-  <div class="pp-acoes"><button class="button outline" id="applyPostsSemana" type="button">Aplicar rodízio só nesta semana</button><button class="button secondary" id="applyPosts" type="button">Aplicar rodízio nas 4 semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
+  <div class="pp-acoes"><button class="button outline" id="applyPostsSemana" type="button">Só nesta semana</button><button class="button secondary" id="applyPosts" type="button">⇉ Em todas as semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
   <p class="helper">Muda o turno de todas as colaboradoras que estão em algum posto; as demais não são alteradas.</p></div>`;
 }
 /* ===== excluir colaboradora (recalcula numeração, rodízio, folgas e PDVs) ===== */
@@ -7437,9 +7543,9 @@ function compliance() {
           [wi],
           'domingoHora',
         );
-      sundayPosts().forEach((p) => {
+      sundayPosts(w).forEach((p) => {
         const c = sunW.filter((e) => e.station === p).length,
-          mn = sundayPostMin(p);
+          mn = sundayPostMin(p, w);
         if (c === 0)
           add(
             'erro',
@@ -7756,7 +7862,7 @@ document.addEventListener('change', async (event) => {
     render();
     toast(
       t.checked
-        ? 'Domingo com vários turnos ligado só na Semana ' + (state.selectedWeek + 1) + '. No cartão Domingo use "Dividir este domingo em turnos". Para as outras semanas: "Replicar turnos nas outras semanas".'
+        ? 'Domingo com vários turnos ligado só na Semana ' + (state.selectedWeek + 1) + '. No cartão Domingo use "Dividir este domingo em turnos". Para as outras semanas: botões "Turnos e domingo" embaixo dos turnos.'
         : 'Domingo com vários turnos desligado só na Semana ' + (state.selectedWeek + 1) + ': esse domingo volta ao horário único. Os turnos montados ficam guardados e voltam se ligar de novo.',
       true,
     );
@@ -8170,7 +8276,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (copy) {
-    replicate(copy.dataset.replicate);
+    replicate(copy.dataset.replicate, copy.dataset.alvo || 'todas');
     return;
   }
   if (suggest) suggestOffDays();
@@ -8333,7 +8439,7 @@ function pdvPlanPanel() {
       return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
     })
     .join('');
-  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). <b>Vale só para a semana aberta</b> (cada semana pode ter os seus PDVs, se faltar gente numa delas); use o botão abaixo para levar para as próximas semanas. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}${trav ? '<p class="helper">Semana travada: os PDVs não mudam.</p>' : `<div class="pdv-plan-btns"><button class="button outline" id="applyPdvPlan" type="button">Aplicar PDVs nesta semana</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button class="button secondary" id="applyPdvPlanSeg" type="button">Aplicar nesta e nas próximas semanas</button>' : ''}</div>`}<button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
+  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). <b>Vale só para a semana aberta</b> (cada semana pode ter os seus PDVs, se faltar gente numa delas); use o botão abaixo para levar para as próximas semanas. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}${trav ? '<p class="helper">Semana travada: os PDVs não mudam.</p>' : `<div class="pdv-plan-btns"><button class="button outline" id="applyPdvPlan" type="button">Só nesta semana</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button class="button secondary" id="applyPdvPlanSeg" type="button">↪ Nesta e nas próximas</button>' : ''}</div>`}<button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
@@ -8931,10 +9037,21 @@ function sundayMinPanel() {
   return ''; /* agora faz parte do cartão de cada posto (renderRegras) */
 }
 function setSundayPostMin(k, v) {
-  const sec = sector();
-  sec.sundayPostMin = sec.sundayPostMin || {};
-  sec.sundayPostMin[k] = Math.max(0, Math.min(50, Math.floor(+v) || 0));
+  /* build 260: muda só a semana aberta (na 1ª mudança a semana guarda os mínimos de todos os postos) */
+  const w = week();
+  if (!w.sundayPostMin) w.sundayPostMin = Object.fromEntries(todosPostos().map((p) => [p, sundayPostMin(p, w)]));
+  w.sundayPostMin[k] = Math.max(0, Math.min(50, Math.floor(+v) || 0));
   render();
+}
+/* regras dos postos da semana aberta: na 1ª mudança a semana guarda as regras atuais de todos os postos */
+function regrasPostoSemana(w = week()) {
+  if (!w.regrasPosto) {
+    const rp = { podeVazio: todosPostos().filter((k) => podeVazio(k, w)), avoidDays: Object.fromEntries(todosPostos().map((k) => [k, [...diasEvitar(k, w)]])) };
+    w.regrasPosto = rp;
+  }
+  w.regrasPosto.avoidDays = w.regrasPosto.avoidDays || {};
+  if (!Array.isArray(w.regrasPosto.podeVazio)) w.regrasPosto.podeVazio = [];
+  return w.regrasPosto;
 }
 document.addEventListener('change', (e) => {
   const k = e.target.dataset && e.target.dataset.spmIn;
@@ -9354,6 +9471,7 @@ function renderRegras() {
   el.innerHTML = `<h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
     <div class="postos-grid">${cards}</div>
     <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button>${ocultos.length ? `<button type="button" class="link-btn" id="rulePostRestaura">Restaurar postos excluídos (${ocultos.map((k) => escape(POST_NAMES[k] || k)).join(', ')})</button>` : ''}</div>
+    <div class="postos-semana"><p class="helper"><span class="escopo semana">só da Semana ${state.selectedWeek + 1}</span> <b>Mínimo no domingo</b>, <b>Pode ficar sem ninguém</b> e <b>Evitar folga em</b> valem só para esta semana. <b>Em uso</b> e <b>Não folgam no mesmo dia</b> valem para as 4 semanas.</p>${repPar('postos', 'Regras dos postos desta semana')}</div>
     <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
     <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. <b>Pode ficar sem ninguém no dia</b> libera o posto para todos folgarem juntos (ex.: Depósito, Vigia, Administrativo com folga fixa no mesmo dia): some o alerta de posto vazio e o Gerar/Sugerir folgas não separa mais essas folgas. Para a folga não mudar, use a folga fixa (cadeado) de cada pessoa. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
 }
@@ -9412,23 +9530,24 @@ document.addEventListener(
       r.posts = todosPostos().filter((k) => atual.has(k));
     } else if (t.dataset.ruleAvoid) {
       const [k, dia] = t.dataset.ruleAvoid.split('|'),
-        r = regraDoSetor();
-      const atual = new Set(diasEvitar(k));
+        atual = new Set(diasEvitar(k)),
+        rp = regrasPostoSemana();
       t.checked ? atual.add(dia) : atual.delete(dia);
-      r.avoidDays = r.avoidDays || {};
-      r.avoidDays[k] = WD.filter((x) => atual.has(x));
+      rp.avoidDays[k] = WD.filter((x) => atual.has(x));
     } else if (t.dataset.ruleNso) {
       const r = regraDoSetor(),
         atual = new Set(noSameOff());
       t.checked ? atual.add(t.dataset.ruleNso) : atual.delete(t.dataset.ruleNso);
       r.noSameOff = [...atual];
       if (t.checked && Array.isArray(r.podeVazio)) r.podeVazio = r.podeVazio.filter((x) => x !== t.dataset.ruleNso); /* as duas opções se excluem */
+      if (t.checked) sector().weeks.forEach((w) => w.regrasPosto && Array.isArray(w.regrasPosto.podeVazio) && (w.regrasPosto.podeVazio = w.regrasPosto.podeVazio.filter((x) => x !== t.dataset.ruleNso)));
     } else if (t.dataset.ruleVazio) {
       const r = regraDoSetor(),
         k = t.dataset.ruleVazio,
-        atual = new Set(Array.isArray(r.podeVazio) ? r.podeVazio : []);
+        rp = regrasPostoSemana(),
+        atual = new Set(rp.podeVazio);
       t.checked ? atual.add(k) : atual.delete(k);
-      r.podeVazio = [...atual];
+      rp.podeVazio = [...atual];
       if (t.checked && noSameOff().includes(k)) r.noSameOff = noSameOff().filter((x) => x !== k);
     } else return;
     render();
@@ -9574,7 +9693,7 @@ function marcaEscopos() {
   const n = state.selectedWeek + 1,
     txt = { semana: 'só da Semana ' + n, todas: 'vale para as 4 semanas', setores: 'vale para todos os setores' },
     dica = {
-      semana: 'Muda só a Semana ' + n + '. Para levar às outras semanas use Replicar, Copiar ou o botão "nas próximas semanas".',
+      semana: 'Muda só a Semana ' + n + '. Para levar às outras semanas use os botões "Em todas as semanas" ou "Nesta e nas próximas".',
       todas: 'É uma regra do setor: vale igual para as 4 semanas.',
       setores: 'Regra geral da conta: vale para todos os setores.',
     };
@@ -9711,7 +9830,12 @@ try {
     ['[data-replicate="team"]', 'Equipe e modelo copiados para as outras semanas.'],
     ['[data-replicate="pdvs"]', 'Quantidade de PDVs copiada para as outras semanas.'],
     ['[data-replicate="all"]', 'Preenchimento completo copiado para as outras semanas.'],
+    ['[data-replicate="shifts"][data-alvo="prox"]', 'Turnos levados para as próximas semanas (com o domingo: vários turnos ou horário único, igual a esta semana).'],
     ['[data-replicate="shifts"]', 'Turnos replicados nas outras semanas (com o domingo: vários turnos ou horário único, igual a esta semana).'],
+    ['[data-replicate="postos"][data-alvo="prox"]', 'Regras dos postos (mínimo no domingo, pode ficar sem ninguém, evitar folga) levadas para as próximas semanas.'],
+    ['[data-replicate="postos"]', 'Regras dos postos (mínimo no domingo, pode ficar sem ninguém, evitar folga) copiadas para as 4 semanas.'],
+    ['[data-replicate="cfgEquipe"][data-alvo="prox"]', 'Quantidade, modelo e PDVs disponíveis levados para as próximas semanas.'],
+    ['[data-replicate="cfgEquipe"]', 'Quantidade, modelo e PDVs disponíveis copiados para as 4 semanas.'],
     ['[data-suggest-off-all]', 'Folgas sugeridas nas 4 semanas.'],
     ['[data-suggest-off]', 'Folgas sugeridas para esta semana.'],
     ['[data-suggest-sundays]', 'Domingos alternados sugeridos nas 4 semanas.'],
