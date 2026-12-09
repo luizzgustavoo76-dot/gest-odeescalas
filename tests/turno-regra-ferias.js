@@ -17,9 +17,9 @@ T('semana com férias reparte a regra 4/6 entre 9',JSON.stringify(c0[0])==='[4,5
 T('a tabela mostra a regra do rodízio',/regra do rodízio: 4/.test(await A.evaluate(()=>document.querySelector('#offAnalysis .oa-turnos').innerText)));
 await A.evaluate(()=>{toastErroEm=0;document.querySelector('#offAnalysis [data-oa="turno"][data-post="caixa"][data-turno="0"][data-dl="-1"]').click()});await A.waitForTimeout(300);
 const c1=await cnt();
-T('−1 no 1º turno (semana com férias) passa 1 para o 2º',JSON.stringify(c1[0])==='[3,6]'&&JSON.stringify(c1[1])==='[3,7]',JSON.stringify(c1));
-T('a regra do rodízio vira 3/7',await A.evaluate(()=>JSON.stringify(sector().postShifts.caixa)==='[3,7]'));
+T('−1 no 1º turno (semana com férias) passa 1 para o 2º só nesta semana (build 265)',JSON.stringify(c1[0])==='[3,6]'&&JSON.stringify(c1[1])==='[4,6]',JSON.stringify(c1));
+T('a regra do rodízio da semana vira 3/7 (as outras semanas não mudam)',await A.evaluate(()=>JSON.stringify(sector().weeks[0].postShifts.caixa)==='[3,7]'&&!sector().weeks[1].postShifts));
 await A.evaluate(()=>document.querySelector('#offAnalysis [data-oa="turno"][data-post="caixa"][data-turno="1"][data-dl="-1"]').click());await A.waitForTimeout(300);
-T('−1 no 2º volta para 4/6',await A.evaluate(()=>JSON.stringify(sector().postShifts.caixa)==='[4,6]'));
+T('−1 no 2º volta para 4/6',await A.evaluate(()=>JSON.stringify(sector().weeks[0].postShifts.caixa)==='[4,6]'));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

@@ -22,7 +22,7 @@ const lin=await A.evaluate((F)=>[...document.querySelectorAll(`[data-ppost="${F}
 T('vagas por posto: só os turnos do próprio posto',lin.length===2&&lin.every(p=>p===F),JSON.stringify(lin));
 // 3 + 3 no caixa, 1 + 1 no fiscal
 await A.evaluate((F)=>{const w=week();const gc=w.shifts.map((s,i)=>i).filter(i=>w.shifts[i].posto==='caixa'),gf=w.shifts.map((s,i)=>i).filter(i=>w.shifts[i].posto===F);setPostShift('caixa',gc[0],3);setPostShift('caixa',gc[1],3);setPostShift(F,gf[0],1);setPostShift(F,gf[1],1);render()},F);
-T('vagas gravadas na ordem dos turnos do posto',await A.evaluate((F)=>JSON.stringify(sector().postShifts.caixa)==='[3,3]'&&JSON.stringify(sector().postShifts[F])==='[1,1]',F),await A.evaluate(()=>JSON.stringify(sector().postShifts)));
+T('vagas gravadas na ordem dos turnos do posto',await A.evaluate((F)=>JSON.stringify(week().postShifts.caixa)==='[3,3]'&&JSON.stringify(week().postShifts[F])==='[1,1]',F),await A.evaluate(()=>JSON.stringify(sector().postShifts)));
 await A.evaluate(()=>applyPostPlan(false));await A.waitForTimeout(500);
 const r=await A.evaluate((F)=>sector().weeks.map(w=>({ok:w.employees.every(e=>w.shifts[e.shift].posto===e.station),c:w.employees.filter(e=>e.station==='caixa').map(e=>w.shifts[e.shift].start),f:w.employees.filter(e=>e.station===F).map(e=>w.shifts[e.shift].start)})),F);
 T('rodízio: todo mundo fica em turno do próprio posto, nas 4 semanas',r.every(x=>x.ok),JSON.stringify(r));
@@ -31,7 +31,7 @@ T('fiscal: 1 às 08:00 e 1 às 11:00 em cada semana',r.every(x=>x.f.slice().sort
 T('fiscal reveza de uma semana para a outra',r[0].f[0]!==r[1].f[0],JSON.stringify(r.map(x=>x.f)));
 T('caixa reveza de uma semana para a outra',JSON.stringify(r[0].c)!==JSON.stringify(r[1].c),JSON.stringify(r.map(x=>x.c)));
 // sem vagas escolhidas (automático cedo/tarde): continua cada um no seu posto
-await A.evaluate(()=>{delete sector().postShifts;applyPostPlan(false)});await A.waitForTimeout(300);
+await A.evaluate(()=>{delete sector().postShifts;sector().weeks.forEach(w=>delete w.postShifts);applyPostPlan(false)});await A.waitForTimeout(300);
 T('automático (cedo/tarde) também respeita o posto',await A.evaluate(()=>sector().weeks.every(w=>w.employees.every(e=>w.shifts[e.shift].posto===e.station))));
 // ciclo novo / Gerar
 await A.evaluate(async()=>{window.confirm=()=>true;try{await generateAll()}catch(e){}});await A.waitForTimeout(1200);

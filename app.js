@@ -3594,10 +3594,11 @@ function assinaturaSemana(w) {
     turnos: sh,
     domingo: dom,
     postos: pk.map((k) => [k, sundayPostMin(k, w), podeVazio(k, w) ? 1 : 0, diasEvitar(k, w).join(',')].join('|')).join(';'),
+    rodizio: pk.map((k) => k + ':' + JSON.stringify(postShiftsCustom(k, w) || 'auto')).join(';'),
   };
 }
-const DIF_NOMES = { equipe: 'quantidade, modelo ou PDVs', turnos: 'turnos', domingo: 'domingo', postos: 'regras dos postos' },
-  DIF_KIND = { equipe: 'cfgEquipe', turnos: 'shifts', domingo: 'shifts', postos: 'postos' };
+const DIF_NOMES = { equipe: 'quantidade, modelo ou PDVs', turnos: 'turnos', domingo: 'domingo', postos: 'regras dos postos', rodizio: 'rodízio dos postos' },
+  DIF_KIND = { equipe: 'cfgEquipe', turnos: 'shifts', domingo: 'shifts', postos: 'postos', rodizio: 'rodizioPostos' };
 function diferencasSemana(wi = state.selectedWeek) {
   const ws = sector().weeks,
     a = assinaturaSemana(ws[wi]),
@@ -3648,6 +3649,10 @@ document.addEventListener('click', async (ev) => {
   if (!(await askConfirm('Copiar da Semana ' + (state.selectedWeek + 1) + ' para as outras semanas: ' + nomes + '?\n\nFolgas, domingos de cada pessoa e semanas com cadeado não mudam. Dá para desfazer.', 'Igualar')))
     return toast('Nada foi alterado.', true);
   for (const k of kinds) await replicate(k, 'todas');
+  if (kinds.includes('rodizioPostos')) {
+    applyPostPlan(true);
+    render();
+  }
   toast('Outras semanas igualadas à Semana ' + (state.selectedWeek + 1) + ': ' + nomes + '.', true);
 });
 function repPar(kind, oque) {
@@ -3719,6 +3724,11 @@ async function replicate(kind, alvo = 'todas') {
       else delete target.sundayPostMin;
       if (source.regrasPosto) target.regrasPosto = clone(source.regrasPosto);
       else delete target.regrasPosto;
+    }
+    /* build 265: números do rodízio dos postos (o rodízio é refeito depois da cópia) */
+    if (kind === 'rodizioPostos') {
+      if (source.postShifts) target.postShifts = clone(source.postShifts);
+      else delete target.postShifts;
     }
     /* build 260: quantidade de colaboradoras, modelo de escala e PDVs disponíveis (sem copiar folgas nem pessoas) */
     if (kind === 'cfgEquipe') {
@@ -4855,7 +4865,10 @@ const postSlots = (k) => {
   return a;
 };
 /* Rodízio por turno: s.postShifts[posto] = [quantas pessoas do posto em cada turno]. Sem isso, vale o cedo/tarde automático. */
-function postShiftsCustom(k) {
+/* build 265: as vagas de cada posto em cada turno passam a ser de CADA SEMANA (semana.postShifts); semana sem as suas segue as do setor */
+function postShiftsCustom(k, w = week()) {
+  const ws = w && w.postShifts && w.postShifts[k];
+  if (Array.isArray(ws)) return ws.some((n) => n > 0) ? ws : null;
   const a = (sector().postShifts || {})[k];
   return Array.isArray(a) && a.some((n) => n > 0) ? a : null;
 }
@@ -4875,7 +4888,7 @@ function autoShiftCounts(k, w) {
 function shiftCounts(k, w) {
   /* posto sem ninguém na semana: tudo zerado, mesmo que haja valores guardados */
   if (!w.employees.some((e) => e.station === k)) return w.shifts.map(() => 0);
-  const cu = postShiftsCustom(k);
+  const cu = postShiftsCustom(k, w);
   if (cu && w.shifts.some((s) => s.posto)) {
     /* turnos por posto: as vagas guardadas (1º, 2º…) valem para os turnos do próprio posto */
     const g = w.shifts.map((s, i) => i).filter((i) => w.shifts[i].posto === k);
@@ -4884,13 +4897,12 @@ function shiftCounts(k, w) {
   return w.shifts.map((_, i) => (cu ? Math.max(0, Math.floor(+cu[i]) || 0) : autoShiftCounts(k, w)[i]));
 }
 function setPostShift(k, i, v) {
-  const s = sector(),
-    w = week();
-  s.postShifts = s.postShifts || {};
-  const cur = postShiftsCustom(k) ? shiftCounts(k, w) : autoShiftCounts(k, w);
+  const w = week();
+  const cur = postShiftsCustom(k, w) ? shiftCounts(k, w) : autoShiftCounts(k, w);
   cur[i] = Math.min(30, Math.max(0, Math.floor(+v) || 0));
-  /* turnos por posto: guarda as vagas na ordem dos turnos do próprio posto (1º, 2º…) */
-  s.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => cur[q]) : cur;
+  /* build 265: grava só na semana aberta; turnos por posto: guarda as vagas na ordem dos turnos do próprio posto (1º, 2º…) */
+  w.postShifts = w.postShifts || {};
+  w.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => cur[q]) : cur;
 }
 /* reparte as vagas escolhidas entre as M pessoas do posto (maior resto), mantendo a proporção entre os turnos */
 function scaleCounts(counts, M) {
@@ -5108,7 +5120,7 @@ function applyPostPlan(silent, ext) {
       const pessoas = W0.employees.filter((e) => e.station === k && !foraSemana(e, 0));
       if (!pessoas.length) return true;
       const atual = W0.shifts.map((_, i) => pessoas.filter((e) => e.shift === i).length);
-      if (postShiftsCustom(k)) return scaleCounts(shiftCounts(k, W0), pessoas.length).every((n, i) => n === atual[i]);
+      if (postShiftsCustom(k, W0)) return scaleCounts(shiftCounts(k, W0), pessoas.length).every((n, i) => n === atual[i]);
       const cedo = pessoas.filter((e) => periodIdx(W0, k).cedo.includes(e.shift)).length,
         c = postCfg()[k],
         M = pessoas.length,
@@ -5131,8 +5143,8 @@ function applyPostPlan(silent, ext) {
         cnt = pp ? { cedo: 0, tarde: 0 } : cntG,
         ixA = periodIdx(W0, pp ? k : undefined),
         seg = pp ? (w.shifts.map((s, i) => i).filter((i) => w.shifts[i].posto === k)[1] ?? -1) : 1;
-      const ordena = (lista) => (ancMantida[k] && wi > anc ? ordAnc(lista, postShiftsCustom(k) ? (a) => a.shift : (a) => (ixA.cedo.includes(a.shift) ? 0 : 1)) : lista);
-      if (postShiftsCustom(k)) {
+      const ordena = (lista) => (ancMantida[k] && wi > anc ? ordAnc(lista, postShiftsCustom(k, w) ? (a) => a.shift : (a) => (ixA.cedo.includes(a.shift) ? 0 : 1)) : lista);
+      if (postShiftsCustom(k, w)) {
         const allP = w.employees.filter((e) => e.station === k && !foraSemana(e, wi)).sort((a, b) => a.id - b.id),
           all = ordena(allP.filter((e) => e.fixo === undefined)),
           M = all.length;
@@ -5283,8 +5295,8 @@ function postsPanel() {
   return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno ${{ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana'}. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
   <div class="pp-grid">${cards}</div>
   <p class="helper">Dica: a soma de cada quadro deve ser igual ao número de colaboradoras daquele posto nesta semana. Quem tem restrição de horário fica nos turnos cedo.</p>
-  <div class="pp-acoes"><button class="button outline" id="applyPostsSemana" type="button">Só nesta semana</button><button class="button secondary" id="applyPosts" type="button">⇉ Em todas as semanas</button><button class="button outline" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
-  <p class="helper">Muda o turno de todas as colaboradoras que estão em algum posto; as demais não são alteradas.</p></div>`;
+  <div class="pp-acoes"><span class="rep-rot">Aplicar o rodízio da Semana ${state.selectedWeek + 1}:</span><button class="button outline" id="applyPostsSemana" type="button">Só nesta semana</button><button class="button outline" id="applyPostsProx" type="button" ${state.selectedWeek >= sector().weeks.length - 1 ? 'disabled' : ''}>↪ Nesta e nas próximas</button><button class="button secondary" id="applyPosts" type="button">⇉ Em todas as semanas</button><button class="button link" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
+  <p class="helper">Os números acima valem só para a Semana ${state.selectedWeek + 1}. "Nesta e nas próximas" e "Em todas as semanas" levam esses números junto. Muda o turno de quem está em algum posto; as demais não são alteradas.</p></div>`;
 }
 /* ===== excluir colaboradora (recalcula numeração, rodízio, folgas e PDVs) ===== */
 /* build 261: "Travar cadastro" da semana (caixinha no topo de "Colaboradoras ativas"): ninguém muda nomes, quantidade,
@@ -8418,7 +8430,40 @@ document.addEventListener('click', (event) => {
   if (sun) suggestSundays();
   if (allOff) suggestOffAll();
   if (comp) completarSemanas();
-  if (posts) applyPostPlan(false);
+  /* build 265: "Em todas as semanas" e "Nesta e nas próximas" levam os números da semana aberta junto */
+  const levaPlano = (desde) => {
+    const sec = sector(),
+      wi = state.selectedWeek,
+      base = sec.weeks[wi],
+      plano = Object.fromEntries(postKeys().map((k) => [k, (base.postShifts && base.postShifts[k]) || (sec.postShifts && sec.postShifts[k]) || null]).filter(([, v]) => v));
+    sec.weeks.forEach((x, i) => {
+      if (i < desde || i === wi || x.travada || x.realizada) return;
+      if (Object.keys(plano).length) x.postShifts = clone(plano);
+      else delete x.postShifts;
+    });
+  };
+  if (posts) {
+    levaPlano(0);
+    applyPostPlan(false);
+  }
+  if (event.target.closest('#applyPostsProx')) {
+    const sec = sector(),
+      wi = state.selectedWeek;
+    snapDesfazer();
+    levaPlano(wi);
+    const antes = clone(sec.weeks);
+    const ok = applyPostPlan(true);
+    if (ok === false) {
+      sec.weeks = antes;
+      render();
+      return;
+    }
+    const novas = sec.weeks;
+    sec.weeks = antes.map((x, i) => (i >= wi ? novas[i] : x));
+    if (hasPdv()) sec.weeks.forEach((x, i) => i >= wi && !x.travada && !x.realizada && assignPdvs(x, i, true));
+    render();
+    toast('Rodízio da Semana ' + (wi + 1) + ' aplicado nela e nas próximas. As semanas antes dela não mudaram.', true);
+  }
   /* build 256: rodízio só na semana aberta — calcula o rodízio normal e guarda o resultado só nesta semana; as outras não mudam */
   if (postsSem) {
     const sec = sector(),
@@ -8443,6 +8488,7 @@ document.addEventListener('click', (event) => {
     const sec = sector();
     delete sec.postShifts;
     delete sec.posts;
+    sec.weeks.forEach((x) => delete x.postShifts);
     render();
     toast('Rodízio dos postos voltou ao automático.');
   }
@@ -9797,6 +9843,7 @@ async function excluiPosto(k) {
   const sec = sector();
   if (sec.sundayPostMin) delete sec.sundayPostMin[k];
   if (sec.postShifts) delete sec.postShifts[k];
+  (sec.weeks || []).forEach((x) => x.postShifts && delete x.postShifts[k]);
   if (sec.posts) delete sec.posts[k];
   normalize();
   render();
@@ -9853,7 +9900,7 @@ const ESCOPOS = [
   ['Domingos', 'todas'],
   ['Domingo', 'semana'],
   ['Modelo do rodízio', 'todas'],
-  ['Rodízio de turnos dos postos', 'todas'],
+  ['Rodízio de turnos dos postos', 'semana'],
   ['Usar números de PDV', 'todas'],
   ['PDVs de cada turno', 'semana'],
   ['Postos de', 'todas'],
@@ -10221,21 +10268,25 @@ function moveTurno(k, i, delta) {
   tentaVarias(
     [
       () => {
-        const s = sector();
-        s.postShifts = s.postShifts || {};
-        s.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => novo[q]) : novo;
+        /* build 265: muda os números só desta semana e refaz o rodízio só nela */
+        const s = sector(),
+          wa = s.weeks[wi0];
+        wa.postShifts = wa.postShifts || {};
+        wa.postShifts[k] = w.shifts.some((x) => x.posto) ? w.shifts.map((x, q) => q).filter((q) => w.shifts[q].posto === k).map((q) => novo[q]) : novo;
+        const antesW = clone(s.weeks);
         const r = applyPostPlan(true);
         if (r === false) return { erro: 'não foi possível refazer o rodízio.' };
-        sector().weeks.forEach((x, wi) => {
-          swapRestricted(x);
-          if (hasPdv()) assignPdvs(x, wi, true);
-        });
+        const nova = s.weeks[wi0];
+        s.weeks = antesW;
+        s.weeks[wi0] = nova;
+        swapRestricted(nova);
+        if (hasPdv()) assignPdvs(nova, wi0, true);
         return {};
       },
     ],
     delta > 0
-      ? (POST_NAMES[k] || k) + ': +1 no ' + nome(i) + ' e −1 no ' + nome(j) + '. O rodízio das 4 semanas foi refeito.'
-      : (POST_NAMES[k] || k) + ': −1 no ' + nome(i) + ' e +1 no ' + nome(j) + '. O rodízio das 4 semanas foi refeito.',
+      ? (POST_NAMES[k] || k) + ': +1 no ' + nome(i) + ' e −1 no ' + nome(j) + ' na Semana ' + (wi0 + 1) + '. As outras semanas não mudaram.'
+      : (POST_NAMES[k] || k) + ': −1 no ' + nome(i) + ' e +1 no ' + nome(j) + ' na Semana ' + (wi0 + 1) + '. As outras semanas não mudaram.',
     'não encontrei troca possível.',
   );
 }

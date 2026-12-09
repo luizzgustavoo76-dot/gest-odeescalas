@@ -18,7 +18,7 @@ const n=await A.evaluate(k=>week().employees.filter(e=>e.station===k).length,pos
 await A.fill('#rotationPanel [data-pshift="0"][data-ppost="'+posto+'"]',String(n-1));await A.dispatchEvent('#rotationPanel [data-pshift="0"][data-ppost="'+posto+'"]','change');await A.waitForTimeout(200);
 await A.fill('#rotationPanel [data-pshift="2"][data-ppost="'+posto+'"]','1');await A.dispatchEvent('#rotationPanel [data-pshift="2"][data-ppost="'+posto+'"]','change');await A.waitForTimeout(200);
 await A.fill('#rotationPanel [data-pshift="1"][data-ppost="'+posto+'"]','0');await A.dispatchEvent('#rotationPanel [data-pshift="1"][data-ppost="'+posto+'"]','change');await A.waitForTimeout(200);
-T('valores ficam guardados no setor',await A.evaluate(k=>JSON.stringify(sector().postShifts[k]),posto)===JSON.stringify([n-1,0,1]));
+T('valores ficam guardados na semana aberta (build 265)',await A.evaluate(k=>JSON.stringify(week().postShifts[k]),posto)===JSON.stringify([n-1,0,1]));
 await A.click('#applyPosts');await A.waitForTimeout(400);
 const dist=await A.evaluate(k=>sector().weeks.map(w=>[0,1,2].map(i=>w.employees.filter(e=>e.station===k&&e.shift===i).length).join('/')),posto);
 T('semana 1 respeita as quantidades por turno',dist[0]===(n-1)+'/0/1',dist.join(' | '));
@@ -27,11 +27,11 @@ const quem=await A.evaluate(k=>sector().weeks.map(w=>w.employees.filter(e=>e.sta
 T('quem fica no 3º turno muda a cada semana',new Set(quem).size>1,quem.join(' | '));
 // salvo na nuvem
 await A.waitForTimeout(1800);
-T('escolha salva na nuvem',await A.evaluate(k=>{const r=__db.escalas.find(e=>e.setor===state.selectedSector);return !!(r&&r.dados.postShifts&&r.dados.postShifts[k])},posto));
+T('escolha salva na nuvem',await A.evaluate(k=>{const r=__db.escalas.find(e=>e.setor===state.selectedSector);return !!(r&&r.dados.weeks[state.selectedWeek].postShifts&&r.dados.weeks[state.selectedWeek].postShifts[k])},posto));
 // limpar
 await A.evaluate(()=>document.querySelector('.tab[data-tab=rotation]').click());
 await A.click('#clearPosts');await A.waitForTimeout(200);
-T('limpar volta ao automático',await A.evaluate(()=>!sector().postShifts));
+T('limpar volta ao automático',await A.evaluate(()=>!sector().postShifts&&sector().weeks.every(w=>!w.postShifts)));
 T('sem erros de página',errs.length===0,errs.join(';'));
 // PDV acima do número de operadoras do turno: erro vermelho
 await A.evaluate(()=>{week().pdvCount=Math.max(week().pdvCount,20);render();document.querySelector('.tab[data-tab=rules]').click()});

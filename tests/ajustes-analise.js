@@ -24,8 +24,8 @@ const antes=await A.evaluate(()=>[0,1,2].map(i=>week().employees.filter(e=>e.sta
 await A.evaluate(()=>document.querySelector('#offAnalysis [data-oa="turno"][data-post="caixa"][data-turno="2"][data-dl="1"]').click());await A.waitForTimeout(400);
 const dep=await A.evaluate(()=>[0,1,2].map(i=>week().employees.filter(e=>e.station==='caixa'&&e.shift===i).length));
 T('+1 no turno 3 e −1 em outro turno',dep[2]===antes[2]+1&&dep.reduce((a,x)=>a+x,0)===antes.reduce((a,x)=>a+x,0),antes.join('/')+' → '+dep.join('/'));
-T('o rodízio dos postos guarda a nova divisão',await A.evaluate(d=>JSON.stringify(sector().postShifts.caixa)===JSON.stringify(d),dep));
-T('as outras semanas seguem a mesma divisão',await A.evaluate(d=>sector().weeks.every(w=>JSON.stringify([0,1,2].map(i=>w.employees.filter(e=>e.station==='caixa'&&e.shift===i).length))===JSON.stringify(d)),dep));
+T('o rodízio dos postos guarda a nova divisão',await A.evaluate(d=>JSON.stringify(week().postShifts.caixa)===JSON.stringify(d),dep));
+T('as outras semanas não mudam (build 265: + e − valem só para a semana aberta)',await A.evaluate(d=>sector().weeks.filter((w,i)=>i!==state.selectedWeek).every(w=>JSON.stringify([0,1,2].map(i=>w.employees.filter(e=>e.station==='caixa'&&e.shift===i).length))!==JSON.stringify(d)),dep));
 // cobertura por hora
 T('o ajuste vale também na cobertura por hora (mesmo botão)',await A.evaluate(()=>document.querySelector('#boardBar [data-ajuste]').classList.contains('secondary')));
 T('cobertura por hora tem seletor de posto',await A.evaluate(()=>document.querySelectorAll('#boardBar .chip').length>=2));

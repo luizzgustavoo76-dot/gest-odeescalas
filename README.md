@@ -287,6 +287,14 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 265 — Rodízio de turnos dos postos de cada semana
+- Os números do **Rodízio de turnos dos postos** (quantas de cada posto em cada turno) agora são **da semana aberta** (`semana.postShifts`; etiqueta "só da Semana N"). Semana sem os seus segue os do setor, então nada muda sozinho.
+- Botões no mesmo padrão: **Só nesta semana**, **↪ Nesta e nas próximas** (novo) e **⇉ Em todas as semanas**. Os dois últimos levam os números da semana aberta junto e refazem o rodízio. **Limpar escolha (automático)** limpa em todas as semanas.
+- O **+ / −** do turno na Análise de folgas muda só a semana aberta.
+- O aviso "A Semana N está diferente" também compara o rodízio dos postos; **Igualar** copia os números e refaz o rodízio.
+- Botões do rodízio numa linha (antes ficavam em caixas altas).
+- Teste `tests/rodizio-postos-por-semana.js`.
+
 ## Build 264 — Limite de dias seguidos pelo modelo de cada semana
 - Antes, bastava **uma** semana do setor em 6x1 para o setor inteiro aceitar 7 dias seguidos e o quadro **Dias seguidos de trabalho** sumir da aba Regras. Por isso 6 dias seguidos numa semana em 5x2 não davam erro (caso Maria Luísa: 15 a 20/12).
 - Agora cada semana usa o limite do modelo dela: 5x2 segue a escolha da aba Regras (5, padrão, ou 6); 6x1 fica com 7 (alerta amarelo). A sequência que passa de uma semana para outra usa o maior limite entre as semanas que ela toca (quem sai de uma semana em 6x1 ainda pode chegar a 7). Vale para erros, Corrigir, Recalcular, Completar, feriados e ciclo novo.

@@ -10,7 +10,7 @@ await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill(
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(8);state.selectedWeek=1;render()});
 const tag=(tab,titulo)=>A.evaluate(([tab,titulo])=>{document.querySelector('[data-tab='+tab+']').click();return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const l=[...document.querySelectorAll('[data-panel='+tab+'] label')].find(x=>x.textContent.trim().startsWith(titulo));r(l&&l.querySelector('.escopo')?l.querySelector('.escopo').textContent:null)})))},[tab,titulo]);
 T('PDVs de cada turno: só da Semana 2',(await tag('rules','PDVs de cada turno'))==='só da Semana 2');
-T('Rodízio de turnos dos postos: 4 semanas',(await tag('rotation','Rodízio de turnos dos postos'))==='vale para as 4 semanas');
+T('Rodízio de turnos dos postos: só da semana (build 265)',/^só da Semana \d/.test(await tag('rotation','Rodízio de turnos dos postos')));
 T('Quantidade de turnos: só da semana',(await tag('shifts','Quantidade de turnos'))==='só da Semana 2');
 T('Horário de funcionamento: 4 semanas',(await tag('rules','Horário de funcionamento'))==='vale para as 4 semanas');
 T('Dias seguidos: todos os setores',(await tag('rules','Dias seguidos'))==='vale para todos os setores');
