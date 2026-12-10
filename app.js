@@ -9278,6 +9278,7 @@ function addBars() {
     eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>Entra nas 4 semanas, com folgas, turno${hasPdv() ? ' e PDV' : ''} recalculados.</small>`;
   }
   const sd = document.getElementById('sundaySchedule');
+  if (sd && sd.querySelector('#addSunBar')) infoAddSun(false);
   if (sd && !sd.querySelector('#addSunBar')) {
     const wi = state.selectedWeek,
       w = week(),
@@ -9287,12 +9288,13 @@ function addBars() {
       fixos = w.employees.filter((e) => semDomingo(e) && !foraSemana(e, wi));
     sd.insertAdjacentHTML(
       'beforeend',
-      `<div class="add-bar" id="addSunBar"><label>Colaboradora <select id="addSunSel">${ok.map((x) => `<option value="${x.i}">${escape(x.e.name)}${hasPosts() ? ' · ' + (POST_NAMES[x.e.station] || '') : ''}</option>`).join('') || '<option value="">Nenhuma disponível</option>'}${no.length ? '<optgroup label="Não podem (regras de domingo)">' + no.map((x) => `<option disabled>${escape(x.e.name)} — ${x.r}</option>`).join('') + '</optgroup>' : ''}</select></label>${(turnosDomingo() || []).length > 1 ? `<label>Turno <select id="addSunTurno">${turnosDomingo().map((t, k) => `<option value="${k}">${escape(t.nome)} · ${t.ini}–${t.fim}</option>`).join('')}</select></label>` : ''}<button class="button outline" id="addSunBtn" type="button" ${ok.length ? '' : 'disabled'}>+ Adicionar ao domingo</button>${betaDomTurnos() ? `<button class="button outline" type="button" data-dom-turnos="1">${turnosDomingo() ? 'Turnos deste domingo' : 'Usar vários turnos neste domingo'}</button>` : ''}${(turnosDomingo() || []).length > 1 ? '<button class="button outline" type="button" data-dom-distribui="1">Distribuir nos turnos</button>' : ''}<small>Só colaboradoras já cadastradas, respeitando as regras de domingo.</small></div>${
+      `<div class="add-bar" id="addSunBar"><label>Colaboradora <select id="addSunSel">${ok.map((x) => `<option value="${x.i}">${escape(x.e.name)}${hasPosts() ? ' · ' + (POST_NAMES[x.e.station] || '') : ''}${turnoSemanaTxt(w, x.e)}</option>`).join('') || '<option value="">Nenhuma disponível</option>'}${no.length ? '<optgroup label="Não podem (regras de domingo)">' + no.map((x) => `<option disabled>${escape(x.e.name)} — ${x.r}</option>`).join('') + '</optgroup>' : ''}</select></label>${(turnosDomingo() || []).length > 1 ? `<label>Turno <select id="addSunTurno">${turnosDomingo().map((t, k) => `<option value="${k}">${escape(t.nome)} · ${t.ini}–${t.fim}</option>`).join('')}</select></label>` : ''}<button class="button outline" id="addSunBtn" type="button" ${ok.length ? '' : 'disabled'}>+ Adicionar ao domingo</button>${betaDomTurnos() ? `<button class="button outline" type="button" data-dom-turnos="1">${turnosDomingo() ? 'Turnos deste domingo' : 'Usar vários turnos neste domingo'}</button>` : ''}${(turnosDomingo() || []).length > 1 ? '<button class="button outline" type="button" data-dom-distribui="1">Distribuir nos turnos</button>' : ''}<small id="addSunInfo" class="add-sun-info"></small><small>Só colaboradoras já cadastradas, respeitando as regras de domingo.</small></div>${
         fixos.length
           ? `<p class="dom-fixos">🔒 <b>Domingo é folga fixa</b> (não entram no domingo e o gerador não escala): ${fixos.map((e) => escape(formataNome(e.name)) + (hasPosts() ? ' · ' + escape(POST_NAMES[e.station] || '') : '')).join(', ')}. Para liberar, desmarque "Folga fixa" na linha da pessoa.</p>`
           : ''
       }`,
     );
+    infoAddSun(true);
   }
 }
 /* regras de domingo: nunca dois domingos seguidos, no máximo 2 domingos trabalhados no mês (2 de folga), restrita não vai além das 18h */
@@ -9322,6 +9324,36 @@ function sundayEligible(i) {
   if (e.restricted && sundayPlan(w, e).en > 1080) return 'restrição: domingo termina após as 18h';
   return '';
 }
+/* ===== build 267: no "Adicionar ao domingo", o turno da pessoa na semana (com horário) e o horário que ela faria no domingo ===== */
+function turnoSemanaTxt(w, e) {
+  const t = e && w.shifts[e.shift];
+  return t ? ' · ' + t.name + ' ' + t.start + '–' + t.end : '';
+}
+function infoAddSun(escolheTurno) {
+  const sel = document.getElementById('addSunSel'),
+    info = document.getElementById('addSunInfo');
+  if (!sel || !info) return;
+  const w = week(),
+    e = sel.value !== '' ? w.employees[+sel.value] : null;
+  if (!e) {
+    info.textContent = '';
+    return;
+  }
+  const dt = turnosDomingo(w),
+    tSel = document.getElementById('addSunTurno');
+  if (dt && dt.length) {
+    if (escolheTurno && tSel) tSel.value = String(turnoDomDe(e.name, w));
+    const t = dt[tSel ? +tSel.value : turnoDomDe(e.name, w)] || dt[0];
+    info.innerHTML = '<b>No domingo:</b> ' + escape(t.nome) + ' ' + t.ini + '–' + t.fim + (tSel ? ' (dá para trocar no "Turno")' : '');
+  } else {
+    const p = sundayPlan(w, e);
+    info.innerHTML = '<b>No domingo:</b> ' + time(p.st) + '–' + time(p.en) + (p.brk ? ' · almoço ' + time(p.brk[0]) + '–' + time(p.brk[1]) : '') + ' (horário do domingo)';
+  }
+}
+document.addEventListener('change', (ev) => {
+  if (ev.target && ev.target.id === 'addSunSel') infoAddSun(true);
+  else if (ev.target && ev.target.id === 'addSunTurno') infoAddSun(false);
+});
 /* ===== build 266: tirar ou pôr alguém no domingo pergunta o que fazer com as folgas =====
    'dela'   → acerta só as folgas dessa pessoa na semana (padrão);
    'manual' → não mexe em folga nenhuma (você ajusta à mão; os erros aparecem se faltar/sobrar folga);

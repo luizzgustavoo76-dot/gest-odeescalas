@@ -287,6 +287,11 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 267 — Adicionar ao domingo mostra o turno da pessoa
+- Na lista "Colaboradora" do **Adicionar ao domingo**, cada pessoa mostra o posto e o **turno da semana com horário** (ex.: "Agenor · Pacote · 1º turno 07:00–17:24").
+- Ao lado aparece **"No domingo: …"** com o horário que ela faria: o horário único do domingo, ou, com vários turnos, o turno lembrado dela (já escolhido no "Turno"; trocar o turno atualiza o horário).
+- Teste `tests/domingo-adicionar-turno.js`.
+
 ## Build 266 — Tirar ou pôr alguém no domingo pergunta o que fazer com as folgas
 - Ao desmarcar/marcar o domingo de alguém (chip "Dom" na escala ou "Remover" na escala de domingo), aparece um balão: **Ajustar só as folgas dela(e)** (padrão: tira ou põe 1 folga só dessa pessoa, mantendo a folga fixa e escolhendo o dia em que o posto dela tem mais gente; se passar do limite de dias seguidos, mexe só nas folgas dela), **Não mexer: eu ajusto à mão** (os erros mostram o que falta) ou **Recalcular as folgas de todo mundo** (como era antes). Cancelar não muda nada.
 - Antes, tirar alguém do domingo recalculava as folgas da semana de todo mundo.
