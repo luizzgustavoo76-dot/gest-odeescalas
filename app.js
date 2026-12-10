@@ -9322,58 +9322,117 @@ function sundayEligible(i) {
   if (e.restricted && sundayPlan(w, e).en > 1080) return 'restrição: domingo termina após as 18h';
   return '';
 }
-function addSundayWorker(i) {
-  const w = week(),
+/* ===== build 266: tirar ou pôr alguém no domingo pergunta o que fazer com as folgas =====
+   'dela'   → acerta só as folgas dessa pessoa na semana (padrão);
+   'manual' → não mexe em folga nenhuma (você ajusta à mão; os erros aparecem se faltar/sobrar folga);
+   'todos'  → recalcula as folgas da semana de todo mundo (como era antes). */
+async function modoFolgasDomingo(nome, entra) {
+  return askEscolha(
+    (entra ? nome + ' vai trabalhar no domingo' : nome + ' sai do domingo (vira folga)') +
+      ' da Semana ' + (state.selectedWeek + 1) + '. E as folgas da semana?',
+    [
+      ['dela', 'Ajustar só as folgas ' + (entra ? 'dele(a)' : 'dela(e)')],
+      ['manual', 'Não mexer: eu ajusto à mão'],
+      ['todos', 'Recalcular as folgas de todo mundo'],
+    ],
+  );
+}
+/* acerta só a quantidade de folgas de UMA pessoa na semana, sem mexer nas outras.
+   Folga fixa fica; sai a folga do dia em que o posto dela tem mais gente de folga; entra no dia com mais gente trabalhando. */
+function acertaFolgasDe(w, wi, e) {
+  if (!e || ausSemana(e, wi)) return;
+  const dias = DAYS.filter((d) => d[0] !== 'domingo').map((d) => d[0]),
+    ord = (k) => DAYS.findIndex((d) => d[0] === k),
+    fixa = (e.folgaFixa || []).filter((d) => d !== 'domingo'),
+    need = offLimit(e, w.model, wi),
+    outrosFolga = (d) => w.employees.filter((o) => o !== e && o.station === e.station && o.offDays.includes(d)).length;
+  let ok = e.offDays.filter((d) => d !== 'domingo' && !closedDay(d, wi));
+  while (ok.length > need) {
+    const tira = ok.filter((d) => !fixa.includes(d)).sort((x, y) => outrosFolga(y) - outrosFolga(x) || ord(y) - ord(x))[0];
+    if (!tira) break;
+    ok = ok.filter((d) => d !== tira);
+  }
+  while (ok.length < need) {
+    const cand = dias.filter((d) => !ok.includes(d) && !closedDay(d, wi) && !ausente(e, d, wi));
+    if (!cand.length) break;
+    const custo = (d) =>
+      w.employees.filter((o) => o !== e && o.station === e.station && o.shift === e.shift && o.offDays.includes(d)).length * 10 +
+      outrosFolga(d) * 3 +
+      (evitaDia(e.station, d, w) ? 5 : 0) +
+      (noSameOff().includes(e.station) && w.employees.some((o) => o !== e && o.station === e.station && o.offDays.includes(d)) ? 50 : 0) +
+      folgaColada(w, wi, e, d, ok) * 8;
+    cand.sort((x, y) => custo(x) - custo(y) || ord(x) - ord(y));
+    ok.push(cand[0]);
+  }
+  e.offDays = ok.sort((x, y) => ord(x) - ord(y));
+}
+function aplicaModoFolgas(w, i, modo) {
+  const e = w.employees[i],
+    wi = state.selectedWeek;
+  if (modo === 'todos') {
+    balanceOffs(w, true);
+    return 'Folgas da semana de todo mundo recalculadas.';
+  }
+  if (modo === 'manual') return 'Folgas não mexidas: ajuste à mão (veja os erros da semana).';
+  const antes = e.offDays.slice();
+  acertaFolgasDe(w, wi, e);
+  corrigirSequencia(i, wi); /* se passar do limite de dias seguidos, mexe só nas folgas dela */
+  const depois = sector().weeks[wi].employees[i].offDays;
+  const ab = (l) => l.map((d) => d.slice(0, 3)).join(', ') || 'nenhuma';
+  return 'Só as folgas de ' + e.name + ' mudaram' + (antes.join() !== depois.join() ? ' (' + ab(antes) + ' → ' + ab(depois) + ')' : ' (nada a mudar)') + '; as outras pessoas não mudaram.';
+}
+function guardaDesfazer() {
+  const sel = state.selectedSector;
+  state.undo = {
+    ...(state.undo || {}),
+    [sel]: {
+      at: new Date().toISOString(),
+      weeks: clone(sector().weeks),
+      roster: clone((state.roster && state.roster[sel]) || []),
+    },
+  };
+}
+async function addSundayWorker(i, modo) {
+  let w = week();
+  const
     r = sundayEligible(i);
   if (r) {
     toast('Não pode: ' + r + '.');
+    render();
     return;
   }
-  const sel = state.selectedSector;
-  state.undo = {
-    ...(state.undo || {}),
-    [sel]: {
-      at: new Date().toISOString(),
-      weeks: clone(sector().weeks),
-      roster: clone((state.roster && state.roster[sel]) || []),
-    },
-  };
+  modo = modo || (await modoFolgasDomingo(w.employees[i].name, true));
+  if (!modo) return render();
+  w = week(); /* a tela pode ter sido redesenhada enquanto o balão estava aberto */
+  guardaDesfazer();
   w.employees[i].sundayWork = true;
-  balanceOffs(w, true);
-  state.notice =
-    w.employees[i].name +
-    ' foi escalada no domingo da Semana ' +
-    (state.selectedWeek + 1) +
-    '. Folgas da semana recalculadas. Você pode desfazer em "Gerar".';
+  const msg = aplicaModoFolgas(w, i, modo);
+  state.notice = w.employees[i].name + ' foi escalada no domingo da Semana ' + (state.selectedWeek + 1) + '. ' + msg + ' Você pode desfazer em "Gerar".';
   render();
-  toast(w.employees[i].name + ' adicionada ao domingo.', true);
+  toast(w.employees[i].name + ' adicionada ao domingo. ' + msg, true);
 }
-/* tira a colaboradora do domingo da semana aberta: o domingo vira folga e as folgas da semana são recalculadas */
-function removeSundayWorker(i) {
-  const w = week(),
+/* tira a colaboradora do domingo da semana aberta: o domingo vira folga e as folgas são acertadas do jeito escolhido */
+async function removeSundayWorker(i, modo) {
+  let w = week(),
     e = w.employees[i];
   if (!e || !e.sundayWork) return;
-  const sel = state.selectedSector;
-  state.undo = {
-    ...(state.undo || {}),
-    [sel]: {
-      at: new Date().toISOString(),
-      weeks: clone(sector().weeks),
-      roster: clone((state.roster && state.roster[sel]) || []),
-    },
-  };
+  modo = modo || (await modoFolgasDomingo(e.name, false));
+  if (!modo) return render();
+  w = week(); /* a tela pode ter sido redesenhada enquanto o balão estava aberto */
+  e = w.employees[i];
+  if (!e || !e.sundayWork) return render();
+  guardaDesfazer();
   e.sundayWork = false;
-  balanceOffs(w, true);
+  const msg = aplicaModoFolgas(w, i, modo);
   const resta = sundayWorkers(),
     min = sundayMin() || 0,
     semPosto = hasPosts() ? sundayPosts().filter((p) => resta.filter((x) => x.station === p).length < sundayPostMin(p)) : [],
     falta = resta.length < min || semPosto.length;
-  state.notice =
-    e.name + ' saiu do domingo da Semana ' + (state.selectedWeek + 1) + '. Folgas da semana recalculadas. Você pode desfazer em "Gerar".';
+  state.notice = e.name + ' saiu do domingo da Semana ' + (state.selectedWeek + 1) + '. ' + msg + ' Você pode desfazer em "Gerar".';
   render();
   toast(
     e.name +
-      ' removida do domingo.' +
+      ' removida do domingo. ' + msg +
       (falta
         ? ' Atenção: o domingo ficou abaixo do mínimo' +
           (semPosto.length ? ' em ' + semPosto.map((p) => POST_NAMES[p]).join(', ') : ' (' + resta.length + ' de ' + min + ')') +

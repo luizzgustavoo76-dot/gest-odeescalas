@@ -37,7 +37,9 @@ await A.evaluate((n)=>{const s=document.querySelector('#sundaySchedule select[da
 const pl=await A.evaluate((n)=>{const e=week().employees.find(x=>x.name===n);const t=week().domTurnos[1];return [sundayPlan(week(),e).st===mins(t.ini),turnoDomDe(n)]},n2);
 T('trocar o turno muda entrada/saída da pessoa',pl[0]&&pl[1]===1,JSON.stringify(pl));
 T('painel do domingo tem o botão dos turnos deste domingo',await A.evaluate(()=>!!document.querySelector('#sundaySchedule [data-dom-turnos]')));
-const add=await A.evaluate(()=>{const s=document.getElementById('addSunSel'),t=document.getElementById('addSunTurno');if(!s||!t)return 'sem seletor';const i=+s.value;const n=week().employees[i].name;t.value='1';document.getElementById('addSunBtn').click();return [week().employees[i].sundayWork,turnoDomDe(n)].join()});
+const addI=await A.evaluate(()=>{const s=document.getElementById('addSunSel'),t=document.getElementById('addSunTurno');if(!s||!t)return -1;const i=+s.value;t.value='1';document.getElementById('addSunBtn').click();return i});
+await A.waitForTimeout(200);if(await A.$('.ask-escolha [data-e="dela"]'))await A.click('.ask-escolha [data-e="dela"]');await A.waitForTimeout(200);
+const add=addI<0?'sem seletor':await A.evaluate(i=>{const n=week().employees[i].name;return [week().employees[i].sundayWork,turnoDomDe(n)].join()},addI);
 T('adicionar ao domingo já escolhendo o turno',add==='true,1',add);
 T('turno fica lembrado no próximo domingo',await A.evaluate((n)=>{state.selectedWeek=2;render();const r=turnoDomDe(n)===1;state.selectedWeek=1;render();return r},n2));
 T('versão antiga (turnos no setor) passa para cada semana',await A.evaluate(()=>{const s=sector();const bk=s.weeks.map(w=>w.domTurnos);s.weeks.forEach(w=>delete w.domTurnos);s.domTurnos=[{nome:'X',ini:'08:00',fim:'12:00',alm:''}];const ok=turnosDomingo()[0].nome==='X'&&!s.domTurnos&&s.weeks.every(w=>w.domTurnos&&w.domTurnos[0].nome==='X');s.weeks.forEach((w,i)=>w.domTurnos=bk[i]);render();return ok}));

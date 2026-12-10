@@ -9,9 +9,9 @@ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{setActive(12);week().employees.forEach(e=>{e.sundayWork=false});render()});
 T('chip de domingo (folga) é clicável',await A.evaluate(()=>!!document.querySelector('[data-sun-toggle="0"]')&&!document.querySelector('[data-sun-toggle="0"]').disabled));
-await A.click('[data-ei="0"] .off-chip.dom input',{force:true});await A.waitForTimeout(300);
+await A.click('[data-ei="0"] .off-chip.dom input',{force:true});await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="dela"]');await A.waitForTimeout(300);
 T('desmarcar a folga do domingo → trabalha',await A.evaluate(()=>week().employees[0].sundayWork===true&&/trabalha/.test(document.querySelector('[data-ei="0"] .off-chip.dom').textContent)));
-await A.click('[data-ei="0"] .off-chip.dom input',{force:true});await A.waitForTimeout(300);
+await A.click('[data-ei="0"] .off-chip.dom input',{force:true});await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="dela"]');await A.waitForTimeout(300);
 T('marcar de novo → folga',await A.evaluate(()=>week().employees[0].sundayWork===false));
 // regra: quem trabalhou o domingo anterior não pode
 await A.evaluate(()=>{const ws=sector().weeks;ws[1].employees[0].sundayWork=true;render()});

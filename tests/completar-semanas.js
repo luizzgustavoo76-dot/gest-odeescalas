@@ -47,7 +47,7 @@ T('sem domingos seguidos nem alertas de erro',!r2.seguidos&&r2.erros.length===0,
 await A.evaluate(()=>{state.selectedWeek=0;render();document.getElementById('toast').hidden=true;toastErroEm=0});
 const antesD=await A.evaluate(()=>({n:sundayWorkers().length,bt:document.querySelectorAll('#sundaySchedule [data-sun-rem]').length,nome:sundayWorkers().filter(e=>e.station==='caixa').pop().name}));
 T('escala de domingo tem um botão Remover por colaboradora',antesD.bt===antesD.n&&antesD.n>0,antesD.bt+'/'+antesD.n);
-await A.evaluate((nome)=>{const i=week().employees.findIndex(e=>e.name===nome);document.querySelector('#sundaySchedule [data-sun-rem="'+i+'"]').click()},antesD.nome);await A.waitForTimeout(200);
+await A.evaluate((nome)=>{const i=week().employees.findIndex(e=>e.name===nome);document.querySelector('#sundaySchedule [data-sun-rem="'+i+'"]').click()},antesD.nome);await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="dela"]');await A.waitForTimeout(200);
 const depD=await A.evaluate((nome)=>{const e=week().employees.find(x=>x.name===nome);return {n:sundayWorkers().length,dom:e.sundayWork,offs:e.offDays.length,need:week().model==='6x1'?0:1,t:document.getElementById('toast').textContent,linhas:document.querySelectorAll('#sundaySchedule tbody tr').length}},antesD.nome);
 T('Remover tira a pessoa do domingo e refaz as folgas dela',depD.n===antesD.n-1&&!depD.dom&&depD.offs===depD.need&&depD.linhas===depD.n,JSON.stringify(depD));
 T('aviso de removida aparece',/removida do domingo/.test(depD.t),depD.t.slice(0,90));
