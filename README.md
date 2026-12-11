@@ -287,6 +287,10 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 268 — Imprimir todos os setores numa folha
+- Em **★ Todos os setores (visão geral)**, botão **🖨 Imprimir todos numa folha**: a semana escolhida nas abas, com todos os setores numa folha A4 deitada (setores em 2 colunas). Cada pessoa com o turno da semana e os dias (✓ trabalha, F folga, Fér férias/atestado, — loja fechada), e embaixo de cada setor quantos trabalham por dia. Com o tamanho atual da loja (55 pessoas) cabe numa folha.
+- Teste `tests/visao-geral-imprimir.js`.
+
 ## Build 267 — Adicionar ao domingo mostra o turno da pessoa
 - Na lista "Colaboradora" do **Adicionar ao domingo**, cada pessoa mostra o posto e o **turno da semana com horário** (ex.: "Agenor · Pacote · 1º turno 07:00–17:24").
 - Ao lado aparece **"No domingo: …"** com o horário que ela faria: o horário único do domingo, ou, com vários turnos, o turno lembrado dela (já escolhido no "Turno"; trocar o turno atualiza o horário).

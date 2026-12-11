@@ -62,6 +62,64 @@
       <details><summary>Análise individual do ciclo (4 semanas)</summary><div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th><th>Dom. trab.</th><th>Dom. folga</th><th>Folgas</th><th>Dias</th><th>Horas</th></tr></thead><tbody>${r.ciclo}</tbody></table></div></details></section>`;
   }
 
+  /* build 268: imprimir a semana de todos os setores numa folha só (A4 deitada, setores em 2 colunas) */
+  function folhaSetor(k) {
+    return como(k, () => {
+      sector();
+      const w = week(),
+        wi = state.selectedWeek,
+        dias = DAYS.map((d) => d[0]),
+        emps = [...w.employees].filter((e) => e.name && !foraSemana(e, wi)).sort((a, b) => a.shift - b.shift || a.name.localeCompare(b.name, 'pt-BR'));
+      const cel = (e, d) => {
+        if (closedDay(d, wi)) return '<td class="f-fe">—</td>';
+        if (ausente(e, d, wi)) return '<td class="f-au">Fér</td>';
+        const trab = d === 'domingo' ? e.sundayWork : !e.offDays.includes(d);
+        return trab ? '<td>✓</td>' : '<td class="f-fo">F</td>';
+      };
+      const linhas = emps
+        .map((e) => {
+          const s = w.shifts[e.shift] || {};
+          return `<tr><td class="f-n">${esc(formataNome ? formataNome(e.name) : e.name)}</td><td class="f-t">${esc((s.name || '').replace(' turno', 'º').replace('ºº', 'º'))} ${s.start || ''}–${s.end || ''}</td>${dias.map((d) => cel(e, d)).join('')}</tr>`;
+        })
+        .join('');
+      const tot = dias.map((d) => (closedDay(d, wi) ? '—' : emps.filter((e) => !ausente(e, d, wi) && (d === 'domingo' ? e.sundayWork : !e.offDays.includes(d))).length));
+      return `<section class="f-set"><h2>${esc(SECTORS[k])} <small>${emps.length} pessoas · ${w.model}</small></h2><table><thead><tr><th class="f-n">Nome</th><th class="f-t">Turno</th>${DAYS.map((d) => `<th>${d[1].replace('.', '')}<br>${short(date(d[0], wi)).slice(0, 5)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody><tfoot><tr><td colspan="2">Trabalhando</td>${tot.map((n) => `<td>${n}</td>`).join('')}</tr></tfoot></table></section>`;
+    }) || '';
+  }
+  async function imprimeTodos() {
+    const ks = Object.keys(SECTORS),
+      wi = semana === null ? state.selectedWeek : semana,
+      orig = state.selectedWeek;
+    state.selectedWeek = wi;
+    let logo = '';
+    try {
+      logo = typeof logoWebData === 'function' ? await logoWebData() : '';
+    } catch (e) {}
+    const corpo = ks.map(folhaSetor).join('');
+    const tit = 'Escala de todos os setores · Semana ' + (wi + 1) + ' (' + range(wi) + ')';
+    state.selectedWeek = orig;
+    const css = `@page{size:A4 landscape;margin:7mm}*{box-sizing:border-box}body{margin:0;font:7.6pt/1.2 Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.f-top{display:flex;align-items:center;gap:10px;border-bottom:2px solid #173766;padding-bottom:4px;margin-bottom:5px}.f-top img{height:26px}.f-top h1{font-size:12pt;margin:0;color:#173766}.f-top p{margin:0;color:#555}
+.f-cols{column-count:2;column-gap:7mm}.f-set{break-inside:avoid;margin:0 0 5px}.f-set h2{font-size:9pt;margin:0 0 2px;color:#173766}.f-set h2 small{font-weight:400;color:#666;font-size:7pt}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #c9d2e0;padding:1px 2px;text-align:center;white-space:nowrap;overflow:hidden}th{background:#eef2f8;color:#173766;font-size:6.8pt}
+.f-n{width:31%;text-align:left}.f-t{width:21%;text-align:left;font-size:6.8pt}td.f-fo{background:#fde68a;font-weight:700}td.f-au{background:#e0e7ff}td.f-fe{background:#f3f4f6;color:#999}tfoot td{font-weight:700;background:#f8fafc}
+.f-leg{margin-top:3px;font-size:6.8pt;color:#555}`;
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><style>${css}</style></head><body><div class="f-top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>${esc(tit)}</h1><p>Impresso em ${new Date().toLocaleString('pt-BR')}</p></div></div><div class="f-cols">${corpo}</div><p class="f-leg">✓ trabalha · <b>F</b> folga · Fér férias/atestado · — loja fechada. Horário = turno da semana (o domingo tem o horário do domingo).</p></body></html>`;
+    window.__ultimaImpressao = html;
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    f.contentDocument.open();
+    f.contentDocument.write(html);
+    f.contentDocument.close();
+    setTimeout(() => {
+      try {
+        f.contentWindow.focus();
+        f.contentWindow.print();
+      } catch (e) {}
+      setTimeout(() => f.remove(), 60000);
+    }, 400);
+  }
   function fecha() {
     const x = document.getElementById('vgOv');
     if (x) x.remove();
@@ -75,11 +133,12 @@
     const el = document.createElement('div');
     el.id = 'vgOv';
     el.className = 'afd-ov vg-ov';
-    el.innerHTML = `<div class="afd-box vg-box" role="dialog" aria-label="Todos os setores"><div class="afd-top"><h3>Todos os setores</h3><button type="button" class="button outline" id="vgFecha">Fechar</button></div><div class="period-tabs vg-tabs">${tabs}</div>${ks.map(bloco).join('')}</div>`;
+    el.innerHTML = `<div class="afd-box vg-box" role="dialog" aria-label="Todos os setores"><div class="afd-top"><h3>Todos os setores</h3><button type="button" class="button outline" id="vgImprime" title="A semana escolhida, com todos os setores, numa folha A4 deitada">🖨 Imprimir todos numa folha</button><button type="button" class="button outline" id="vgFecha">Fechar</button></div><div class="period-tabs vg-tabs">${tabs}</div>${ks.map(bloco).join('')}</div>`;
     document.body.appendChild(el);
     el.addEventListener('click', (ev) => {
       const t = ev.target;
       if (t === el || t.id === 'vgFecha') return fecha();
+      if (t.closest && t.closest('#vgImprime')) return imprimeTodos();
       const s = t.closest && t.closest('[data-vg-sem]');
       if (s) {
         semana = +s.dataset.vgSem;
@@ -107,5 +166,5 @@
     },
     true,
   );
-  window.visaoGeral = { abre, fecha };
+  window.visaoGeral = { abre, fecha, imprimeTodos };
 })();
