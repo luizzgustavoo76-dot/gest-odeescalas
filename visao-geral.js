@@ -99,29 +99,16 @@
     const ini = date('segunda', wi),
       fim = date('sábado', wi);
     state.selectedWeek = orig;
-    /* divide os setores em 2 colunas com quantidade de linhas parecida (na ordem do menu) */
-    const total = blocos.reduce((t, b) => t + b.n + 1, 0);
-    let acc = 0,
-      corte = blocos.length;
-    for (let x = 0; x < blocos.length; x++) {
-      if (acc + (blocos[x].n + 1) / 2 >= total / 2) {
-        corte = x + (acc + blocos[x].n + 1 - total / 2 < total / 2 - acc ? 1 : 0);
-        break;
-      }
-      acc += blocos[x].n + 1;
-    }
-    corte = Math.max(1, Math.min(blocos.length, corte));
-    const linhasMax = Math.max(blocos.slice(0, corte).reduce((t, b) => t + b.n + 1, 0), blocos.slice(corte).reduce((t, b) => t + b.n + 1, 0)),
-      r = Math.max(3.6, Math.min(7, 158 / Math.max(1, linhasMax))),
-      f = Math.max(6.2, Math.min(9, r * 1.55));
+    /* build 270: uma coluna só, na largura da folha, um setor embaixo do outro; se não couber, continua na folha seguinte
+       (o cabeçalho da tabela se repete e a faixa do setor não fica sozinha no fim da folha) */
     const tab = (lista) =>
-      `<table><thead><tr><th>Colaboradora</th><th>Posto</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Folgas com data (seg. a sáb.)</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
+      `<table><thead><tr><th style="width:24%">Colaboradora</th><th style="width:11%">Posto</th><th style="width:7%">Entrada</th><th style="width:11%">Almoço</th><th style="width:7%">Saída</th><th>Folgas com data (seg. a sáb.)</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
     const head = (base.match(/<head>[\s\S]*?<\/head>/) || [''])[0].replace(/<title>[\s\S]*?<\/title>/, '<title>Escala semanal · Todos os setores</title>'),
       ti = base.indexOf('<div class="top">'),
       tf = ti < 0 ? -1 : base.indexOf('<div class="title"', ti),
       topo = ti >= 0 && tf > ti ? base.slice(ti, tf) : '<div class="top"></div>';
-    const extra = `<style>.page.todos{--f:${f.toFixed(2)}pt;--r:${r.toFixed(2)}mm}.todos .cols{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}.todos td,.todos th{padding:0 1.6mm}.todos th{height:5.5mm}.todos .pc{font-size:calc(var(--f)*.68);padding:.25mm 0}.todos .title{margin:2mm 0 2mm}</style>`;
-    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div><div class="cols">${tab(blocos.slice(0, corte))}${tab(blocos.slice(corte))}</div><div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span>Horários do turno da semana.</span></div></section></body></html>`;
+    const extra = `<style>.page.todos{--f:10pt;--r:6.6mm}.todos thead{display:table-header-group}.todos tr{break-inside:avoid;page-break-inside:avoid}.todos tr.grp{break-after:avoid;page-break-after:avoid}.todos tr.grp td{font-size:9pt;padding:1.4mm 2mm}.todos .pc{font-size:calc(var(--f)*.7);padding:.5mm 0}.todos .title{margin:3mm 0 3mm}</style>`;
+    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span>Horários do turno da semana.</span></div></section></body></html>`;
     window.__ultimaImpressao = html;
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -150,7 +137,7 @@
     const el = document.createElement('div');
     el.id = 'vgOv';
     el.className = 'afd-ov vg-ov';
-    el.innerHTML = `<div class="afd-box vg-box" role="dialog" aria-label="Todos os setores"><div class="afd-top"><h3>Todos os setores</h3><button type="button" class="button outline" id="vgImprime" title="A semana escolhida, com todos os setores, numa folha A4 deitada">🖨 Imprimir todos numa folha</button><button type="button" class="button outline" id="vgFecha">Fechar</button></div><div class="period-tabs vg-tabs">${tabs}</div>${ks.map(bloco).join('')}</div>`;
+    el.innerHTML = `<div class="afd-box vg-box" role="dialog" aria-label="Todos os setores"><div class="afd-top"><h3>Todos os setores</h3><button type="button" class="button outline" id="vgImprime" title="A semana escolhida, com todos os setores, em folha A4 deitada, um setor embaixo do outro">🖨 Imprimir todos os setores</button><button type="button" class="button outline" id="vgFecha">Fechar</button></div><div class="period-tabs vg-tabs">${tabs}</div>${ks.map(bloco).join('')}</div>`;
     document.body.appendChild(el);
     el.addEventListener('click', (ev) => {
       const t = ev.target;

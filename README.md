@@ -287,6 +287,11 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 270 — Imprimir todos os setores em uma coluna
+
+- Na visão geral (Todos os setores), a impressão agora usa uma coluna só, na largura da folha, com um setor embaixo do outro, no mesmo tamanho de letra da Escala semanal.
+- Se não couber, continua na folha seguinte: o cabeçalho da tabela se repete e a faixa do setor não fica sozinha no fim da folha.
+
 ## Build 269 — "Imprimir todos numa folha" no padrão da Escala semanal
 - A folha de todos os setores agora usa o mesmo visual da impressão da Escala semanal: cabeçalho com a logo e a linha amarela, título "Escala semanal · Todos os setores" com as datas, faixa azul por setor, colunas Colaboradora, Posto, Entrada, Almoço, Saída e as **folgas com data** (mesmas cores e legenda).
 - **Sem o domingo** (segunda a sábado). Setores em 2 colunas, com o tamanho da letra ajustado para caber numa folha.
