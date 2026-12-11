@@ -660,7 +660,7 @@ function roster() {
 }
 /* ===== férias, atestados e afastamentos: ficam na ficha da pessoa (roster), por data, e valem em todas as semanas ===== */
 const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastamento' };
+const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastamento', saiu: 'Saiu da escala' };
 function ausente(e, key, wi = state.selectedWeek) {
   const w = sector().weeks && sector().weeks[wi];
   if (!w) return null;
@@ -2690,7 +2690,7 @@ function ausBox(i) {
         l
           .map(
             (x, k) =>
-              `<li><b>${AUS_TIPOS[x.tipo] || 'Afastamento'}</b> ${brData(x.de)} a ${brData(x.ate)} <button type="button" class="remove-btn" data-aus-del="${i}" data-k="${k}">Remover</button></li>`,
+              `<li><b>${AUS_TIPOS[x.tipo] || 'Afastamento'}</b> ${brData(x.de)} ${x.ate >= '9999' ? 'em diante' : 'a ' + brData(x.ate)} <button type="button" class="remove-btn" data-aus-del="${i}" data-k="${k}">Remover</button></li>`,
           )
           .join('') +
         '</ul>'
@@ -5319,6 +5319,58 @@ function alertaTravada(semanas, acao) {
     cancela = ov && ov.querySelector('[data-e=""]');
   if (cancela) cancela.remove(); /* aviso: só "Entendi" */
 }
+/* build 271: excluir com semana travada → marca "Saiu da escala" só nas semanas destravadas (as travadas não mudam).
+   Nessas semanas ela some da escala, dos domingos, das folgas e dos PDVs; o histórico das travadas continua. */
+async function tiraDasDestravadas(i, livres, travadas) {
+  const sel = state.selectedSector,
+    weeks = sector().weeks,
+    r = roster()[i],
+    e = weeks[livres[0]].employees[i];
+  if (!r || !e) return;
+  const name = e.name,
+    lst = (a) => (a.length === 1 ? 'Semana ' + a[0] : 'Semanas ' + a.join(', ')),
+    da = (a) => (a.length === 1 ? 'da ' : 'das ') + lst(a),
+    na = (a) => (a.length === 1 ? 'na ' : 'nas ') + lst(a),
+    sl = livres.map((x) => x + 1),
+    ultimaLivre = livres[livres.length - 1] === weeks.length - 1;
+  const v = await askEscolha(
+    '🔒 ' + (travadas.length === 1 ? 'A ' : 'As ') + lst(travadas) + (travadas.length === 1 ? ' está travada.' : ' estão travadas.') +
+      '\n\nPosso tirar ' + name + ' só ' + da(sl) + '. Nas semanas travadas ela continua como está.' +
+      (ultimaLivre ? '' : '\n\nSe ela saiu de vez, destrave também as semanas seguintes para tirar dela lá.') +
+      '\n\nAs folgas' + (hasPdv() ? ' e os PDVs' : '') + ' dessa' + (sl.length === 1 ? '' : 's') + ' semana' + (sl.length === 1 ? '' : 's') + ' são recalculad' + (hasPdv() ? 'o' : 'a') + 's. Dá para desfazer na aba Gerar.',
+    [['so', 'Tirar só ' + da(sl)]],
+  );
+  if (v !== 'so') return;
+  state.undo = { ...(state.undo || {}), [sel]: { at: new Date().toISOString(), weeks: clone(weeks), roster: clone((state.roster && state.roster[sel]) || []) } };
+  r.aus = r.aus || [];
+  /* um período por grupo de semanas seguidas; se vai até a última semana, fica "Saiu" dali pra frente */
+  let ini = null;
+  livres.forEach((wi, n) => {
+    if (ini === null) ini = wi;
+    const fimGrupo = n === livres.length - 1 || livres[n + 1] !== wi + 1;
+    if (!fimGrupo) return;
+    const de = ymd(date('domingo', ini)),
+      ate = wi === weeks.length - 1 ? '9999-12-31' : ymd(date('sábado', wi));
+    r.aus = r.aus.filter((x) => x.de < de || x.ate > ate);
+    r.aus.push({ tipo: 'saiu', de, ate });
+    ini = null;
+  });
+  r.aus.sort((a, b) => (a.de < b.de ? -1 : 1));
+  livres.forEach((wi) => {
+    const w = weeks[wi];
+    normalizeWeek(w);
+    const p = w.employees[i];
+    if (p) {
+      p.sundayWork = false;
+      p.offDays = [];
+    }
+    balanceOffs(w, true);
+    if (hasPdv()) assignPdvs(w, wi);
+  });
+  state.notice = name + ' saiu da escala ' + na(sl) + '. ' + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
+  render();
+  toast(name + ' tirada ' + da(sl) + '. Dá para desfazer na aba Gerar.', true);
+}
 async function removeEmployee(i) {
   const sel = state.selectedSector,
     weeks = sector().weeks;
@@ -5327,7 +5379,12 @@ async function removeEmployee(i) {
   if (!w0.employees[i]) return;
   {
     const tv = weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
-    if (tv.length) return alertaTravada(tv, 'excluir a colaboradora');
+    if (tv.length) {
+      /* build 271: com semana travada, dá para tirar a pessoa só das semanas destravadas; as travadas ficam como estão */
+      const livres = weeks.map((w, wi) => (!w.travada && w.employees[i] ? wi : -1)).filter((x) => x >= 0);
+      if (!livres.length) return alertaTravada(tv, 'excluir a colaboradora');
+      return tiraDasDestravadas(i, livres, tv);
+    }
     const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
     if (tr.length) return toast('🔒 Cadastro travado na Semana ' + tr.join(', ') + ': excluir tiraria a pessoa de lá também. Destrave o cadastro antes de excluir.');
   }

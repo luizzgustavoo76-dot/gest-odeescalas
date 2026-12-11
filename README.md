@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 271 — Excluir colaboradora com semana travada
+
+- Com alguma semana travada, Excluir não fica mais só no aviso: oferece tirar a pessoa só das semanas destravadas.
+- Nessas semanas ela fica como "Saiu da escala" (some da escala, do domingo, das folgas e dos PDVs) e as folgas são recalculadas; nas travadas ela continua como estava. Se a última semana está destravada, vale dali em diante.
+- Dá para desfazer na aba Gerar.
+
 ## Build 270 — Imprimir todos os setores em uma coluna
 
 - Na visão geral (Todos os setores), a impressão agora usa uma coluna só, na largura da folha, com um setor embaixo do outro, no mesmo tamanho de letra da Escala semanal.
