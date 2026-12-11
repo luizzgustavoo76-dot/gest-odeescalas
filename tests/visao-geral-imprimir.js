@@ -16,9 +16,10 @@ await A.evaluate(()=>{const s=document.getElementById('sectorSelect');s.value='_
 T('visão geral tem o botão "Imprimir todos numa folha"',await A.evaluate(()=>!!document.getElementById('vgImprime')));
 await A.evaluate(()=>{window.__ultimaImpressao='';document.getElementById('vgImprime').click()});await A.waitForTimeout(900);
 const h=await A.evaluate(()=>window.__ultimaImpressao);
+T('mesmo padrão da Escala semanal (cabeçalho, faixa do grupo, entrada/almoço/saída, folgas com data)',/class="brand"/.test(h)&&/class="grp"/.test(h)&&/Entrada/.test(h)&&/class="pc off"/.test(h));
+T('sem o domingo',!/>Dom \d\d\/\d\d</.test(h));
 T('folha com os 5 setores',['Frente de Caixa','Açougue e Frios','Loja e Depósito','Padaria','Horti Fruit'].every(n=>h.includes(n)),h.slice(0,200));
-T('semana escolhida (Semana 3)',/Semana 3/.test(h));
-T('mostra folgas e total por dia',/class="f-fo">F</.test(h)&&/Trabalhando/.test(h));
+T('semana escolhida (Semana 3: 21/12 a 26/12)',/21\/12\/26 a 26\/12\/26/.test(h));
 const P=await ctx.newPage();await P.setContent(h);await P.pdf({path:'/tmp/todos.pdf',preferCSSPageSize:true,printBackground:true});
 const pdf=fs.readFileSync('/tmp/todos.pdf','latin1');const pags=(pdf.match(/\/Type\s*\/Page[^s]/g)||[]).length;
 T('cabe numa folha (55 pessoas)',pags===1,pags+' página(s)');

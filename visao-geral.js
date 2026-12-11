@@ -62,62 +62,79 @@
       <details><summary>Análise individual do ciclo (4 semanas)</summary><div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th><th>Dom. trab.</th><th>Dom. folga</th><th>Folgas</th><th>Dias</th><th>Horas</th></tr></thead><tbody>${r.ciclo}</tbody></table></div></details></section>`;
   }
 
-  /* build 268: imprimir a semana de todos os setores numa folha só (A4 deitada, setores em 2 colunas) */
-  function folhaSetor(k) {
+  /* build 268/269: imprimir a semana de todos os setores numa folha só, no MESMO padrão da "Escala semanal"
+     (cabeçalho com a logo, faixa azul do grupo, Entrada/Almoço/Saída e as folgas com data). Sem o domingo. */
+  function linhasSetor(k) {
     return como(k, () => {
       sector();
       const w = week(),
         wi = state.selectedWeek,
-        dias = DAYS.map((d) => d[0]),
+        dias = DAYS.map((d) => d[0]).filter((d) => d !== 'domingo'),
         emps = [...w.employees].filter((e) => e.name && !foraSemana(e, wi)).sort((a, b) => a.shift - b.shift || a.name.localeCompare(b.name, 'pt-BR'));
-      const cel = (e, d) => {
-        if (closedDay(d, wi)) return '<td class="f-fe">—</td>';
-        if (ausente(e, d, wi)) return '<td class="f-au">Fér</td>';
-        const trab = d === 'domingo' ? e.sundayWork : !e.offDays.includes(d);
-        return trab ? '<td>✓</td>' : '<td class="f-fo">F</td>';
+      const chip = (e, d) => {
+        const lab = DAYS.find((x) => x[0] === d)[1].replace('.', '') + ' ' + short(date(d, wi)).slice(0, 5);
+        if (closedDay(d, wi)) return `<span class="pc fer">${lab}</span>`;
+        if (ausente(e, d, wi)) return `<span class="pc aus">${lab}</span>`;
+        if (e.offDays.includes(d)) return `<span class="pc off">${lab}</span>`;
+        return `<span class="pc">${lab}</span>`;
       };
-      const linhas = emps
-        .map((e) => {
-          const s = w.shifts[e.shift] || {};
-          return `<tr><td class="f-n">${esc(formataNome ? formataNome(e.name) : e.name)}</td><td class="f-t">${esc((s.name || '').replace(' turno', 'º').replace('ºº', 'º'))} ${s.start || ''}–${s.end || ''}</td>${dias.map((d) => cel(e, d)).join('')}</tr>`;
-        })
-        .join('');
-      const tot = dias.map((d) => (closedDay(d, wi) ? '—' : emps.filter((e) => !ausente(e, d, wi) && (d === 'domingo' ? e.sundayWork : !e.offDays.includes(d))).length));
-      return `<section class="f-set"><h2>${esc(SECTORS[k])} <small>${emps.length} pessoas · ${w.model}</small></h2><table><thead><tr><th class="f-n">Nome</th><th class="f-t">Turno</th>${DAYS.map((d) => `<th>${d[1].replace('.', '')}<br>${short(date(d[0], wi)).slice(0, 5)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody><tfoot><tr><td colspan="2">Trabalhando</td>${tot.map((n) => `<td>${n}</td>`).join('')}</tr></tfoot></table></section>`;
-    }) || '';
+      const posto = (e) => (hasPosts() ? POST_NAMES[e.station] || '' : '');
+      const rows = emps.map((e) => {
+        const s = w.shifts[e.shift] || {};
+        return `<tr><td class="n">${esc(typeof formataNome === 'function' ? formataNome(e.name) : e.name)}</td><td>${esc(posto(e))}</td><td>${s.start || ''}</td><td>${s.lunchStart && s.lunchEnd ? s.lunchStart + '–' + s.lunchEnd : '—'}</td><td>${s.end || ''}</td><td><div class="pcs">${dias.map((d) => chip(e, d)).join('')}</div></td></tr>`;
+      });
+      return { n: emps.length, html: `<tr class="grp"><td colspan="6">${esc(SECTORS[k])} · ${emps.length} pessoa${emps.length === 1 ? '' : 's'}</td></tr>` + rows.join('') };
+    }) || { n: 0, html: '' };
   }
   async function imprimeTodos() {
     const ks = Object.keys(SECTORS),
       wi = semana === null ? state.selectedWeek : semana,
       orig = state.selectedWeek;
     state.selectedWeek = wi;
-    let logo = '';
+    let base = '';
     try {
-      logo = typeof logoWebData === 'function' ? await logoWebData() : '';
+      base = await buildPrintHtml(false);
     } catch (e) {}
-    const corpo = ks.map(folhaSetor).join('');
-    const tit = 'Escala de todos os setores · Semana ' + (wi + 1) + ' (' + range(wi) + ')';
+    const blocos = ks.map((k) => ({ k, ...linhasSetor(k) })).filter((b) => b.n);
+    const ini = date('segunda', wi),
+      fim = date('sábado', wi);
     state.selectedWeek = orig;
-    const css = `@page{size:A4 landscape;margin:7mm}*{box-sizing:border-box}body{margin:0;font:7.6pt/1.2 Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.f-top{display:flex;align-items:center;gap:10px;border-bottom:2px solid #173766;padding-bottom:4px;margin-bottom:5px}.f-top img{height:26px}.f-top h1{font-size:12pt;margin:0;color:#173766}.f-top p{margin:0;color:#555}
-.f-cols{column-count:2;column-gap:7mm}.f-set{break-inside:avoid;margin:0 0 5px}.f-set h2{font-size:9pt;margin:0 0 2px;color:#173766}.f-set h2 small{font-weight:400;color:#666;font-size:7pt}
-table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #c9d2e0;padding:1px 2px;text-align:center;white-space:nowrap;overflow:hidden}th{background:#eef2f8;color:#173766;font-size:6.8pt}
-.f-n{width:31%;text-align:left}.f-t{width:21%;text-align:left;font-size:6.8pt}td.f-fo{background:#fde68a;font-weight:700}td.f-au{background:#e0e7ff}td.f-fe{background:#f3f4f6;color:#999}tfoot td{font-weight:700;background:#f8fafc}
-.f-leg{margin-top:3px;font-size:6.8pt;color:#555}`;
-    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><style>${css}</style></head><body><div class="f-top">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>${esc(tit)}</h1><p>Impresso em ${new Date().toLocaleString('pt-BR')}</p></div></div><div class="f-cols">${corpo}</div><p class="f-leg">✓ trabalha · <b>F</b> folga · Fér férias/atestado · — loja fechada. Horário = turno da semana (o domingo tem o horário do domingo).</p></body></html>`;
+    /* divide os setores em 2 colunas com quantidade de linhas parecida (na ordem do menu) */
+    const total = blocos.reduce((t, b) => t + b.n + 1, 0);
+    let acc = 0,
+      corte = blocos.length;
+    for (let x = 0; x < blocos.length; x++) {
+      if (acc + (blocos[x].n + 1) / 2 >= total / 2) {
+        corte = x + (acc + blocos[x].n + 1 - total / 2 < total / 2 - acc ? 1 : 0);
+        break;
+      }
+      acc += blocos[x].n + 1;
+    }
+    corte = Math.max(1, Math.min(blocos.length, corte));
+    const linhasMax = Math.max(blocos.slice(0, corte).reduce((t, b) => t + b.n + 1, 0), blocos.slice(corte).reduce((t, b) => t + b.n + 1, 0)),
+      r = Math.max(3.6, Math.min(7, 158 / Math.max(1, linhasMax))),
+      f = Math.max(6.2, Math.min(9, r * 1.55));
+    const tab = (lista) =>
+      `<table><thead><tr><th>Colaboradora</th><th>Posto</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Folgas com data (seg. a sáb.)</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
+    const head = (base.match(/<head>[\s\S]*?<\/head>/) || [''])[0].replace(/<title>[\s\S]*?<\/title>/, '<title>Escala semanal · Todos os setores</title>'),
+      ti = base.indexOf('<div class="top">'),
+      tf = ti < 0 ? -1 : base.indexOf('<div class="title"', ti),
+      topo = ti >= 0 && tf > ti ? base.slice(ti, tf) : '<div class="top"></div>';
+    const extra = `<style>.page.todos{--f:${f.toFixed(2)}pt;--r:${r.toFixed(2)}mm}.todos .cols{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}.todos td,.todos th{padding:0 1.6mm}.todos th{height:5.5mm}.todos .pc{font-size:calc(var(--f)*.68);padding:.25mm 0}.todos .title{margin:2mm 0 2mm}</style>`;
+    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div><div class="cols">${tab(blocos.slice(0, corte))}${tab(blocos.slice(corte))}</div><div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span>Horários do turno da semana.</span></div></section></body></html>`;
     window.__ultimaImpressao = html;
-    const f = document.createElement('iframe');
-    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-    document.body.appendChild(f);
-    f.contentDocument.open();
-    f.contentDocument.write(html);
-    f.contentDocument.close();
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(fr);
+    fr.contentDocument.open();
+    fr.contentDocument.write(html);
+    fr.contentDocument.close();
     setTimeout(() => {
       try {
-        f.contentWindow.focus();
-        f.contentWindow.print();
+        fr.contentWindow.focus();
+        fr.contentWindow.print();
       } catch (e) {}
-      setTimeout(() => f.remove(), 60000);
+      setTimeout(() => fr.remove(), 60000);
     }, 400);
   }
   function fecha() {
