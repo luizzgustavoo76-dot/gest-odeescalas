@@ -15,7 +15,7 @@ const antes=await A.evaluate(()=>JSON.stringify([0,1,3].map(i=>sector().weeks[i]
 await A.evaluate(()=>{removeEmployee(3)});await A.waitForTimeout(300);
 const txt=await A.evaluate(()=>{const o=[...document.querySelectorAll('.ask-overlay')].pop();return o?o.textContent:''});
 /* build 273: a pergunta agora é "Tirar da Semana N" (da semana aberta em diante, sem as travadas) */
-T('oferece tirar só da semana destravada',/Tirar da Semana 3/.test(txt)&&/Semana travada \(1, 2, 4\) não muda/.test(txt)&&!/Excluir de todas/.test(txt),txt.slice(0,200));
+T('oferece tirar só da semana destravada',/Tirar da Semana 3/.test(txt)&&/Semana travada \(4\) não muda/.test(txt)&&!/Excluir de todas/.test(txt),txt.slice(0,200));
 await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().querySelector('[data-e="daqui"]').click());await A.waitForTimeout(500);
 const r=await A.evaluate(()=>({fora:foraSemana(sector().weeks[2].employees[3],2),dentro4:!foraSemana(sector().weeks[3].employees[3],3),
  n:sector().weeks.map(w=>w.employees.length),aus:roster()[3].aus,dom:sector().weeks[2].employees[3].sundayWork,

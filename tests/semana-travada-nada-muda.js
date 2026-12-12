@@ -22,7 +22,7 @@ T('restaurar 4 semanas avisa e para',/travada/.test(t)&&(await foto())===antes,t
 await A.evaluate(()=>document.getElementById('resetButton').click());t=await caixa();
 T('restaurar esta semana avisa e para',/restaurar esta semana/.test(t)&&(await foto())===antes,t);
 await A.evaluate(()=>{window.__r=removeEmployee(2)});t=await caixa();
-T('excluir colaboradora: oferece tirar só das destravadas e não muda a travada',/Tirar das Semanas 3, 4/.test(t)&&(await foto())===antes,t);
+T('excluir colaboradora: semana aberta travada: avisa e não exclui',/Semana 2 está travada/.test(t)&&/excluir a colaboradora/.test(t)&&(await foto())===antes,t);
 await A.evaluate(()=>setActive(4));t=await caixa();
 T('mudar quantidade na semana travada avisa e para',/quantidade/.test(t)&&(await foto())===antes,t);
 T('adicionar colaboradora não entra na semana travada',await A.evaluate(()=>{addEmployee(undefined,'Nova Pessoa');return sector().weeks.map(w=>w.employees.length).join(',')})==='7,6,7,7');

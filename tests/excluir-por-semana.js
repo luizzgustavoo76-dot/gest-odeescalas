@@ -23,5 +23,11 @@ T('trazer de volta: volta da Semana 3 em diante, Semana 2 continua sem ela',awai
 /* semana 1 aberta, nada travado: Excluir = de todas */
 await A.evaluate(()=>{state.selectedWeek=0;render();window.__r=removeEmployee(4)});await escolhe('daqui');
 T('na Semana 1 sem trava: sai de todas (excluída)',await A.evaluate(()=>sector().weeks.every(w=>!w.employees.some(e=>e.name==='Eva Rocha'))));
+/* build 274: cadastro travado nas semanas ANTES da aberta não impede excluir da aberta em diante */
+await A.evaluate(()=>{sector().weeks[0].cadTravado={em:'x'};sector().weeks[1].cadTravado={em:'x'};state.selectedWeek=2;render();window.__r=removeEmployee(1)});
+const t2=await escolhe('daqui');
+T('com cadastro travado nas Semanas 1 e 2, exclui da Semana 3 em diante',/Tirar Bia Souza da escala das Semanas 3, 4/.test(t2),t2.slice(0,120));
+T('Semanas 1 e 2 continuam com ela',await A.evaluate(()=>[0,1].every(i=>{state.selectedWeek=i;render();return /Bia/.test(document.getElementById('scheduleTable').innerText)})));
+T('Semanas 3 e 4 sem ela',await A.evaluate(()=>[2,3].every(i=>{state.selectedWeek=i;render();return !/Bia/.test(document.getElementById('scheduleTable').innerText)})));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

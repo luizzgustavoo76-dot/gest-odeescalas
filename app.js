@@ -5406,25 +5406,31 @@ async function removeEmployee(i) {
   {
     /* build 273: o cadastro é de cada semana — Excluir tira a pessoa da semana aberta em diante (as anteriores ficam como foram);
        "de todas as semanas" só quando nenhuma está travada */
-    const trc = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
-    if (trc.length) return toast('🔒 Cadastro travado na Semana ' + trc.join(', ') + ': destrave o cadastro antes de excluir.');
-    const tv = weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean),
-      de = state.selectedWeek,
-      livres = weeks.map((w, wi) => (wi >= de && !w.travada && w.employees[i] ? wi : -1)).filter((x) => x >= 0);
-    if (!livres.length) return alertaTravada(tv.length ? tv : [de + 1], 'excluir a colaboradora');
+    /* build 274: semana com cadastro travado ANTES da semana aberta não atrapalha (ela não muda); da aberta em diante ela é pulada como a travada */
+    const de = state.selectedWeek,
+      preso = (w) => w.travada || cadTravado(w),
+      tv = weeks.map((w, wi) => (preso(w) ? wi + 1 : 0)).filter(Boolean),
+      tvDepois = tv.filter((n) => n - 1 >= de),
+      livres = weeks.map((w, wi) => (wi >= de && !preso(w) && w.employees[i] ? wi : -1)).filter((x) => x >= 0);
+    /* a semana aberta presa (cadastro travado ou semana travada): não exclui — avisa */
+    if (cadTravado(weeks[de])) return avisaCadTravado(de);
+    if (weeks[de].travada) return alertaTravada([de + 1], 'excluir a colaboradora');
+    if (!livres.length) {
+      return alertaTravada(tvDepois.length ? tvDepois : [de + 1], 'excluir a colaboradora');
+    }
     const nome = weeks[livres[0]].employees[i].name,
       sl = livres.map((x) => x + 1),
       lstS = (a) => (a.length === 1 ? 'da Semana ' + a[0] : 'das Semanas ' + a.join(', ')),
       ops = [['daqui', 'Tirar ' + lstS(sl)]];
-    if (!tv.length && de > 0) ops.push(['todas', 'Excluir de todas as semanas']);
+    if (!tv.length && de > 0) ops.push(['todas', 'Excluir de todas as semanas']); /* só sem nada travado */
     const v = await askEscolha(
       'Tirar ' + nome + ' da escala ' + lstS(sl) + '?\n\n' +
         (de > 0 ? 'Nas semanas antes da Semana ' + (de + 1) + ' ela continua como foi.\n' : '') +
-        (tv.length ? '🔒 Semana travada (' + tv.join(', ') + ') não muda.\n' : '') +
+        (tvDepois.length ? '🔒 Semana travada (' + tvDepois.join(', ') + ') não muda.\n' : '') +
         '\nEla some dessas semanas (não fica como férias). ' + (hasPdv() ? 'As folgas e os PDVs são recalculados' : 'As folgas são recalculadas') + '. Dá para desfazer na aba Gerar.',
       ops,
     );
-    if (v === 'daqui' && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tv, true);
+    if (v === 'daqui' && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tvDepois, true);
     if (v !== 'daqui' && v !== 'todas') return;
     /* daqui (na Semana 1 sem trava) ou todas: exclui de vez */
     const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
