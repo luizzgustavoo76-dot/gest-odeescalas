@@ -29,5 +29,9 @@ const t2=await escolhe('daqui');
 T('com cadastro travado nas Semanas 1 e 2, exclui da Semana 3 em diante',/Tirar Bia Souza da escala das Semanas 3, 4/.test(t2),t2.slice(0,120));
 T('Semanas 1 e 2 continuam com ela',await A.evaluate(()=>[0,1].every(i=>{state.selectedWeek=i;render();return /Bia/.test(document.getElementById('scheduleTable').innerText)})));
 T('Semanas 3 e 4 sem ela',await A.evaluate(()=>[2,3].every(i=>{state.selectedWeek=i;render();return !/Bia/.test(document.getElementById('scheduleTable').innerText)})));
+/* build 275: rodízio dos postos não conta quem saiu (não aparece como férias) */
+const pp=await A.evaluate(()=>{state.selectedWeek=3;render();return postsPanel()});
+T('painel do rodízio não conta quem saiu nem chama de férias',!/férias\/atestado/.test(pp),pp.replace(/<[^>]+>/g,' ').slice(0,200));
+T('resumo do ciclo não conta a semana de quem saiu como férias',await A.evaluate(()=>{const r=resumoCiclo().find(x=>x.name==='Bia Souza');return r&&r.aus===0}));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

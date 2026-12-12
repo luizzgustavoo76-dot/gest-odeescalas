@@ -35,7 +35,7 @@
           if (pend[x.level] !== undefined) pend[x.level]++;
         });
       } catch (e) {}
-      const emps = [...w.employees].sort((a, b) => a.shift - b.shift || a.name.localeCompare(b.name, 'pt-BR'));
+      const emps = [...w.employees].filter((e) => !(typeof saiuDaSemana === 'function' && saiuDaSemana(e, wi))).sort((a, b) => a.shift - b.shift || a.name.localeCompare(b.name, 'pt-BR'));
       const linhas = emps
         .map((e) => {
           const s = w.shifts[e.shift] || {};
@@ -49,8 +49,8 @@
           .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.domT}</td><td>${c.domF}</td><td>${c.folgas}</td><td>${c.dias}</td><td>${hm(c.min)}</td></tr>`)
           .join('');
       } catch (e) {}
-      const cob = w.shifts.map((s, i) => `${esc(s.name)} ${s.start}: ${w.employees.filter((e) => e.shift === i).length}`).join(' · ');
-      return { n: w.employees.length, pend, linhas, ciclo, cob, modelo: w.model };
+      const cob = w.shifts.map((s, i) => `${esc(s.name)} ${s.start}: ${emps.filter((e) => e.shift === i).length}`).join(' · ');
+      return { n: emps.length, pend, linhas, ciclo, cob, modelo: w.model };
     });
     if (!r) return '';
     const tag = r.pend.erro ? `<span class="vg-tag erro">${r.pend.erro} erro(s)</span>` : '';

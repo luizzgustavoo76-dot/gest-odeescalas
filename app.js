@@ -1860,7 +1860,7 @@ function render() {
     }
     card.classList.toggle('com-postos', ks.length > 0);
     bd.hidden = !ks.length;
-    bd.innerHTML = ks.map((k) => '<span><b>' + w.employees.filter((e) => e.station === k).length + '</b> ' + POST_NAMES[k] + '</span>').join('');
+    bd.innerHTML = ks.map((k) => '<span><b>' + w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length + '</b> ' + POST_NAMES[k] + '</span>').join('');
   }
   document.getElementById('shiftMetric').textContent = porPosto() ? w.shifts.length + ' (' + postKeys().length + ' postos)' : w.shifts.length;
   document.getElementById('modelMetric').textContent = w.model;
@@ -4866,7 +4866,7 @@ function postCfg() {
   const out = {};
   postKeys().forEach((k) => {
     const c = s.posts[k],
-      n = week().employees.filter((e) => e.station === k).length;
+      n = week().employees.filter((e) => e.station === k && !saiuDaSemana(e)).length;
     out[k] =
       c && c.custom
         ? {
@@ -5296,16 +5296,16 @@ function postsPanel() {
     cnt = Object.fromEntries(keys.map((k) => [k, shiftCounts(k, w)])),
     head = keys
       .map((k) => {
-        const n = w.employees.filter((e) => e.station === k).length,
-          fora = w.employees.filter((e) => e.station === k && foraSemana(e)).length,
+        const n = w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length /* build 275: quem saiu da escala não conta */,
+          fora = w.employees.filter((e) => e.station === k && foraSemana(e) && !saiuDaSemana(e)).length,
           s = cnt[k].reduce((a, b) => a + b, 0);
         return `<span class="post-col"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${n !== s && s ? ' · ' + s + ' vaga' + (s === 1 ? '' : 's') : ''}${fora ? ' · ' + fora + ' de férias/atestado nesta semana' : ''}</small></span>`;
       })
       .join(''),
     cards = keys
       .map((k) => {
-        const n = w.employees.filter((e) => e.station === k).length,
-          fora = w.employees.filter((e) => e.station === k && foraSemana(e)).length,
+        const n = w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length /* build 275: quem saiu da escala não conta */,
+          fora = w.employees.filter((e) => e.station === k && foraSemana(e) && !saiuDaSemana(e)).length,
           s = cnt[k].reduce((x, y) => x + y, 0),
           vazio = !n;
         const dif = n - s,
@@ -6078,6 +6078,7 @@ function resumoCiclo() {
       DAYS.forEach((d) => {
         const a = ausente(e, d[0], wi),
           t = worksOn(e, d[0], wi);
+        if (a && a.tipo === 'saiu') return; /* build 275: saiu da escala não conta como férias */
         if (a) {
           r.aus++;
           if (d[0] === 'domingo') r.ausDom++;
@@ -9820,7 +9821,7 @@ function textoWhats() {
       linhas.push('• ' + e.name + (e.fixo !== undefined ? ' 🔒' : '') + posto + ' — folgas: ' + offText(e));
     });
   });
-  const fora = w.employees.filter((e) => foraSemana(e));
+  const fora = w.employees.filter((e) => foraSemana(e) && !saiuDaSemana(e)); /* build 275: quem saiu não aparece como férias */
   if (fora.length) {
     linhas.push('', '*Férias / atestado*');
     fora.forEach((e) => linhas.push('• ' + e.name + ' — ' + offText(e)));
