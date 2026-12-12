@@ -17,7 +17,7 @@ T('setActive não muda',await A.evaluate(()=>{setActive(4);return week().activeC
 const nm=await A.evaluate(()=>{const el=document.querySelector('.operator-card [data-field=name]');el.disabled=false;el.value='Outro Nome';el.dispatchEvent(new Event('change',{bubbles:true}));return week().employees[0].name});
 T('mudar nome é recusado',nm==='Ana Lima',nm);
 T('excluir é recusado',await A.evaluate(async()=>{await removeEmployee(2);return sector().weeks.every(w=>w.employees.length===6)}));
-T('adicionar não entra na semana travada',await A.evaluate(()=>{addEmployee(undefined,'Nova Pessoa');return sector().weeks.map(w=>w.employees.length).join(',')})==='7,6,7,7');
+T('adicionar não entra na semana travada',await A.evaluate(()=>{addEmployee(undefined,'Nova Pessoa');return sector().weeks.map(w=>w.employees.length).join(',')})==='6,6,7,7') /* build 277: só da semana aberta em diante */;
 const imp=await A.evaluate(()=>{const L=['Ana Lima','Bia Souza Santos','Carla Reis'].map(n=>({name:n,restricted:false}));const t=textoPlanoImportacao(planoImportacao('frente-caixa',L));aplicarPlanilha({bySector:{'frente-caixa':L},warn:[]});return {t,s1:sector().weeks[1].employees.map(e=>e.name).join(',')}});
 T('importação avisa e não mexe na semana com cadastro travado',/Semana 2 travada/.test(imp.t)&&imp.s1==='Ana Lima,Bia Souza,Carla Reis,Dani Melo,Eva Rocha,Fabi Costa',imp.s1);
 await A.evaluate(()=>{const c=document.getElementById('cadTravaChk');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(150);

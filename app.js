@@ -660,7 +660,7 @@ function roster() {
 }
 /* ===== férias, atestados e afastamentos: ficam na ficha da pessoa (roster), por data, e valem em todas as semanas ===== */
 const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastamento', saiu: 'Saiu da escala' };
+const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastamento', saiu: 'Saiu da escala', entra: 'Ainda não entrou' };
 function ausente(e, key, wi = state.selectedWeek) {
   const w = sector().weeks && sector().weeks[wi];
   if (!w) return null;
@@ -677,6 +677,12 @@ const ausSemana = (e, wi = state.selectedWeek) => DAYS.some((d) => ausente(e, d[
 const foraSemana = (e, wi = state.selectedWeek) => DAYS.every((d) => ausente(e, d[0], wi));
 /* build 273: saiu da escala na semana inteira — some da semana (cartões, tabela, dia, impressão), não é "férias" */
 const saiuDaSemana = (e, wi = state.selectedWeek) =>
+  DAYS.every((d) => {
+    const a = ausente(e, d[0], wi);
+    return a && (a.tipo === 'saiu' || a.tipo === 'entra');
+  });
+/* só quem SAIU (não quem ainda vai entrar) — para a lista "Saíram da escala nesta semana" */
+const saiuMesmo = (e, wi = state.selectedWeek) =>
   DAYS.every((d) => {
     const a = ausente(e, d[0], wi);
     return a && a.tipo === 'saiu';
@@ -1881,8 +1887,9 @@ function render() {
     if (sm) sm.textContent = hm(workDuration(x.dataset.model)) + ' trabalhadas · ' + hm(workDuration(x.dataset.model) * (x.dataset.model === '6x1' ? 6 : 5)) + '/sem';
   });
   {
-    const sairam = w.employees.map((e, i) => (saiuDaSemana(e) ? i : -1)).filter((i) => i >= 0);
-    document.getElementById('operatorsTag').textContent = w.activeCount - sairam.length + ' ativas';
+    const sairam = w.employees.map((e, i) => (saiuMesmo(e) ? i : -1)).filter((i) => i >= 0),
+      foraTodas = w.employees.filter((e) => saiuDaSemana(e)).length;
+    document.getElementById('operatorsTag').textContent = w.activeCount - foraTodas + ' ativas';
     let box = document.getElementById('sairamBox');
     if (!box) {
       box = document.createElement('p');
@@ -1973,7 +1980,7 @@ function pessoasDoDia(wi, key) {
     if (!e || !e.name) return;
     {
       const a = ausente(e, key, wi);
-      if (a && a.tipo === 'saiu') return;
+      if (a && (a.tipo === 'saiu' || a.tipo === 'entra')) return;
       if (a) return out.aus.push({ e, i });
     }
     if (out.fechado || out.ferAberto) return;
@@ -2701,22 +2708,23 @@ function ausNota(e) {
   const vistos = [];
   DAYS.forEach((d) => {
     const a = ausente(e, d[0]);
-    if (a && !vistos.includes(a)) vistos.push(a);
+    if (a && !vistos.includes(a) && a.tipo !== 'saiu' && a.tipo !== 'entra') vistos.push(a);
   });
   return vistos.map((a) => ` · <b class="aus-nota">${AUS_TIPOS[a.tipo]} ${brData(a.de).slice(0, 5)} a ${brData(a.ate).slice(0, 5)}</b>`).join('');
 }
 const ausAbertos = new Set();
 function ausBox(i) {
   const r = roster()[i] || {},
-    l = r.aus || [],
+    /* build 277: saída/entrada na escala não é férias — fica fora desta lista (k = posição real em r.aus, para o Remover) */
+    l = (r.aus || []).map((x, k) => ({ ...x, k })).filter((x) => x.tipo !== 'saiu' && x.tipo !== 'entra'),
     chave = state.selectedSector + ':' + i;
   return `<details class="aus-box" data-aus-i="${i}" ${ausAbertos.has(chave) ? 'open' : ''}><summary><span>Férias / atestado</span>${l.length ? `<b class="aus-qtd">${l.length} registrada${l.length === 1 ? '' : 's'}</b>` : '<small>nenhuma</small>'}</summary>${
     l.length
       ? '<ul class="aus-list">' +
         l
           .map(
-            (x, k) =>
-              `<li><b>${AUS_TIPOS[x.tipo] || 'Afastamento'}</b> ${brData(x.de)} ${x.ate >= '9999' ? 'em diante' : 'a ' + brData(x.ate)} <button type="button" class="remove-btn" data-aus-del="${i}" data-k="${k}">Remover</button></li>`,
+            (x) =>
+              `<li><b>${AUS_TIPOS[x.tipo] || 'Afastamento'}</b> ${brData(x.de)} ${x.ate >= '9999' ? 'em diante' : 'a ' + brData(x.ate)} <button type="button" class="remove-btn" data-aus-del="${i}" data-k="${x.k}">Remover</button></li>`,
           )
           .join('') +
         '</ul>'
@@ -6078,6 +6086,7 @@ function resumoCiclo() {
       DAYS.forEach((d) => {
         const a = ausente(e, d[0], wi),
           t = worksOn(e, d[0], wi);
+        if (a && a.tipo === 'entra') return; /* ainda não tinha entrado */
         if (a && a.tipo === 'saiu') {
           /* build 275: saiu da escala não conta como férias */
           if (!r.saiuEm) r.saiuEm = a.de;
@@ -9619,7 +9628,7 @@ function addEmployee(station, nameIn) {
   const sel = state.selectedSector,
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
-  const n = weeks[0].employees.length;
+  const n = Math.max(...weeks.map((w) => w.employees.length));
   if (n >= 50) {
     toast('Limite de 50 colaboradoras por setor.');
     return;
@@ -9639,9 +9648,20 @@ function addEmployee(station, nameIn) {
     restricted: false,
     station: hasPosts() ? station || postKeys()[0] : undefined,
   };
-  const pulou = [];
+  const pulou = [],
+    antes = [];
   weeks.forEach((w, wi) => {
-    if (cadTravado(w) || w.travada || w.employees.length !== n) return pulou.push(wi + 1);
+    /* build 277: cadastro por semana — a pessoa nova entra da semana aberta em diante; nas anteriores ela não aparece */
+    if (wi < state.selectedWeek) return antes.push(wi + 1);
+    if (cadTravado(w) || w.travada || w.employees.length > n) return pulou.push(wi + 1);
+    /* semana com menos gente (alguém que entrou depois dela): completa a lista e deixa essas pessoas como "ainda não entrou" nesta semana */
+    while (w.employees.length < n) {
+      const k = w.employees.length,
+        f = worker(k + 1, w.shifts.length);
+      if (hasPosts() && r[k]) f.station = r[k].station;
+      w.employees.push(f);
+      if (r[k]) (r[k].aus = r[k].aus || []).push({ tipo: 'entra', de: ymd(date('domingo', wi)), ate: ymd(date('sábado', wi)) });
+    }
     w.activeCount = n + 1;
     const e = worker(n + 1, w.shifts.length);
     if (hasPosts()) e.station = r[n].station;
@@ -9649,7 +9669,7 @@ function addEmployee(station, nameIn) {
     w.rotation = rotation(w.activeCount, w.shifts.length);
   });
   normalize();
-  const recebeu = (wi) => !pulou.includes(wi + 1);
+  const recebeu = (wi) => !pulou.includes(wi + 1) && !antes.includes(wi + 1);
   /* turno: o que tiver menos gente do mesmo posto */
   weeks.forEach((w, wi) => {
     if (!recebeu(wi) || !w.employees[n]) return;
@@ -9664,7 +9684,8 @@ function addEmployee(station, nameIn) {
     r[n].name +
     ' adicionada' +
     (hasPosts() ? ' no posto ' + POST_NAMES[r[n].station] : '') +
-    ' nas 4 semanas. Turno, folgas' +
+    (state.selectedWeek > 0 ? ' da Semana ' + (state.selectedWeek + 1) + ' em diante (nas anteriores ela não aparece)' : ' nas 4 semanas') +
+    '. Turno, folgas' +
     (hasPdv() ? ' e PDV' : '') +
     ' foram recalculados; o domingo dela fica como "não trabalha" (use o botão do domingo). Você pode desfazer em "Gerar".';
   render();
