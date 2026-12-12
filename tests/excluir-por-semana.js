@@ -34,5 +34,10 @@ const pp=await A.evaluate(()=>{state.selectedWeek=3;render();return postsPanel()
 T('painel do rodízio não conta quem saiu nem chama de férias',!/férias\/atestado/.test(pp),pp.replace(/<[^>]+>/g,' ').slice(0,200));
 T('resumo do ciclo não conta a semana de quem saiu como férias',await A.evaluate(()=>{const r=resumoCiclo().find(x=>x.name==='Bia Souza');return r&&r.aus===0}));
 T('resumo: marca "saiu em" e não pinta de vermelho',await A.evaluate(()=>{renderResumo();const tr=[...document.querySelectorAll('#resumoCiclo tr')].find(t=>/Bia Souza/.test(t.textContent));return tr&&/saiu em 20\/12/.test(tr.textContent)&&!/oa-bad/.test(tr.innerHTML)}));
+/* build 279: PDVs de cada turno não conta quem saiu */
+const pdvTxt=await A.evaluate(async()=>{state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(4)}
+ sector().weeks.forEach(w=>w.employees.forEach((e,k)=>{e.station='caixa';e.shift=0;roster()[k].station='caixa'}));roster()[3].aus=[{tipo:'saiu',de:ymd(date('domingo',1)),ate:'9999-12-31'}];
+ state.selectedWeek=2;render();return pdvPlanPanel().replace(/<[^>]+>/g,' ')});
+T('PDVs de cada turno: quem saiu não conta como operadora do turno',/3 operadoras neste horário/.test(pdvTxt),pdvTxt.match(/\d+ operadoras? neste horário/g)+'');
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

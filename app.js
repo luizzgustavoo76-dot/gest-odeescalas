@@ -2396,7 +2396,7 @@ function turnosPorPostoPanel() {
           nP = w.employees.filter((e) => e.station === p && !foraSemana(e, state.selectedWeek)).length;
         return `<div class="shift-card ppt-card"><h3>${escape(POST_NAMES[p] || p)} <small>${nP} pessoa${nP === 1 ? '' : 's'}</small></h3><div class="ppt-turnos">${g
           .map(({ s, i }) => {
-            const q = w.employees.filter((e) => e.shift === i).length;
+            const q = w.employees.filter((e) => e.shift === i && !saiuDaSemana(e)).length;
             return `<div class="ppt-linha"><span><i class="shift-pill" style="background:${s.color}"></i><b>${escape(s.name)}</b> ${s.start}–${s.end} <em>· almoço ${s.lunchStart}</em></span><small>${q} pessoa${q === 1 ? '' : 's'}</small></div>`;
           })
           .join('')}</div><button type="button" class="pp-edit-btn" data-pp-edit="${p}"><span aria-hidden="true">✎</span> Editar turnos</button></div>`;
@@ -8766,7 +8766,7 @@ function pdvPlanPanel() {
     .map((sh, i) => {
       /* turnos por posto: PDV é só da Operadora Caixa, então só os turnos do caixa aparecem aqui */
       if (sh.posto && sh.posto !== 'caixa') return '';
-      const n = w.employees.filter((e) => e.station === 'caixa' && e.shift === i).length,
+      const n = w.employees.filter((e) => e.station === 'caixa' && e.shift === i && !saiuDaSemana(e)).length /* build 279: quem saiu não conta */,
         sel = (plan[i] || []).filter((x) => x <= w.pdvCount).slice(0, n),
         warn = false;
       const chips = activePdvs(w)
@@ -8785,7 +8785,7 @@ document.addEventListener('change', (e) => {
   if (!t.matches || !t.matches('[data-pdvshift]')) return;
   const sh = +t.dataset.pdvshift,
     w0 = week(),
-    lim = w0.employees.filter((x) => x.station === 'caixa' && x.shift === sh).length;
+    lim = w0.employees.filter((x) => x.station === 'caixa' && x.shift === sh && !saiuDaSemana(x)).length;
   if (w0.travada || w0.realizada) return render();
   w0.pdvPlan = w0.pdvPlan || {};
   const cur = new Set(w0.pdvPlan[sh] || []),
