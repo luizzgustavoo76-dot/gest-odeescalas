@@ -1,0 +1,37 @@
+/* Build 272: Conferir ponto com mais de um setor: abre em "Todos os setores"; num setor só, separa "outro setor" de "nome desconhecido" */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+const ter=await A.evaluate(()=>{
+ state.selectedSector='acougue-frios';state.selectedWeek=0;setActive(3);roster()[0].name='Rafael Silva';roster()[1].name='Izael Souza';roster()[2].name='Bruno Lima';render();week().employees.forEach(e=>{e.offDays=['sexta'];e.shift=0});
+ state.selectedSector='loja-deposito';setActive(2);roster()[0].name='Kauane Franca';roster()[1].name='Maicon Oliveira';render();week().employees.forEach(e=>{e.offDays=['sexta'];e.shift=0});
+ state.selectedSector='acougue-frios';render();return iso(date('terça',0))});
+const [y,m,d]=ter.split('-');let nsr=0;const L=[];const pad=(s,n)=>String(s).padEnd(n,' ');
+const emp=(pis,nome)=>{nsr++;L.push(String(nsr).padStart(9,'0')+'5'+d+m+y+'0800'+'I'+pis+pad(nome,52))};
+const bat=(pis,h)=>{nsr++;L.push(String(nsr).padStart(9,'0')+'3'+d+m+y+h+pis)};
+emp('000000000001','RAFAEL SILVA');emp('000000000002','IZAEL SOUZA');emp('000000000003','KAUANE FRANCA');emp('000000000004','MAICON OLIVEIRA');emp('000000000009','FULANA NOVA');
+['0740','1100','1300','1724'].forEach(h=>bat('000000000001',h));['0700','1100','1300','1724'].forEach(h=>bat('000000000002',h));
+['0700','1100','1300','1724'].forEach(h=>bat('000000000003',h));['0700','1100','1330','1724'].forEach(h=>bat('000000000004',h));['0800','1200'].forEach(h=>bat('000000000009',h));
+fs.writeFileSync('/tmp/afd-todos.txt',L.join('\r\n')+'\r\n');
+await A.setInputFiles('#afdFile','/tmp/afd-todos.txt');await A.waitForTimeout(600);
+let t=await A.evaluate(()=>document.getElementById('afdOv').innerText);
+T('abre em Todos os setores',await A.evaluate(()=>document.getElementById('afdSetor').value==='__todos'));
+T('mostra os dois setores usados (sem os sem uso)',/Setores: Açougue e Frios, Loja e Depósito/.test(t)&&!/Padaria/.test(t.split('\n')[2]||''),t.split('\n').slice(0,4).join(' | '));
+T('problemas dos dois setores juntos, com coluna Setor',/Rafael Silva\s+Açougue e Frios[\s\S]*Chegou 07:40/.test(t)&&/Maicon Oliveira\s+Loja e Depósito/.test(t),t.slice(0,600));
+T('Bruno (açougue) sem batida aparece',/Bruno Lima[\s\S]*Sem nenhuma batida/.test(t));
+T('só quem não está em nenhuma escala fica à parte',/nenhuma escala[\s\S]*FULANA NOVA/.test(t)&&!/nenhuma escala[^\n]*KAUANE/.test(t));
+await A.selectOption('#afdSetor','acougue-frios');await A.waitForTimeout(300);
+t=await A.evaluate(()=>document.getElementById('afdOv').innerText);
+T('num setor: atalho para o outro setor',/Conferir Loja e Depósito \(2\)/.test(t)&&!/Maicon Oliveira\s+\d/.test(t),t.slice(-400));
+await A.click('[data-afd-setor="loja-deposito"]');await A.waitForTimeout(300);
+t=await A.evaluate(()=>document.getElementById('afdOv').innerText);
+T('o atalho troca a conferência para a Loja',/Maicon Oliveira[\s\S]*Almoço/.test(t)&&/Conferir Açougue e Frios \(2\)/.test(t),t.slice(0,300));
+T('o setor aberto no app não muda',await A.evaluate(()=>state.selectedSector==='acougue-frios'));
+T('sem erros de página',errs.length===0,errs.join(';'));
+await b.close()})();

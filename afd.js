@@ -107,7 +107,50 @@
     return null;
   }
 
-  function analisa(afd, isoD) {
+  /* build 272: a conferência escolhe o setor (ou todos). Roda com o setor k como ativo e volta ao de antes */
+  const setoresConta = () => (window.SETOR_TRAVADO ? [window.SETOR_TRAVADO] : Object.keys(SECTORS));
+  function como(k, fn) {
+    const orig = state.selectedSector;
+    state.selectedSector = k;
+    try {
+      return fn();
+    } finally {
+      state.selectedSector = orig;
+    }
+  }
+  function analisa(afd, isoD, k) {
+    if (k === '__todos') {
+      const ks = setoresConta(),
+        /* só os setores que têm alguém batendo ponto neste relógio (setor sem uso não vira "faltou") */
+        rs = ks.map((x) => ({ k: x, r: analisa(afd, isoD, x) })).filter(({ r }) => r.linhas.some((l) => l.batidas.length)),
+        res = { iso: isoD, pos: rs.length ? rs[0].r.pos : diaNaEscala(isoD), linhas: [], fora: [], todos: true, setores: rs.map((x) => x.k) };
+      rs.forEach(({ k: x, r }) => r.linhas.forEach((l) => res.linhas.push({ ...l, setor: SECTORS[x] })));
+      /* fora de verdade = quem não achei em nenhum setor */
+      const achados = new Set(rs.flatMap(({ r }) => r.linhas.filter((l) => l.batidas.length).map((l) => l.pis)));
+      const vistos = new Set();
+      rs.forEach(({ r }) => r.fora.forEach((f) => !achados.has(f.pis) && !vistos.has(f.pis) && (vistos.add(f.pis), res.fora.push({ ...f, outro: null }))));
+      const peso = { erro: 0, atenção: 1, ok: 2, info: 3 };
+      res.linhas.sort((a, b) => peso[a.nivel] - peso[b.nivel] || a.nome.localeCompare(b.nome));
+      return res;
+    }
+    k = k || state.selectedSector;
+    const r = como(k, () => analisa1(afd, isoD));
+    /* quem não está neste setor: procura nos outros setores da conta, para separar "outro setor" de "nome desconhecido" */
+    if (r.pos)
+      r.fora.forEach((f) => {
+        f.outro = null;
+        for (const x of setoresConta()) {
+          if (x === k) continue;
+          const e = como(x, () => acha(f.nome, sector().weeks[r.pos.wi].employees));
+          if (e) {
+            f.outro = x;
+            break;
+          }
+        }
+      });
+    return r;
+  }
+  function analisa1(afd, isoD) {
     const pos = diaNaEscala(isoD),
       dia = afd.punches[isoD] || {},
       res = { iso: isoD, pos, linhas: [], fora: [] };
@@ -122,11 +165,11 @@
     Object.entries(dia).forEach(([pis, v]) => {
       const e = acha(afd.names[pis] || '', emps);
       if (!e) {
-        res.fora.push({ nome: afd.names[pis] || 'PIS ' + pis, v });
+        res.fora.push({ nome: afd.names[pis] || 'PIS ' + pis, v, pis });
         return;
       }
       usados.add(e);
-      res.linhas.push(linha(e, w, pos, v, corte, diaCompleto));
+      res.linhas.push({ ...linha(e, w, pos, v, corte, diaCompleto), pis });
     });
     emps.forEach((e) => {
       if (usados.has(e)) return;
@@ -210,14 +253,38 @@
   }
 
   let afdAtual = null,
-    soProblemas = true;
+    soProblemas = true,
+    setorConf = null;
   function fecha() {
     const o = document.getElementById('afdOv');
     if (o) o.remove();
   }
+  /* build 272: separa quem é de outro setor (com atalho para conferir lá) de quem não está em nenhuma escala */
+  function foraHtml(r) {
+    if (!r.fora.length) return '';
+    const bat = (x) => esc(x.nome) + ' (' + x.v.map(hh).join(' ') + ')';
+    const porSetor = {};
+    r.fora.filter((x) => x.outro).forEach((x) => (porSetor[x.outro] = porSetor[x.outro] || []).push(x));
+    const sem = r.fora.filter((x) => !x.outro);
+    let h = '';
+    const ks = Object.keys(porSetor);
+    if (ks.length)
+      h += `<div class="afd-outros"><p class="helper"><b>De outros setores</b> (bateram no mesmo relógio; não entram nesta conferência):</p>${ks
+        .map(
+          (k) =>
+            `<p class="helper"><button type="button" class="button outline afd-ir" data-afd-setor="${k}">Conferir ${esc(SECTORS[k])} (${porSetor[k].length})</button> <small>${porSetor[k].map((x) => esc(x.nome)).join(', ')}</small></p>`,
+        )
+        .join('')}</div>`;
+    if (sem.length)
+      h += `<p class="helper"><b>${r.todos ? 'Bateram ponto e não estão em nenhuma escala' : 'Bateram ponto e não estão em nenhuma escala' + (window.SETOR_TRAVADO ? ' deste setor' : '')} (nome diferente ou pessoa nova):</b> ${sem.map(bat).join('; ')}</p>`;
+    return h;
+  }
   function desenha(isoD) {
     fecha();
-    const r = analisa(afdAtual, isoD),
+    const ks = setoresConta();
+    /* build 272: quem tem mais de um setor já abre em "Todos os setores" */
+    if (!setorConf || (setorConf !== '__todos' && !ks.includes(setorConf)) || (setorConf === '__todos' && ks.length < 2)) setorConf = ks.length > 1 ? '__todos' : state.selectedSector;
+    const r = analisa(afdAtual, isoD, setorConf),
       n = (nv) => r.linhas.filter((x) => x.nivel === nv).length;
     const dBr = isoD.split('-').reverse().join('/');
     const opts = afdAtual.dias.map((d) => `<option value="${d}" ${d === isoD ? 'selected' : ''}>${d.split('-').reverse().join('/')}</option>`).join('');
@@ -226,27 +293,42 @@
     else {
       const ls = r.linhas.filter((x) => !soProblemas || x.nivel !== 'ok');
       corpo =
-        `<p class="helper">Semana ${r.pos.wi + 1} · ${esc(r.pos.key)} · <b>${n('erro')}</b> erro(s), <b>${n('atenção')}</b> atenção(ões), ${n('ok')} sem problema.</p>` +
+        `<p class="helper">${r.todos ? 'Setores: <b>' + (r.setores.map((k) => esc(SECTORS[k])).join(', ') || 'nenhum') + '</b> · ' : ''}Semana ${r.pos.wi + 1} · ${esc(r.pos.key)} · <b>${n('erro')}</b> erro(s), <b>${n('atenção')}</b> atenção(ões), ${n('ok')} sem problema.</p>` +
         (ls.length
-          ? `<div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th><th>Escala</th><th>Batidas</th><th>Conferência</th></tr></thead><tbody>${ls
+          ? `<div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th>${r.todos ? '<th>Setor</th>' : ''}<th>Escala</th><th>Batidas</th><th>Conferência</th></tr></thead><tbody>${ls
               .map(
                 (x) =>
-                  `<tr class="afd-${x.nivel}"><td>${esc(x.nome)}</td><td>${esc(x.prev)}</td><td>${x.batidas.map(hh).join(' ') || '—'}${x.saldo !== null ? '<br><small>saldo ' + dur(x.saldo) + '</small>' : ''}</td><td>${x.alertas.map((a) => `<div class="afd-a afd-a-${a[0]}">${esc(a[1])}</div>`).join('') || '✓'}</td></tr>`,
+                  `<tr class="afd-${x.nivel}"><td>${esc(x.nome)}</td>${r.todos ? '<td>' + esc(x.setor || '') + '</td>' : ''}<td>${esc(x.prev)}</td><td>${x.batidas.map(hh).join(' ') || '—'}${x.saldo !== null ? '<br><small>saldo ' + dur(x.saldo) + '</small>' : ''}</td><td>${x.alertas.map((a) => `<div class="afd-a afd-a-${a[0]}">${esc(a[1])}</div>`).join('') || '✓'}</td></tr>`,
               )
               .join('')}</tbody></table></div>`
           : '<p class="adm-vazio">Nenhum problema encontrado neste dia.</p>') +
-        (r.fora.length
-          ? `<p class="helper"><b>Bateram ponto e não estão nesta escala (outro setor ou nome diferente):</b> ${r.fora.map((x) => esc(x.nome) + ' (' + x.v.map(hh).join(' ') + ')').join('; ')}</p>`
-          : '');
+        foraHtml(r);
     }
     const o = document.createElement('div');
     o.id = 'afdOv';
     o.className = 'afd-ov';
-    o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Conferência do ponto"><div class="afd-top"><h3>Conferir ponto${afdAtual.empresa ? ' · ' + esc(afdAtual.empresa) : ''}</h3><button type="button" class="button outline" id="afdFecha">Fechar</button></div><div class="afd-filtros"><label>Dia <select id="afdDia">${opts}</select></label><label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label></div>${corpo}</div>`;
+    o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Conferência do ponto"><div class="afd-top"><h3>Conferir ponto${afdAtual.empresa ? ' · ' + esc(afdAtual.empresa) : ''}</h3><button type="button" class="button outline" id="afdFecha">Fechar</button></div><div class="afd-filtros"><label>Dia <select id="afdDia">${opts}</select></label>${
+      ks.length > 1
+        ? `<label>Setor <select id="afdSetor">${ks.length > 1 ? `<option value="__todos" ${setorConf === '__todos' ? 'selected' : ''}>Todos os setores</option>` : ''}${ks.map((k) => `<option value="${k}" ${setorConf === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>`
+        : ''
+    }<label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label></div>${corpo}</div>`;
     document.body.appendChild(o);
     o.querySelector('#afdFecha').onclick = fecha;
     o.addEventListener('click', (ev) => ev.target === o && fecha());
     o.querySelector('#afdDia').onchange = (ev) => desenha(ev.target.value);
+    const ss = o.querySelector('#afdSetor');
+    if (ss)
+      ss.onchange = (ev) => {
+        setorConf = ev.target.value;
+        desenha(isoD);
+      };
+    o.querySelectorAll('[data-afd-setor]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          setorConf = b.dataset.afdSetor;
+          desenha(isoD);
+        }),
+    );
     o.querySelector('#afdSo').onchange = (ev) => {
       soProblemas = ev.target.checked;
       desenha(isoD);

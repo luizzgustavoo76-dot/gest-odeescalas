@@ -287,6 +287,12 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 272 — Conferir ponto com todos os setores
+
+- Quem tem mais de um setor abre a conferência do ponto já em "Todos os setores": os problemas de todos os setores aparecem juntos, com a coluna Setor. Setores sem ninguém batendo ponto no relógio ficam de fora.
+- Tem uma caixa "Setor" para conferir um setor só, sem trocar o setor do app.
+- Num setor só, quem é de outro setor aparece à parte, com o botão "Conferir <setor> (n)". A lista "não estão em nenhuma escala" fica só com nome diferente ou pessoa nova.
+
 ## Build 271 — Excluir colaboradora com semana travada
 
 - Com alguma semana travada, Excluir não fica mais só no aviso: oferece tirar a pessoa só das semanas destravadas.

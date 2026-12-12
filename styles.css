@@ -1132,3 +1132,6 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .post-plan .pp-acoes .button{width:auto;min-height:38px;white-space:nowrap}
 .post-plan .pp-acoes #clearPosts{background:none;border:0;color:var(--muted,#64748b);text-decoration:underline;padding:0 6px;min-height:0}
 .add-sun-info{display:block;flex-basis:100%;color:var(--navy);font-size:12.5px;margin-top:2px}
+/* build 272: conferir ponto por setor */
+.afd-outros .afd-ir{padding:3px 10px;font-size:12px;margin-right:6px}
+.afd-filtros select#afdSetor{margin-left:4px}
