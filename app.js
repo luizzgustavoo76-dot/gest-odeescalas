@@ -4812,8 +4812,14 @@ async function completarSemanas() {
   delete base.realizadaLiberada;
   delete base.pdvDia;
   depois.forEach((index) => {
-    if (weeks[index].travada) return; /* semana travada (cadeado) fica como está */
+    if (weeks[index].travada || cadTravado(weeks[index])) return; /* semana travada (cadeado) ou com cadastro travado fica como está */
+    /* build 278: quem entrou DEPOIS da semana base (só existe nas semanas seguintes) continua nelas */
+    const extra = weeks[index].employees.slice(base.employees.length);
     weeks[index] = clone(base);
+    if (extra.length) {
+      weeks[index].employees.push(...clone(extra));
+      weeks[index].activeCount = weeks[index].employees.length;
+    }
     normalizeWeek(weeks[index]);
     sortShifts(weeks[index]);
     weeks[index].employees.forEach((e) => {
