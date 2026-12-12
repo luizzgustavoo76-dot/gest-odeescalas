@@ -675,6 +675,12 @@ function ausente(e, key, wi = state.selectedWeek) {
 const ausSemana = (e, wi = state.selectedWeek) => DAYS.some((d) => ausente(e, d[0], wi));
 /* fora a semana inteira (férias/atestado em todos os dias): não recebe turno, posto, PDV, folga nem domingo nessa semana */
 const foraSemana = (e, wi = state.selectedWeek) => DAYS.every((d) => ausente(e, d[0], wi));
+/* build 273: saiu da escala na semana inteira — some da semana (cartões, tabela, dia, impressão), não é "férias" */
+const saiuDaSemana = (e, wi = state.selectedWeek) =>
+  DAYS.every((d) => {
+    const a = ausente(e, d[0], wi);
+    return a && a.tipo === 'saiu';
+  });
 /* recalcula as semanas atingidas por uma ausência: tira a pessoa do domingo (e tenta repor por alguém do mesmo posto) e refaz as folgas */
 function recalcAus(de, ate) {
   const weeks = sector().weeks,
@@ -1874,7 +1880,23 @@ function render() {
     const sm = x.querySelector('small');
     if (sm) sm.textContent = hm(workDuration(x.dataset.model)) + ' trabalhadas · ' + hm(workDuration(x.dataset.model) * (x.dataset.model === '6x1' ? 6 : 5)) + '/sem';
   });
-  document.getElementById('operatorsTag').textContent = w.activeCount + ' ativas';
+  {
+    const sairam = w.employees.map((e, i) => (saiuDaSemana(e) ? i : -1)).filter((i) => i >= 0);
+    document.getElementById('operatorsTag').textContent = w.activeCount - sairam.length + ' ativas';
+    let box = document.getElementById('sairamBox');
+    if (!box) {
+      box = document.createElement('p');
+      box.id = 'sairamBox';
+      box.className = 'sairam-box';
+      const lst = document.getElementById('operatorsList');
+      if (lst) lst.before(box);
+    }
+    box.hidden = !sairam.length;
+    box.innerHTML = sairam.length
+      ? '<b>Saíram da escala nesta semana:</b> ' +
+        sairam.map((i) => `${escape(w.employees[i].name)} <button type="button" class="link-btn" data-volta-escala="${i}" ${w.travada ? 'disabled' : ''}>trazer de volta</button>`).join(' · ')
+      : '';
+  }
   renderWeekTabs();
   renderShifts();
   renderRotation();
@@ -1949,7 +1971,11 @@ function pessoasDoDia(wi, key) {
   else if (feriadoAberto(d)) out.ferAberto = (h && h.name) || 'Feriado';
   w.employees.forEach((e, i) => {
     if (!e || !e.name) return;
-    if (ausente(e, key, wi)) return out.aus.push({ e, i });
+    {
+      const a = ausente(e, key, wi);
+      if (a && a.tipo === 'saiu') return;
+      if (a) return out.aus.push({ e, i });
+    }
     if (out.fechado || out.ferAberto) return;
     if (!worksOn(e, key, wi)) return out.folga.push({ e, i, fixa: (e.folgaFixa || []).includes(key) });
     if (key === 'domingo') {
@@ -2587,7 +2613,7 @@ function row(e) {
 }
 function renderSchedule() {
   /* quem está fora a semana inteira (férias/atestado): com postos, fica no fim do PRÓPRIO posto (com a marca de férias); sem postos, no fim da tabela */
-  const L = staff(),
+  const L = staff().filter((e) => !saiuDaSemana(e)),
     faixas = hasPosts(),
     pk = postKeys(),
     pIdx = (e) => (pk.indexOf(e.station) < 0 ? 99 : pk.indexOf(e.station)),
@@ -2719,7 +2745,7 @@ function renderOperators() {
   document.getElementById('operatorsList').innerHTML = w.employees
     .map(
       (e, i) =>
-        `<article class="operator-card" id="operator-${e.id}"><h3>Colaboradora ${e.id} <button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${optionsDe(e)}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
+        saiuDaSemana(e) ? '' : `<article class="operator-card" id="operator-${e.id}"><h3>Colaboradora ${e.id} <button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${optionsDe(e)}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
           (d) => d[0] !== 'domingo',
         )
           .map(
@@ -5321,7 +5347,7 @@ function alertaTravada(semanas, acao) {
 }
 /* build 271: excluir com semana travada → marca "Saiu da escala" só nas semanas destravadas (as travadas não mudam).
    Nessas semanas ela some da escala, dos domingos, das folgas e dos PDVs; o histórico das travadas continua. */
-async function tiraDasDestravadas(i, livres, travadas) {
+async function tiraDasDestravadas(i, livres, travadas, jaConfirmou) {
   const sel = state.selectedSector,
     weeks = sector().weeks,
     r = roster()[i],
@@ -5333,7 +5359,7 @@ async function tiraDasDestravadas(i, livres, travadas) {
     na = (a) => (a.length === 1 ? 'na ' : 'nas ') + lst(a),
     sl = livres.map((x) => x + 1),
     ultimaLivre = livres[livres.length - 1] === weeks.length - 1;
-  const v = await askEscolha(
+  const v = jaConfirmou ? 'so' : await askEscolha(
     '🔒 ' + (travadas.length === 1 ? 'A ' : 'As ') + lst(travadas) + (travadas.length === 1 ? ' está travada.' : ' estão travadas.') +
       '\n\nPosso tirar ' + name + ' só ' + da(sl) + '. Nas semanas travadas ela continua como está.' +
       (ultimaLivre ? '' : '\n\nSe ela saiu de vez, destrave também as semanas seguintes para tirar dela lá.') +
@@ -5367,7 +5393,7 @@ async function tiraDasDestravadas(i, livres, travadas) {
     balanceOffs(w, true);
     if (hasPdv()) assignPdvs(w, wi);
   });
-  state.notice = name + ' saiu da escala ' + na(sl) + '. ' + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
+  state.notice = name + ' saiu da escala ' + na(sl) + ' (nas semanas anteriores ela continua). ' + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
   render();
   toast(name + ' tirada ' + da(sl) + '. Dá para desfazer na aba Gerar.', true);
 }
@@ -5378,13 +5404,29 @@ async function removeEmployee(i) {
   const w0 = weeks[0];
   if (!w0.employees[i]) return;
   {
-    const tv = weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
-    if (tv.length) {
-      /* build 271: com semana travada, dá para tirar a pessoa só das semanas destravadas; as travadas ficam como estão */
-      const livres = weeks.map((w, wi) => (!w.travada && w.employees[i] ? wi : -1)).filter((x) => x >= 0);
-      if (!livres.length) return alertaTravada(tv, 'excluir a colaboradora');
-      return tiraDasDestravadas(i, livres, tv);
-    }
+    /* build 273: o cadastro é de cada semana — Excluir tira a pessoa da semana aberta em diante (as anteriores ficam como foram);
+       "de todas as semanas" só quando nenhuma está travada */
+    const trc = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
+    if (trc.length) return toast('🔒 Cadastro travado na Semana ' + trc.join(', ') + ': destrave o cadastro antes de excluir.');
+    const tv = weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean),
+      de = state.selectedWeek,
+      livres = weeks.map((w, wi) => (wi >= de && !w.travada && w.employees[i] ? wi : -1)).filter((x) => x >= 0);
+    if (!livres.length) return alertaTravada(tv.length ? tv : [de + 1], 'excluir a colaboradora');
+    const nome = weeks[livres[0]].employees[i].name,
+      sl = livres.map((x) => x + 1),
+      lstS = (a) => (a.length === 1 ? 'da Semana ' + a[0] : 'das Semanas ' + a.join(', ')),
+      ops = [['daqui', 'Tirar ' + lstS(sl)]];
+    if (!tv.length && de > 0) ops.push(['todas', 'Excluir de todas as semanas']);
+    const v = await askEscolha(
+      'Tirar ' + nome + ' da escala ' + lstS(sl) + '?\n\n' +
+        (de > 0 ? 'Nas semanas antes da Semana ' + (de + 1) + ' ela continua como foi.\n' : '') +
+        (tv.length ? '🔒 Semana travada (' + tv.join(', ') + ') não muda.\n' : '') +
+        '\nEla some dessas semanas (não fica como férias). ' + (hasPdv() ? 'As folgas e os PDVs são recalculados' : 'As folgas são recalculadas') + '. Dá para desfazer na aba Gerar.',
+      ops,
+    );
+    if (v === 'daqui' && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tv, true);
+    if (v !== 'daqui' && v !== 'todas') return;
+    /* daqui (na Semana 1 sem trava) ou todas: exclui de vez */
     const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
     if (tr.length) return toast('🔒 Cadastro travado na Semana ' + tr.join(', ') + ': excluir tiraria a pessoa de lá também. Destrave o cadastro antes de excluir.');
   }
@@ -5394,6 +5436,7 @@ async function removeEmployee(i) {
   }
   const name = w0.employees[i].name;
   if (
+    false &&
     !(await askConfirm(
       'Excluir ' +
         name +
@@ -5436,6 +5479,33 @@ async function removeEmployee(i) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-remove]');
   if (b) removeEmployee(+b.dataset.remove);
+  const v = e.target.closest('[data-volta-escala]');
+  if (v) {
+    /* build 273: trazer de volta quem saiu — da semana aberta em diante (semanas travadas não mudam) */
+    const i = +v.dataset.voltaEscala,
+      r = roster()[i],
+      weeks = sector().weeks,
+      de = ymd(date('domingo', state.selectedWeek));
+    if (!r || !r.aus) return;
+    snapDesfazer();
+    const trav = weeks.map((w, wi) => (w.travada ? [ymd(date('domingo', wi)), ymd(date('sábado', wi))] : null)).filter(Boolean);
+    const novo = [];
+    r.aus.forEach((a) => {
+      if (a.tipo !== 'saiu' || a.ate < de) return novo.push(a);
+      if (a.de < de) novo.push({ ...a, ate: ymd(new Date(date('domingo', state.selectedWeek).getTime() - 864e5)) });
+      trav.forEach(([ti, tf]) => {
+        if (a.de <= tf && ti <= a.ate) novo.push({ tipo: 'saiu', de: ti < a.de ? a.de : ti, ate: tf > a.ate ? a.ate : tf });
+      });
+    });
+    r.aus = novo;
+    weeks.forEach((w, wi) => {
+      if (wi < state.selectedWeek || w.travada) return;
+      balanceOffs(w, true);
+      if (hasPdv()) assignPdvs(w, wi);
+    });
+    render();
+    toast((week().employees[i] ? week().employees[i].name : 'Ela') + ' voltou para a escala da Semana ' + (state.selectedWeek + 1) + ' em diante.', true);
+  }
 });
 
 /* ===== importar planilha (.xlsx ou .csv): Nome, Setor, Posto (e, se houver, Restrição) ===== */
