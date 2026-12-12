@@ -7059,8 +7059,8 @@ function minFeriado(rasc, k) {
   if (Number.isFinite(v)) return v;
   return k ? sundayPostMin(k) : sundayMin();
 }
-function gruposFeriado() {
-  const emps = week().employees.filter((e) => e.name);
+function gruposFeriado(wi = state.selectedWeek) {
+  const emps = week().employees.filter((e) => e.name && !saiuDaSemana(e, wi)); /* build 280: quem saiu (ou ainda não entrou) não entra no feriado */
   return hasPosts() ? postKeys().map((k) => [k, emps.filter((e) => e.station === k)]).filter((g) => g[1].length) : [['', emps]];
 }
 /* postos abaixo do mínimo: [[nomeDoPosto, escaladas, mínimo]] */
@@ -7076,7 +7076,7 @@ function sugereFeriado(rasc, f, wi) {
     semente = f.d.getMonth() * 31 + f.d.getDate(),
     pessoas = {},
     total = rasc.turnos.map(() => 0);
-  gruposFeriado().forEach(([k, l]) => {
+  gruposFeriado(wi).forEach(([k, l]) => {
     const precisa = Math.min(minFeriado(rasc, k), l.length),
       carga = rasc.turnos.map(() => 0);
     l.map((e, i) => ({ e, n: feriadosNoAno(e.name, ano, f.iso), r: (i * 7 + semente) % Math.max(1, l.length) }))
@@ -7098,7 +7098,7 @@ function sugereFeriado(rasc, f, wi) {
   /* setor sem mínimo definido (todos os postos com 0): põe ao menos 1 pessoa em cada turno */
   if (!Object.keys(pessoas).length) {
     const livres = week()
-      .employees.filter((e) => e.name)
+      .employees.filter((e) => e.name && !saiuDaSemana(e, wi))
       .map((e, i) => ({ e, n: feriadosNoAno(e.name, ano, f.iso), r: (i * 7 + semente) % 97 }))
       .sort((x, y) => x.n - y.n || x.r - y.r);
     rasc.turnos.forEach((t, ti) => {
@@ -7210,7 +7210,7 @@ function abreEscalaFeriado(isoD) {
   const box = ov.querySelector('.fer-box');
   const desenha = () => {
     const probs = rasc.turnos.map((t) => problemasTurnoFeriado(t, f.d, wi));
-    const emps = week().employees.filter((e) => e.name),
+    const emps = week().employees.filter((e) => e.name && !saiuDaSemana(e, wi)),
       grupos = hasPosts() ? postKeys().map((k) => [k, emps.filter((e) => e.station === k)]).filter((g) => g[1].length) : [['', emps]];
     const modos = [
       ['duas', '2 equipes', 'Uma equipe abre a loja e outra fecha (turno da entrada e turno da saída).'],
@@ -9435,7 +9435,7 @@ function addBars() {
   if (sd && !sd.querySelector('#addSunBar')) {
     const wi = state.selectedWeek,
       w = week(),
-      list = w.employees.map((e, i) => ({ e, i, r: sundayEligible(i) })).filter((x) => !x.e.sundayWork && !semDomingo(x.e));
+      list = w.employees.map((e, i) => ({ e, i, r: sundayEligible(i) })).filter((x) => !x.e.sundayWork && !semDomingo(x.e) && !saiuDaSemana(x.e, wi));
     const ok = list.filter((x) => x.r === ''),
       no = list.filter((x) => x.r !== ''),
       fixos = w.employees.filter((e) => semDomingo(e) && !foraSemana(e, wi));
