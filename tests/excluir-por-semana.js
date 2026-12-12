@@ -33,5 +33,6 @@ T('Semanas 3 e 4 sem ela',await A.evaluate(()=>[2,3].every(i=>{state.selectedWee
 const pp=await A.evaluate(()=>{state.selectedWeek=3;render();return postsPanel()});
 T('painel do rodízio não conta quem saiu nem chama de férias',!/férias\/atestado/.test(pp),pp.replace(/<[^>]+>/g,' ').slice(0,200));
 T('resumo do ciclo não conta a semana de quem saiu como férias',await A.evaluate(()=>{const r=resumoCiclo().find(x=>x.name==='Bia Souza');return r&&r.aus===0}));
+T('resumo: marca "saiu em" e não pinta de vermelho',await A.evaluate(()=>{renderResumo();const tr=[...document.querySelectorAll('#resumoCiclo tr')].find(t=>/Bia Souza/.test(t.textContent));return tr&&/saiu em 20\/12/.test(tr.textContent)&&!/oa-bad/.test(tr.innerHTML)}));
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

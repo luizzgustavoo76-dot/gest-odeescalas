@@ -6078,7 +6078,11 @@ function resumoCiclo() {
       DAYS.forEach((d) => {
         const a = ausente(e, d[0], wi),
           t = worksOn(e, d[0], wi);
-        if (a && a.tipo === 'saiu') return; /* build 275: saiu da escala não conta como férias */
+        if (a && a.tipo === 'saiu') {
+          /* build 275: saiu da escala não conta como férias */
+          if (!r.saiuEm) r.saiuEm = a.de;
+          return;
+        }
         if (a) {
           r.aus++;
           if (d[0] === 'domingo') r.ausDom++;
@@ -6104,7 +6108,7 @@ function renderResumo() {
     lim = six ? 7 : 6;
   const rows = L.map(
     (r) =>
-      `<tr><th class="oa-row">${escape(r.name)}</th><td data-label="Domingos trabalhados">${r.domT}</td><td data-label="Domingos de folga" class="${r.domF + r.ausDom < 2 ? 'oa-bad' : ''}">${r.domF}</td><td data-label="Folgas na semana">${r.folgas}</td><td data-label="Dias trabalhados">${r.dias}</td><td data-label="Horas no ciclo">${hm(r.min)}</td><td data-label="Média por semana">${hm(Math.round(r.min / 4))}</td><td data-label="Maior sequência (dias)" class="${r.seq > lim ? 'oa-bad' : ''}">${r.seq}</td><td data-label="Férias / atestado">${r.aus || '—'}</td></tr>`,
+      `<tr><th class="oa-row">${escape(r.name)}${r.saiuEm ? ` <small class="saiu-tag">saiu em ${brData(r.saiuEm).slice(0, 5)}</small>` : ''}</th><td data-label="Domingos trabalhados">${r.domT}</td><td data-label="Domingos de folga" class="${r.domF + r.ausDom < 2 && !r.saiuEm ? 'oa-bad' : ''}">${r.domF}</td><td data-label="Folgas na semana">${r.folgas}</td><td data-label="Dias trabalhados">${r.dias}</td><td data-label="Horas no ciclo">${hm(r.min)}</td><td data-label="Média por semana">${hm(Math.round(r.min / 4))}</td><td data-label="Maior sequência (dias)" class="${r.seq > lim ? 'oa-bad' : ''}">${r.seq}</td><td data-label="Férias / atestado">${r.aus || '—'}</td></tr>`,
   ).join('');
   el.innerHTML = `<div class="section-heading"><div><p class="eyebrow">RESUMO DO CICLO</p><h2>Resumo por colaboradora</h2><p>${short(date('domingo', 0))} a ${short(date('sábado', 3))} · 4 semanas de ${SECTORS[state.selectedSector]}. Em vermelho: menos de 2 domingos de folga no mês ou mais de ${lim} dias seguidos de trabalho.</p></div></div><div class="table-wrap"><table class="oa-table resumo-table"><thead><tr><th>Colaboradora</th><th>Domingos trabalhados</th><th>Domingos de folga</th><th>Folgas na semana</th><th>Dias trabalhados</th><th>Horas no ciclo</th><th>Média por semana</th><th>Maior sequência (dias)</th><th>Dias de férias / atestado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
