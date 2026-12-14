@@ -287,6 +287,11 @@ Em Painel ADM → usuário → Editar há o campo **E-mail (usado para entrar)**
 ### Completar a partir da semana aberta (build 108)
 O botão de completar agora usa a **semana que está aberta como base** e só refaz as semanas **seguintes**: na Semana 1 é "Completar as 4 semanas"; na Semana 2 vira "Completar as Semanas 3 e 4" (a Semana 1 não é alterada); na Semana 3, "Completar a Semana 4"; na Semana 4 fica desativado. Se as semanas que serão substituídas foram mexidas à mão, o app pergunta antes (e diz o que não muda). Dá para voltar com Desfazer.
 
+## Build 281 — Imprimir todos os setores com o domingo
+
+- Na impressão de todos os setores, as folgas com data voltam a mostrar o domingo (trabalhado em amarelo, folga em vermelho), igual à Escala semanal de um setor. O período começa no domingo.
+- Continua sem folha de domingo separada.
+
 ## Build 272 — Conferir ponto com todos os setores
 
 - Quem tem mais de um setor abre a conferência do ponto já em "Todos os setores": os problemas de todos os setores aparecem juntos, com a coluna Setor. Setores sem ninguém batendo ponto no relógio ficam de fora.
