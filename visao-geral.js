@@ -63,25 +63,17 @@
   }
 
   /* build 268/269: imprimir a semana de todos os setores numa folha só, no MESMO padrão da "Escala semanal"
-     (cabeçalho com a logo, faixa azul do grupo, Entrada/Almoço/Saída e as folgas com data). Sem o domingo. */
+     (cabeçalho com a logo, faixa azul do grupo, Entrada/Almoço/Saída e as folgas com data). Build 281: as folgas com data incluem o domingo (trabalhado ou de folga), igual à Escala semanal. */
   function linhasSetor(k) {
     return como(k, () => {
       sector();
       const w = week(),
         wi = state.selectedWeek,
-        dias = DAYS.map((d) => d[0]).filter((d) => d !== 'domingo'),
         emps = [...w.employees].filter((e) => e.name && !foraSemana(e, wi)).sort((a, b) => a.shift - b.shift || a.name.localeCompare(b.name, 'pt-BR'));
-      const chip = (e, d) => {
-        const lab = DAYS.find((x) => x[0] === d)[1].replace('.', '') + ' ' + short(date(d, wi)).slice(0, 5);
-        if (closedDay(d, wi)) return `<span class="pc fer">${lab}</span>`;
-        if (ausente(e, d, wi)) return `<span class="pc aus">${lab}</span>`;
-        if (e.offDays.includes(d)) return `<span class="pc off">${lab}</span>`;
-        return `<span class="pc">${lab}</span>`;
-      };
       const posto = (e) => (hasPosts() ? POST_NAMES[e.station] || '' : '');
       const rows = emps.map((e) => {
         const s = w.shifts[e.shift] || {};
-        return `<tr><td class="n">${esc(typeof formataNome === 'function' ? formataNome(e.name) : e.name)}</td><td>${esc(posto(e))}</td><td>${s.start || ''}</td><td>${s.lunchStart && s.lunchEnd ? s.lunchStart + '–' + s.lunchEnd : '—'}</td><td>${s.end || ''}</td><td><div class="pcs">${dias.map((d) => chip(e, d)).join('')}</div></td></tr>`;
+        return `<tr><td class="n">${esc(typeof formataNome === 'function' ? formataNome(e.name) : e.name)}</td><td>${esc(posto(e))}</td><td>${s.start || ''}</td><td>${s.lunchStart && s.lunchEnd ? s.lunchStart + '–' + s.lunchEnd : '—'}</td><td>${s.end || ''}</td><td>${chipsPrint(e)}</td></tr>`;
       });
       return { n: emps.length, html: `<tr class="grp"><td colspan="6">${esc(SECTORS[k])} · ${emps.length} pessoa${emps.length === 1 ? '' : 's'}</td></tr>` + rows.join('') };
     }) || { n: 0, html: '' };
@@ -96,19 +88,19 @@
       base = await buildPrintHtml(false);
     } catch (e) {}
     const blocos = ks.map((k) => ({ k, ...linhasSetor(k) })).filter((b) => b.n);
-    const ini = date('segunda', wi),
+    const ini = date('domingo', wi),
       fim = date('sábado', wi);
     state.selectedWeek = orig;
     /* build 270: uma coluna só, na largura da folha, um setor embaixo do outro; se não couber, continua na folha seguinte
        (o cabeçalho da tabela se repete e a faixa do setor não fica sozinha no fim da folha) */
     const tab = (lista) =>
-      `<table><thead><tr><th style="width:24%">Colaboradora</th><th style="width:11%">Posto</th><th style="width:7%">Entrada</th><th style="width:11%">Almoço</th><th style="width:7%">Saída</th><th>Folgas com data (seg. a sáb.)</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
+      `<table><thead><tr><th style="width:24%">Colaboradora</th><th style="width:11%">Posto</th><th style="width:7%">Entrada</th><th style="width:11%">Almoço</th><th style="width:7%">Saída</th><th>Folgas com data</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
     const head = (base.match(/<head>[\s\S]*?<\/head>/) || [''])[0].replace(/<title>[\s\S]*?<\/title>/, '<title>Escala semanal · Todos os setores</title>'),
       ti = base.indexOf('<div class="top">'),
       tf = ti < 0 ? -1 : base.indexOf('<div class="title"', ti),
       topo = ti >= 0 && tf > ti ? base.slice(ti, tf) : '<div class="top"></div>';
     const extra = `<style>.page.todos{--f:10pt;--r:6.6mm}.todos thead{display:table-header-group}.todos tr{break-inside:avoid;page-break-inside:avoid}.todos tr.grp{break-after:avoid;page-break-after:avoid}.todos tr.grp td{font-size:9pt;padding:1.4mm 2mm}.todos .pc{font-size:calc(var(--f)*.7);padding:.5mm 0}.todos .title{margin:3mm 0 3mm}</style>`;
-    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span>Horários do turno da semana.</span></div></section></body></html>`;
+    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc dom-work"></i>Domingo trabalhado</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span><i class="pc fer-ab"></i>Feriado comum</span><span>Horários do turno da semana.</span></div></section></body></html>`;
     window.__ultimaImpressao = html;
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
