@@ -18,7 +18,7 @@ T('Semana 2: 4 ativas e aviso "Saíram"',r.tag==='4 ativas'&&/Carla Reis/.test(r
 T('não aparece como férias no dia',await A.evaluate(()=>{const p=pessoasDoDia(1,'segunda');return !p.aus.some(x=>x.e.name==='Carla Reis')&&!p.trab.some(x=>x.e.name==='Carla Reis')&&!p.folga.some(x=>x.e.name==='Carla Reis')}));
 T('Semana 1 continua com ela',await A.evaluate(()=>{state.selectedWeek=0;render();return /Carla/.test(document.getElementById('scheduleTable').innerText)&&document.getElementById('operatorsTag').textContent==='5 ativas'}));
 T('Semana 4 sem ela',await A.evaluate(()=>{state.selectedWeek=3;render();return !/Carla/.test(document.getElementById('scheduleTable').innerText)}));
-await A.evaluate(()=>{state.selectedWeek=2;render();document.querySelector('[data-volta-escala]').click()});await A.waitForTimeout(200);
+await A.evaluate(()=>{state.selectedWeek=2;render();document.querySelector('[data-volta-escala]').click()});await escolhe('recalc');
 T('trazer de volta: volta da Semana 3 em diante, Semana 2 continua sem ela',await A.evaluate(()=>{const s=[0,1,2,3].map(i=>{state.selectedWeek=i;render();return /Carla/.test(document.getElementById('scheduleTable').innerText)});return s.join(',')})==='true,false,true,true');
 /* semana 1 aberta, nada travado: Excluir = de todas */
 await A.evaluate(()=>{state.selectedWeek=0;render();window.__r=removeEmployee(4)});await escolhe('daqui');

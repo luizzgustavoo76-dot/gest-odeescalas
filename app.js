@@ -696,6 +696,7 @@ function recalcAus(de, ate) {
     const ini = ymd(date('domingo', wi)),
       fim = ymd(date('sábado', wi));
     if (ate < ini || de > fim) return;
+    if (w.travada || w.realizada) return; /* build 281: semana travada não muda */
     normalizeWeek(w);
     w.employees.forEach((e, i) => {
       if (e.sundayWork && ausente(e, 'domingo', wi)) {
@@ -718,7 +719,7 @@ function recalcAus(de, ate) {
   });
   return feitas;
 }
-function addAusencia(i, tipo, de, ate) {
+function addAusencia(i, tipo, de, ate, recalc = true) {
   if (!de || !ate) return toast('Erro: informe a data de início e a data de fim.');
   if (ate < de) return toast('Erro: a data de fim é antes da data de início.');
   const r = roster()[i];
@@ -727,8 +728,9 @@ function addAusencia(i, tipo, de, ate) {
   if (r.aus.some((x) => !(ate < x.de || de > x.ate))) return toast('Erro: essa pessoa já tem uma ausência registrada nesse período.');
   r.aus.push({ tipo: AUS_TIPOS[tipo] ? tipo : 'outro', de, ate });
   r.aus.sort((a, b) => (a.de < b.de ? -1 : 1));
-  const f = recalcAus(de, ate);
+  const f = recalc ? recalcAus(de, ate) : Object.assign([], { semSub: [], so: 1 });
   render();
+  if (f.so) return toast(AUS_TIPOS[tipo] + ' de ' + r.name + ' registrado(a): ' + brData(de) + ' a ' + brData(ate) + '. As folgas e os domingos das outras não mudaram: confira o domingo e a cobertura.', true);
   toast(
     AUS_TIPOS[tipo] +
       ' de ' +
@@ -745,22 +747,26 @@ function addAusencia(i, tipo, de, ate) {
     !f.semSub.length,
   );
 }
-function delAusencia(i, k) {
+function delAusencia(i, k, recalc = true) {
   const r = roster()[i];
   if (!r || !r.aus || !r.aus[k]) return;
   const x = r.aus.splice(k, 1)[0];
-  const f = recalcAus(x.de, x.ate);
+  const f = recalc ? recalcAus(x.de, x.ate) : [];
   render();
-  toast('Ausência removida.' + (f.length ? ' Folgas recalculadas na(s) semana(s) ' + f.join(', ') + '. Confira os domingos.' : ''), true);
+  toast('Ausência removida.' + (recalc ? '' : ' As folgas das outras não mudaram; marque as folgas dela à mão.') + (f.length ? ' Folgas recalculadas na(s) semana(s) ' + f.join(', ') + '. Confira os domingos.' : ''), true);
 }
 document.addEventListener('click', (ev) => {
   const a = ev.target.closest && ev.target.closest('[data-aus-add]'),
     d = ev.target.closest && ev.target.closest('[data-aus-del]');
   if (a) {
     const box = a.closest('.aus-box');
-    addAusencia(+a.dataset.ausAdd, box.querySelector('[data-aus-tipo]').value, box.querySelector('[data-aus-de]').value, box.querySelector('[data-aus-ate]').value);
+    const args = [+a.dataset.ausAdd, box.querySelector('[data-aus-tipo]').value, box.querySelector('[data-aus-de]').value, box.querySelector('[data-aus-ate]').value];
+    askEscolha('Registrar a ausência?\n\nAs folgas e os domingos das outras só mudam se você escolher recalcular. Semana travada não muda.', [['so', 'Registrar (folgas das outras não mudam)'], ['recalc', 'Registrar e recalcular folgas e domingos']], 'recalc').then((v) => v && addAusencia(...args, v === 'recalc'));
   }
-  if (d) delAusencia(+d.dataset.ausDel, +d.dataset.k);
+  if (d) {
+    const di = +d.dataset.ausDel, dk = +d.dataset.k;
+    askEscolha('Remover a ausência?\n\nAs folgas das outras só mudam se você escolher recalcular. Semana travada não muda.', [['so', 'Remover (folgas das outras não mudam)'], ['recalc', 'Remover e recalcular as folgas']], 'recalc').then((v) => v && delAusencia(di, dk, v === 'recalc'));
+  }
 });
 /* ===== geração automática (opcional): só roda quando o botão é clicado; guarda cópia para desfazer ===== */
 /* estudante/mãe: CCT protege contra escala após 18h; troca de turno com quem não tem restrição (preferindo quem não trabalha no domingo) */
@@ -3287,7 +3293,7 @@ function aplicaCorrecao(id) {
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-fix]');
-  if (b) aplicaCorrecao(b.dataset.fix);
+  if (b) confirmaAntes('Corrigir este erro?\n\nA correção pode mexer nas folgas ou no domingo de outras pessoas da semana.', () => aplicaCorrecao(b.dataset.fix));
 });
 
 /* ===== Caixinha de erros ao lado de "Baixar para imprimir": vermelha com a quantidade de erros, verde quando está tudo certo ===== */
@@ -3438,7 +3444,7 @@ document.addEventListener('click', (ev) => {
   } else if (t.dataset.errfecha !== undefined) {
     errPainelAberto = false;
     renderErrChip();
-  } else if (t.dataset.errtodos !== undefined) corrigirTodos();
+  } else if (t.dataset.errtodos !== undefined) confirmaAntes('Corrigir todos os erros?\n\nAs correções podem mexer nas folgas, domingos e turnos de várias pessoas.', corrigirTodos);
   else if (t.dataset.errsem !== undefined) {
     state.selectedWeek = +t.dataset.errsem;
     render();
@@ -4756,7 +4762,7 @@ async function completarSemanas() {
   if (!depois.length) return toast('Esta é a última semana do ciclo: não há semanas depois dela para completar.', true);
   /* pergunta antes de substituir semanas que já têm conteúdo (e avisa o que NÃO muda) */
   const temConteudo = depois.some((i) => weeks[i].employees.some((e) => e.sundayWork));
-  if (temConteudo && sector().sigCompletar !== sigOutras(b)) {
+  if (!window.TESTE_AUTO_OK || (temConteudo && sector().sigCompletar !== sigOutras(b))) {
     const ok = await askConfirm(
       (nums.length > 1 ? 'As semanas ' : 'A semana ') + nomes + (nums.length > 1 ? ' têm' : ' tem') + ' alterações feitas depois do último preenchimento automático.\n\n' +
         'Completar vai substituir ' + (nums.length > 1 ? 'as semanas ' : 'a semana ') + nomes + ' pelo cálculo a partir da Semana ' + (b + 1) + '.' +
@@ -5361,7 +5367,7 @@ function alertaTravada(semanas, acao) {
 }
 /* build 271: excluir com semana travada → marca "Saiu da escala" só nas semanas destravadas (as travadas não mudam).
    Nessas semanas ela some da escala, dos domingos, das folgas e dos PDVs; o histórico das travadas continua. */
-async function tiraDasDestravadas(i, livres, travadas, jaConfirmou) {
+async function tiraDasDestravadas(i, livres, travadas, jaConfirmou, recalc) {
   const sel = state.selectedSector,
     weeks = sector().weeks,
     r = roster()[i],
@@ -5404,14 +5410,19 @@ async function tiraDasDestravadas(i, livres, travadas, jaConfirmou) {
       p.sundayWork = false;
       p.offDays = [];
     }
-    balanceOffs(w, true);
-    if (hasPdv()) assignPdvs(w, wi);
+    /* build 281: só recalcula as folgas/PDVs das outras se o gerente escolheu */
+    if (recalc) {
+      balanceOffs(w, true);
+      if (hasPdv()) assignPdvs(w, wi);
+    }
   });
-  state.notice = name + ' saiu da escala ' + na(sl) + ' (nas semanas anteriores ela continua). ' + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
+  state.notice = name + ' saiu da escala ' + na(sl) + ' (nas semanas anteriores ela continua). ' + (recalc ? 'Folgas recalculadas. ' : 'As folgas das outras ficaram como estavam. ') + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
   render();
   toast(name + ' tirada ' + da(sl) + '. Dá para desfazer na aba Gerar.', true);
 }
+let recalcExclusao = false;
 async function removeEmployee(i) {
+  recalcExclusao = false;
   const sel = state.selectedSector,
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
@@ -5435,17 +5446,21 @@ async function removeEmployee(i) {
     const nome = weeks[livres[0]].employees[i].name,
       sl = livres.map((x) => x + 1),
       lstS = (a) => (a.length === 1 ? 'da Semana ' + a[0] : 'das Semanas ' + a.join(', ')),
-      ops = [['daqui', 'Tirar ' + lstS(sl)]];
+      ops = [['daqui', 'Tirar ' + lstS(sl) + ' (folgas das outras não mudam)'], ['daquiR', 'Tirar e recalcular as folgas' + (hasPdv() ? ' e PDVs' : '')]];
     if (!tv.length && de > 0) ops.push(['todas', 'Excluir de todas as semanas']); /* só sem nada travado */
+    const domingos = livres.filter((wi) => weeks[wi].employees[i].sundayWork).map((x) => x + 1);
     const v = await askEscolha(
       'Tirar ' + nome + ' da escala ' + lstS(sl) + '?\n\n' +
         (de > 0 ? 'Nas semanas antes da Semana ' + (de + 1) + ' ela continua como foi.\n' : '') +
         (tvDepois.length ? '🔒 Semana travada (' + tvDepois.join(', ') + ') não muda.\n' : '') +
-        '\nEla some dessas semanas (não fica como férias). ' + (hasPdv() ? 'As folgas e os PDVs são recalculados' : 'As folgas são recalculadas') + '. Dá para desfazer na aba Gerar.',
+        '\nEla some dessas semanas (não fica como férias). As folgas e os domingos das outras só mudam se você escolher recalcular.' +
+        (domingos.length ? '\n\n⚠️ Ela trabalhava no domingo da Semana ' + domingos.join(', ') + ': esse domingo fica com uma pessoa a menos.' : '') +
+        '\n\nDá para desfazer na aba Gerar.',
       ops,
     );
-    if (v === 'daqui' && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tvDepois, true);
-    if (v !== 'daqui' && v !== 'todas') return;
+    recalcExclusao = v === 'daquiR';
+    if ((v === 'daqui' || v === 'daquiR') && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tvDepois, true, recalcExclusao);
+    if (v !== 'daqui' && v !== 'daquiR' && v !== 'todas') return;
     /* daqui (na Semana 1 sem trava) ou todas: exclui de vez */
     const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
     if (tr.length) return toast('🔒 Cadastro travado na Semana ' + tr.join(', ') + ': excluir tiraria a pessoa de lá também. Destrave o cadastro antes de excluir.');
@@ -5486,17 +5501,17 @@ async function removeEmployee(i) {
     }
   });
   normalize();
-  weeks.forEach((w) => balanceOffs(w, true));
-  if (hasPdv()) weeks.forEach((w, wi) => assignPdvs(w, wi));
+  if (recalcExclusao) {
+    weeks.forEach((w) => balanceOffs(w, true));
+    if (hasPdv()) weeks.forEach((w, wi) => assignPdvs(w, wi));
+  }
   state.notice =
     name +
-    ' foi excluída. Numeração refeita, folgas' +
-    (hasPdv() ? ' e PDVs' : '') +
-    ' recalculados nas 4 semanas. Se algum posto obrigatório do domingo ficou sem ninguém, o painel de conformidade avisa.';
+    ' foi excluída. ' + (recalcExclusao ? 'Folgas' + (hasPdv() ? ' e PDVs' : '') + ' recalculados.' : 'As folgas das outras ficaram como estavam.') + ' Se algum posto obrigatório do domingo ficou sem ninguém, o painel de conformidade avisa.';
   render();
   toast(name + ' excluída. Dá para desfazer na aba Gerar.', true);
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-remove]');
   if (b) removeEmployee(+b.dataset.remove);
   const v = e.target.closest('[data-volta-escala]');
@@ -5507,6 +5522,11 @@ document.addEventListener('click', (e) => {
       weeks = sector().weeks,
       de = ymd(date('domingo', state.selectedWeek));
     if (!r || !r.aus) return;
+    const quer = await askEscolha(
+      'Trazer ' + (week().employees[i] ? week().employees[i].name : 'ela') + ' de volta da Semana ' + (state.selectedWeek + 1) + ' em diante?\n\nSemana travada não muda. As folgas das outras só mudam se você escolher recalcular; se não, só ela ganha folgas (confira).',
+      [['so', 'Trazer de volta (folgas das outras não mudam)'], ['recalc', 'Trazer e recalcular as folgas' + (hasPdv() ? ' e PDVs' : '')]],
+    );
+    if (!quer) return;
     snapDesfazer();
     const trav = weeks.map((w, wi) => (w.travada ? [ymd(date('domingo', wi)), ymd(date('sábado', wi))] : null)).filter(Boolean);
     const novo = [];
@@ -5520,6 +5540,14 @@ document.addEventListener('click', (e) => {
     r.aus = novo;
     weeks.forEach((w, wi) => {
       if (wi < state.selectedWeek || w.travada) return;
+      if (quer !== 'recalc') {
+        /* só ela ganha folgas de volta; as das outras não mudam */
+        const keep = state.selectedWeek, p = w.employees[i];
+        state.selectedWeek = wi;
+        if (p && !(p.offDays || []).length) p.offDays = offForEmp(w, p, i);
+        state.selectedWeek = keep;
+        return;
+      }
       balanceOffs(w, true);
       if (hasPdv()) assignPdvs(w, wi);
     });
@@ -8572,16 +8600,16 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (apply) {
-    applyRotation();
+    confirmaAntes('Aplicar o rodízio de turnos nas 4 semanas?\n\nOs turnos de todas mudam conforme o rodízio.', applyRotation);
     return;
   }
   if (copy) {
     replicate(copy.dataset.replicate, copy.dataset.alvo || 'todas');
     return;
   }
-  if (suggest) suggestOffDays();
-  if (sun) suggestSundays();
-  if (allOff) suggestOffAll();
+  if (suggest) confirmaAntes('Sugerir folgas nesta semana?\n\nAs folgas de todas desta semana são recalculadas (o que você marcou à mão pode mudar).', suggestOffDays);
+  if (sun) confirmaAntes('Sugerir os domingos?\n\nQuem trabalha no domingo e as folgas podem mudar nas semanas abertas.', suggestSundays);
+  if (allOff) confirmaAntes('Recalcular as folgas das 4 semanas?\n\nAs folgas e os domingos de todas são refeitos (o que você marcou à mão pode mudar).', suggestOffAll);
   if (comp) completarSemanas();
   /* build 265: "Em todas as semanas" e "Nesta e nas próximas" levam os números da semana aberta junto */
   const levaPlano = (desde) => {
@@ -8685,7 +8713,8 @@ document.getElementById('resetButton').addEventListener('click', async () => {
 render();
 /* confirmação dentro do app (o navegador bloqueia confirm() em páginas incorporadas) */
 /* pergunta com várias opções (botões); devolve a chave escolhida ou null */
-function askEscolha(msg, opcoes) {
+function askEscolha(msg, opcoes, testeOk) {
+  if (testeOk && window.TESTE_AUTO_OK) return Promise.resolve(testeOk);
   return new Promise((res) => {
     const ov = document.createElement('div');
     ov.className = 'ask-overlay';
@@ -8706,6 +8735,11 @@ function askEscolha(msg, opcoes) {
     document.body.appendChild(ov);
     ov.querySelector('[data-e="' + opcoes[0][0] + '"]').focus();
   });
+}
+/* build 281: toda ação que mexe em várias folgas/semanas pergunta antes (balão com OK) */
+function confirmaAntes(msg, fn) {
+  if (window.TESTE_AUTO_OK) return Promise.resolve(fn()); /* só nos testes automáticos */
+  return askConfirm(msg + '\n\nSemana travada não muda. Dá para voltar com Desfazer.').then((ok) => (ok ? fn() : toast('Nada foi alterado.', true)));
 }
 function askConfirm(msg) {
   return new Promise((res) => {
@@ -9630,7 +9664,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('[data-sun-rem]');
   if (b) removeSundayWorker(+b.dataset.sunRem);
 });
-function addEmployee(station, nameIn) {
+function addEmployee(station, nameIn, recalc = true) {
   const sel = state.selectedSector,
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
@@ -9683,17 +9717,25 @@ function addEmployee(station, nameIn) {
       c = w.shifts.map((sh, i) => (sh.posto && sh.posto !== e.station ? Infinity : w.employees.filter((x) => x !== e && x.station === e.station && x.shift === i).length));
     e.shift = c.indexOf(Math.min(...c));
   });
-  weeks.forEach((w, wi) => recebeu(wi) && !w.travada && balanceOffs(w, true));
-  if (hasPdv()) weeks.forEach((w, wi) => recebeu(wi) && !w.travada && assignPdvs(w, wi));
+  if (recalc) {
+    weeks.forEach((w, wi) => recebeu(wi) && !w.travada && balanceOffs(w, true));
+    if (hasPdv()) weeks.forEach((w, wi) => recebeu(wi) && !w.travada && assignPdvs(w, wi));
+  } else
+    weeks.forEach((w, wi) => {
+      /* build 281: só a nova ganha folgas; as das outras não mudam */
+      if (!recebeu(wi) || w.travada || !w.employees[n]) return;
+      const keep = state.selectedWeek;
+      state.selectedWeek = wi;
+      w.employees[n].offDays = offForEmp(w, w.employees[n], n);
+      state.selectedWeek = keep;
+    });
   if (pulou.length) toast('🔒 ' + r[n].name + ' não entrou na Semana ' + pulou.join(', ') + ' (semana ou cadastro travado, ou com outra quantidade de ativas).');
   state.notice =
     r[n].name +
     ' adicionada' +
     (hasPosts() ? ' no posto ' + POST_NAMES[r[n].station] : '') +
     (state.selectedWeek > 0 ? ' da Semana ' + (state.selectedWeek + 1) + ' em diante (nas anteriores ela não aparece)' : ' nas 4 semanas') +
-    '. Turno, folgas' +
-    (hasPdv() ? ' e PDV' : '') +
-    ' foram recalculados; o domingo dela fica como "não trabalha" (use o botão do domingo). Você pode desfazer em "Gerar".';
+    (recalc ? '. Turno, folgas' + (hasPdv() ? ' e PDV' : '') + ' foram recalculados;' : '. As folgas das outras não mudaram (só as dela foram sugeridas);') + ' o domingo dela fica como "não trabalha" (use o botão do domingo). Você pode desfazer em "Gerar".';
   render();
   toast(r[n].name + ' adicionada.', true);
 }
@@ -9722,9 +9764,14 @@ document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('#addEmpBtn')) {
     const sel = document.getElementById('addEmpPost');
     const nm = document.getElementById('addEmpName');
-    addEmployee(sel ? sel.value : undefined, nm ? nm.value : '');
-    const n2 = document.getElementById('addEmpName');
-    if (n2) n2.value = '';
+    const st = sel ? sel.value : undefined,
+      nome = nm ? nm.value : '';
+    askEscolha('Adicionar ' + (nome.trim() || 'a colaboradora') + '?\n\nAs folgas das outras só mudam se você escolher recalcular. Semana travada não muda.', [['so', 'Adicionar (folgas das outras não mudam)'], ['recalc', 'Adicionar e recalcular as folgas' + (hasPdv() ? ' e PDVs' : '')]], 'recalc').then((v) => {
+      if (!v) return;
+      addEmployee(st, nome, v === 'recalc');
+      const n2 = document.getElementById('addEmpName');
+      if (n2) n2.value = '';
+    });
     return;
   }
   if (e.target.closest && e.target.closest('#addSunBtn')) {
@@ -10253,6 +10300,9 @@ document.addEventListener('click', (e) => {
   const conta = () => compliance().filter((x) => /dias seguidos/.test(x.text)).length,
     antes = conta();
   if (!antes) return toast('Nada a recalcular: ninguém passa de ' + maxSeguidos() + ' dias seguidos em ' + SECTORS[state.selectedSector] + '.', true);
+  confirmaAntes('Recalcular as folgas de quem passa de ' + maxSeguidos() + ' dias seguidos?\n\nAs folgas podem mudar.', () => recalcSeg(conta, antes));
+});
+function recalcSeg(conta, antes) {
   const sel = state.selectedSector,
     snap = { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) };
   corrigeTudo();
@@ -10266,7 +10316,7 @@ document.addEventListener('click', (e) => {
       : 'Pronto: semanas recalculadas, ninguém passa de ' + maxSeguidos() + ' dias seguidos. Se não gostou, use Desfazer.',
     !depois,
   );
-});
+}
 document.addEventListener(
   'change',
   (e) => {

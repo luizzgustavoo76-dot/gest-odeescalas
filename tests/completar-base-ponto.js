@@ -5,7 +5,7 @@ const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));i
 const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-11-30T14:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
-await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.goto(BASE+'/index.html');await A.evaluate(()=>window.TESTE_AUTO_OK=1);await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 // Açougue e Frios: a semana 1 veio do ponto (domingo 29 e segunda 30); no plano antigo dela ninguém trabalhava domingo
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='acougue-frios';state.baseMonday='2026-11-29';setActive(12);replicate('team');

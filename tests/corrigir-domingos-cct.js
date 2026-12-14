@@ -5,7 +5,7 @@ const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));i
 const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
-await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.goto(BASE+'/index.html');await A.evaluate(()=>window.TESTE_AUTO_OK=1);await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 const chk=()=>A.evaluate(()=>{const ws=sector().weeks;const n=ws[0].employees.length;const r=[];for(let i=0;i<n;i++){const f=ws.map(w=>!!w.employees[i].sundayWork);const c=f.filter(Boolean).length;const seg=f.some((v,k)=>k<3&&v&&f[k+1]);if(c>2||seg)r.push(roster()[i].name+':'+f.map(Number).join(''))}return r});
 // 1) função direta: pessoa 0 em 3 domingos (1 seguido) e outras 5 domingos por semana

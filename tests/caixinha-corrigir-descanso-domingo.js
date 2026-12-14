@@ -5,7 +5,7 @@ const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));i
 const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-12-03T07:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
-await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.goto(BASE+'/index.html');await A.evaluate(()=>window.TESTE_AUTO_OK=1);await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 // caso da Maristela (Fabiano): 3º turno sai 20:44 no sábado 19/12 e o domingo 20/12 tem Turno 1 (07:40) e Turno 2 (08:30)
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:00';state.settings.weekClose='20:30';state.settings.feriados={'2026-12-19':{tipo:'excluido'}};state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';const sec=sector();sec.domVarios=true;sec.abertura={dom:'07:40',sem:'07:40'};state.selectedWeek=0;setActive(8);replicate('team');

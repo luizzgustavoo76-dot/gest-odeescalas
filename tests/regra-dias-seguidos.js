@@ -5,7 +5,7 @@ const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));i
 const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
-await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+await A.goto(BASE+'/index.html');await A.evaluate(()=>window.TESTE_AUTO_OK=1);await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 // 6 dias seguidos (folga dom+seg na sem 3; trabalha dom na sem 4 e folga ter): Ter..Dom..Seg = 7? monta exatamente 6
 await A.evaluate(()=>{state.baseMonday='2026-11-22';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6);week().employees.forEach((e,k)=>{e.sundayWork=k%2===0;e.offDays=e.sundayWork?['segunda','terça']:['quarta']})}
