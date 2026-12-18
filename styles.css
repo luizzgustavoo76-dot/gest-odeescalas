@@ -1151,3 +1151,7 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 /* build 289: aviso de alteração feita por outra pessoa */
 .outro-mexeu{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin:10px 16px;padding:12px 14px;border-radius:10px;background:#fff7e0;border:2px solid #f7c82c;color:#3b2f00;font-size:14px}
 .outro-mexeu ul{margin:6px 0 0 18px;padding:0;font-size:13px}.outro-mexeu p{margin:6px 0 0;font-size:13px}.om-bt{display:flex;gap:6px;flex-wrap:wrap}
+/* build 290: trocar folga */
+.troca-box{max-width:520px}.troca-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:8px 0}.troca-grid label{display:flex;flex-direction:column;font-size:13px;gap:3px}
+.troca-res{font-size:13.5px;line-height:1.45;background:#f5f7fb;border-radius:8px;padding:8px 10px;min-height:2.6em}
+@media(max-width:560px){.troca-grid{grid-template-columns:1fr}}

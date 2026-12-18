@@ -5358,6 +5358,83 @@ function travadasQueMudariam(novas) {
     .map((w, wi) => (w.travada && JSON.stringify(w) !== JSON.stringify(novas ? novas[wi] : null) ? wi + 1 : 0))
     .filter(Boolean);
 }
+/* build 290: troca de folga entre duas pessoas na semana aberta (o dia de folga de uma vira da outra e vice-versa).
+   Domingo também troca: quem folgava no domingo passa a trabalhar nele e a outra folga. Não mexe em ninguém mais. */
+const folgasDe = (e) => [...(e.sundayWork ? [] : ['domingo']), ...e.offDays.filter((d) => d !== 'domingo')];
+function aplicaTroca(w, a, b, da, db) {
+  const A = w.employees[a],
+    B = w.employees[b];
+  const novaA = folgasDe(A).filter((d) => d !== da).concat(db),
+    novaB = folgasDe(B).filter((d) => d !== db).concat(da);
+  const poe = (e, l) => {
+    e.sundayWork = !l.includes('domingo');
+    e.offDays = DAYS.map((d) => d[0]).filter((d) => d !== 'domingo' && l.includes(d));
+  };
+  poe(A, novaA);
+  poe(B, novaB);
+}
+async function trocaFolga() {
+  const wi = state.selectedWeek,
+    w = week();
+  if (w.travada || w.realizada) return alertaTravada([wi + 1], 'trocar folga');
+  const pess = w.employees.map((e, i) => ({ e, i })).filter(({ e }) => !saiuDaSemana(e, wi) && !DAYS.every((d) => ausente(e, d[0], wi)));
+  if (pess.length < 2) return toast('Precisa de pelo menos duas pessoas na semana para trocar folga.', true);
+  const nomeDia = (d) => (DAYS.find((x) => x[0] === d) || [d, d])[1].replace('.', '') + ' ' + short(date(d)).slice(0, 5);
+  const ov = document.createElement('div');
+  ov.className = 'ask-overlay';
+  const opts = (sel) => pess.map(({ e, i }) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${escape(e.name)}</option>`).join('');
+  ov.innerHTML = `<div class="ask-box troca-box" role="dialog" aria-modal="true"><p><b>Trocar folga · Semana ${wi + 1}</b><br><small>Escolha as duas pessoas e o dia de folga de cada uma. Uma fica com o dia da outra. Ninguém mais muda.</small></p>
+    <div class="troca-grid"><label>Pessoa 1<select id="trA">${opts(pess[0].i)}</select></label><label>Folga que ela dá<select id="trDa"></select></label>
+    <label>Pessoa 2<select id="trB">${opts(pess[1].i)}</select></label><label>Folga que ela dá<select id="trDb"></select></label></div>
+    <p id="trRes" class="troca-res"></p><div class="ask-actions"><button type="button" class="button outline" data-a="0">Cancelar</button><button type="button" class="button" data-a="1" id="trOk">Trocar</button></div></div>`;
+  document.body.appendChild(ov);
+  const $q = (s) => ov.querySelector(s);
+  const atualiza = () => {
+    const a = +$q('#trA').value,
+      b = +$q('#trB').value;
+    const fa = folgasDe(w.employees[a]),
+      fb = folgasDe(w.employees[b]);
+    const keepA = $q('#trDa').value,
+      keepB = $q('#trDb').value;
+    $q('#trDa').innerHTML = fa.map((d) => `<option value="${d}" ${d === keepA ? 'selected' : ''}>${nomeDia(d)}</option>`).join('');
+    $q('#trDb').innerHTML = fb.map((d) => `<option value="${d}" ${d === keepB ? 'selected' : ''}>${nomeDia(d)}</option>`).join('');
+    const da = $q('#trDa').value,
+      db = $q('#trDb').value,
+      nA = w.employees[a].name.split(' ')[0],
+      nB = w.employees[b].name.split(' ')[0];
+    let erro = '';
+    if (a === b) erro = 'Escolha duas pessoas diferentes.';
+    else if (!da || !db) erro = 'Uma das duas não tem folga nesta semana.';
+    else if (da === db) erro = 'As duas já folgam no mesmo dia: escolha dias diferentes.';
+    else if (fa.includes(db)) erro = nA + ' já folga na ' + nomeDia(db) + '.';
+    else if (fb.includes(da)) erro = nB + ' já folga na ' + nomeDia(da) + '.';
+    else if (ausente(w.employees[a], db, wi) || ausente(w.employees[b], da, wi)) erro = 'Uma das duas está de férias/atestado no dia da troca.';
+    const fixa = !erro && ((da !== 'domingo' && travada(w.employees[a], da)) || (db !== 'domingo' && travada(w.employees[b], db)));
+    $q('#trRes').innerHTML = erro ? '⚠️ ' + escape(erro) : `✅ <b>${escape(nA)}</b> passa a folgar na <b>${nomeDia(db)}</b> e trabalha na ${nomeDia(da)}.<br>✅ <b>${escape(nB)}</b> passa a folgar na <b>${nomeDia(da)}</b> e trabalha na ${nomeDia(db)}.${fixa ? '<br>🔒 Atenção: uma dessas é folga fixa.' : ''}`;
+    $q('#trOk').disabled = !!erro;
+  };
+  ['#trA', '#trB', '#trDa', '#trDb'].forEach((s) => $q(s).addEventListener('change', atualiza));
+  atualiza();
+  const ok = await new Promise((res) => ov.addEventListener('click', (ev) => {
+    const bt = ev.target.closest('[data-a]');
+    if (bt && !bt.disabled) res(bt.dataset.a === '1');
+    else if (ev.target === ov) res(false);
+  }));
+  const a = +$q('#trA').value,
+    b = +$q('#trB').value,
+    da = $q('#trDa').value,
+    db = $q('#trDb').value;
+  ov.remove();
+  if (!ok) return;
+  if (typeof snapDesfazer === 'function') snapDesfazer();
+  aplicaTroca(w, a, b, da, db);
+  render();
+  save();
+  toast('Folga trocada: ' + w.employees[a].name.split(' ')[0] + ' folga ' + nomeDia(db) + ' e ' + w.employees[b].name.split(' ')[0] + ' folga ' + nomeDia(da) + '. Confira os avisos da semana.', true);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-troca-folga]')) trocaFolga();
+});
 function alertaTravada(semanas, acao) {
   const lst = semanas.length === 1 ? 'A Semana ' + semanas[0] + ' está travada' : 'As Semanas ' + semanas.join(', ') + ' estão travadas';
   askEscolha('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.', [['ok', 'Entendi']]);
