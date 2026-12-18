@@ -1,0 +1,24 @@
+/* build 289: quando outra pessoa altera o setor, aparece quem, o que mudou e o botão para desfazer */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2000);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(4)}state.selectedWeek=0;const R=['Ana Lima','Bia Souza','Carla Reis','Dani Melo'];sector().weeks.forEach(w=>w.employees.forEach((e,k)=>{e.name=R[k];roster()[k].name=R[k]}));render();save()});await A.waitForTimeout(2000);
+const antes=await A.evaluate(()=>JSON.stringify(sector().weeks[1].employees.map(e=>e.offDays)));
+await A.evaluate(()=>{window.__rpc={nome_usuario:()=>({data:'Daniela',error:null})};const l=__db.escalas.find(e=>e.setor==='frente-caixa');const d=JSON.parse(JSON.stringify(l.dados));d.weeks[1].employees[0].offDays=['sábado'];d.weeks[1].employees[1].offDays=['sábado'];d.weeks[1].employees[2].sundayWork=!d.weeks[1].employees[2].sundayWork;
+ l.dados=d;l.atualizado_em='outro-1';__rt({new:{...l,dados:d,atualizado_em:'outro-1',atualizado_por:'u2'}})});await A.waitForTimeout(500);
+const t=await A.evaluate(()=>{const b=document.getElementById('outroMexeu');return b&&!b.hidden?b.innerText:''});
+T('aviso com quem mexeu',/Daniela alterou Frente de Caixa/.test(t),t);
+T('aviso com o que mudou',/Semana 2: folgas de Ana, Bia/.test(t)&&/Semana 2: domingo de Carla/.test(t),t);
+T('a mudança dela foi aplicada',await A.evaluate(()=>sector().weeks[1].employees[0].offDays.join()==='sábado'));
+await A.evaluate(()=>{window.__dbg=[];const o=window.askConfirm;window.askConfirm=function(m){__dbg.push('ask');return o(m).then(v=>{__dbg.push('v'+v);return v})}});await A.click('#omDesfaz');await A.waitForTimeout(200);
+await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().querySelector('[data-a="1"]').click());await A.waitForTimeout(2000);
+const dv=await A.evaluate(()=>JSON.stringify(sector().weeks[1].employees.map(e=>e.offDays)));T('Desfazer volta como estava',dv===antes,antes+' vs '+dv);
+T('e salva na nuvem',await A.evaluate((a)=>JSON.stringify(__db.escalas.find(e=>e.setor==='frente-caixa').dados.weeks[1].employees.map(e=>e.offDays))===a,antes));
+T('aviso some',await A.evaluate(()=>document.getElementById('outroMexeu').hidden));
+T('sem erros de script',!errs.length,errs.join(' | '));
+await b.close()})();

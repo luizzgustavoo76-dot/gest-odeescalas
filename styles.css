@@ -1148,3 +1148,6 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 /* build 288: histórico com o que mudou */
 .hist-mud{display:flex;flex-direction:column;gap:10px}.hist-item{border:1px solid #dbe2ec;border-radius:10px;padding:10px 12px}
 .hist-q{font-size:14px;color:#173766}.hist-item ul{margin:6px 0 8px 18px;padding:0;font-size:13px;color:#222}.hist-bt{display:flex;flex-wrap:wrap;gap:6px}.hist-bt .button{padding:4px 10px;min-height:0;font-size:12.5px}
+/* build 289: aviso de alteração feita por outra pessoa */
+.outro-mexeu{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin:10px 16px;padding:12px 14px;border-radius:10px;background:#fff7e0;border:2px solid #f7c82c;color:#3b2f00;font-size:14px}
+.outro-mexeu ul{margin:6px 0 0 18px;padding:0;font-size:13px}.outro-mexeu p{margin:6px 0 0;font-size:13px}.om-bt{display:flex;gap:6px;flex-wrap:wrap}

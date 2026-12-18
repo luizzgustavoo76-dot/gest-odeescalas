@@ -324,10 +324,54 @@
       const local=l.setor==='_config'?cfgDados():carga(l.setor);
       if(canon(local)===c){ver[l.setor]=l.atualizado_em;synced[l.setor]=JSON.stringify(local);return} // igual ao que já tenho
       const meu=JSON.stringify(local)!==synced[l.setor];
+      const antesJ=JSON.stringify(local);
       aplicar([l]);
       status('Atualizado por outra pessoa · '+hora(),'ok');
-      if(meu)warn('Outra pessoa alterou '+nomeSetor(l.setor)+'. Suas alterações pendentes nesse setor foram substituídas pela versão mais nova.');
+      if(l.setor!=='_config')avisoOutro(l,JSON.parse(antesJ),meu);
+      else if(meu)warn('Outra pessoa alterou '+nomeSetor(l.setor)+'. Suas alterações pendentes nesse setor foram substituídas pela versão mais nova.');
     }).subscribe();
+  }
+  /* build 289: quem mexeu, o que mudou e botão para desfazer a mudança da outra pessoa */
+  function diffSetor(a,b){
+    const out=[],nm=x=>String(x||'').split(' ')[0],lst=v=>v.length>6?v.slice(0,6).join(', ')+'…':v.join(', ');
+    const ra=(a._roster||[]).map(r=>r.name),rb=(b._roster||[]).map(r=>r.name);
+    const ent=rb.filter(n=>!ra.includes(n)),sai=ra.filter(n=>!rb.includes(n));
+    if(ent.length)out.push('Entrou no cadastro: '+lst(ent));if(sai.length)out.push('Saiu do cadastro: '+lst(sai));
+    const aus=(b._roster||[]).filter(r=>{const o=(a._roster||[]).find(x=>x.name===r.name);return o&&JSON.stringify(o.aus||[])!==JSON.stringify(r.aus||[])}).map(r=>nm(r.name));
+    if(aus.length)out.push('Férias/atestado/saída: '+lst(aus));
+    (b.weeks||[]).forEach((wb,k)=>{const wa=(a.weeks||[])[k];if(!wa)return;const S='Semana '+(k+1)+': ';
+      if(!!wa.travada!==!!wb.travada)out.push(S+(wb.travada?'travada':'destravada'));
+      if(JSON.stringify(wa.shifts)!==JSON.stringify(wb.shifts))out.push(S+'horários dos turnos');
+      const f=[],d=[],t=[],p=[];
+      (wb.employees||[]).forEach(e=>{const o=(wa.employees||[]).find(x=>x.name===e.name);if(!o)return;
+        if([...(o.offDays||[])].sort().join()!==[...(e.offDays||[])].sort().join())f.push(nm(e.name));
+        if(!!o.sundayWork!==!!e.sundayWork)d.push(nm(e.name));
+        if(o.shift!==e.shift)t.push(nm(e.name));
+        if(o.pdv!==e.pdv||o.station!==e.station)p.push(nm(e.name))});
+      if(f.length)out.push(S+'folgas de '+lst(f));if(d.length)out.push(S+'domingo de '+lst(d));if(t.length)out.push(S+'turno de '+lst(t));if(p.length)out.push(S+'posto/PDV de '+lst(p))});
+    return out;
+  }
+  window.__diffSetor=diffSetor;
+  async function avisoOutro(l,antes,meuPendente){
+    const muds=diffSetor(antes,l.dados);
+    if(!muds.length&&!meuPendente)return;
+    let quem='Outra pessoa';
+    if(l.atualizado_por&&me&&l.atualizado_por===me.id)quem='Você (em outro aparelho ou aba)';
+    else if(l.atualizado_por){try{const r=await sb.rpc('nome_usuario',{p_id:l.atualizado_por});if(r&&r.data)quem=r.data}catch(e){}}
+    let b=document.getElementById('outroMexeu');
+    if(!b){b=document.createElement('div');b.id='outroMexeu';b.className='outro-mexeu';b.setAttribute('role','alert');const m=document.querySelector('main');(m||document.body).insertBefore(b,(m||document.body).firstChild)}
+    const hh=new Date();const hr=String(hh.getHours()).padStart(2,'0')+':'+String(hh.getMinutes()).padStart(2,'0');
+    b.innerHTML='<div><b>🔔 '+escH(quem)+' alterou '+escH(nomeSetor(l.setor))+' às '+hr+'.</b>'+(muds.length?'<ul>'+muds.slice(0,8).map(t=>'<li>'+escH(t)+'</li>').join('')+(muds.length>8?'<li>…</li>':'')+'</ul>':'')+(meuPendente?'<p>⚠️ Você tinha alterações ainda não salvas nesse setor: elas foram substituídas pela versão dele(a). "Desfazer" volta a sua versão.</p>':'')+'</div><div class="om-bt"><button type="button" class="button outline" id="omDesfaz">Desfazer a mudança</button><button type="button" class="button" id="omOk">OK</button></div>';
+    b.hidden=false;
+    b.querySelector('#omOk').onclick=()=>{b.hidden=true};
+    b.querySelector('#omDesfaz').onclick=async()=>{
+      const ok=await askConfirm('Voltar '+nomeSetor(l.setor)+' para como estava antes da alteração de '+quem+'?\n\nA versão dele(a) fica guardada no Histórico.');
+      if(!ok)return;
+      const d={...antes},rs=d._roster;delete d._roster;
+      state.sectors[l.setor]=d;state.roster=state.roster||{};if(Array.isArray(rs)&&rs.length)state.roster[l.setor]=rs;
+      try{normalize();render();save()}catch(x){console.warn(x)}
+      b.hidden=true;toast('Mudança desfeita: '+nomeSetor(l.setor)+' voltou como estava.',true);
+    };
   }
 
   /* ---------- quem mais está com o mesmo setor aberto (presença em tempo real) ---------- */
