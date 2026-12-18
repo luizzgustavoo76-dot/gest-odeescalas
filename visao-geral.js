@@ -95,12 +95,12 @@
        (o cabeçalho da tabela se repete e a faixa do setor não fica sozinha no fim da folha) */
     const tab = (lista) =>
       `<table><thead><tr><th style="width:24%">Colaboradora</th><th style="width:11%">Posto</th><th style="width:7%">Entrada</th><th style="width:11%">Almoço</th><th style="width:7%">Saída</th><th>Folgas com data</th></tr></thead><tbody>${lista.map((b) => b.html).join('')}</tbody></table>`;
-    const head = (base.match(/<head>[\s\S]*?<\/head>/) || [''])[0].replace(/<title>[\s\S]*?<\/title>/, '<title>Escala semanal · Todos os setores</title>'),
+    const head = (base.match(/<head>[\s\S]*?<\/head>/) || [''])[0].replace(/<title>[\s\S]*?<\/title>/, '<title>Escala semanal · Todos os setores' + (typeof cidadeNome === 'function' && cidadeNome() ? ' · ' + cidadeNome() : '') + '</title>'),
       ti = base.indexOf('<div class="top">'),
       tf = ti < 0 ? -1 : base.indexOf('<div class="title"', ti),
       topo = ti >= 0 && tf > ti ? base.slice(ti, tf) : '<div class="top"></div>';
     const extra = `<style>.page.todos{--f:10pt;--r:6.6mm}.todos thead{display:table-header-group}.todos tr{break-inside:avoid;page-break-inside:avoid}.todos tr.grp{break-after:avoid;page-break-after:avoid}.todos tr.grp td{font-size:9pt;padding:1.4mm 2mm}.todos .pc{font-size:calc(var(--f)*.7);padding:.5mm 0}.todos .title{margin:3mm 0 3mm}</style>`;
-    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc dom-work"></i>Domingo trabalhado</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span><i class="pc fer-ab"></i>Feriado comum</span><span>Horários do turno da semana.</span></div></section></body></html>`;
+    const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores${typeof cidadeNome === 'function' && cidadeNome() ? ' · ' + cidadeNome() : ''}<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc dom-work"></i>Domingo trabalhado</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span><i class="pc fer-ab"></i>Feriado comum</span><span>Horários do turno da semana.</span></div></section></body></html>`;
     window.__ultimaImpressao = html;
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';

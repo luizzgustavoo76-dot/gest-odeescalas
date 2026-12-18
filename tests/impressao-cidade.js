@@ -1,0 +1,20 @@
+/* build 287: nome da cidade da conta nos títulos das impressões; conta sem cidade fica sem */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1300,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+const r=await A.evaluate(async()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(6);render();
+ const sem=async()=>{const h=await buildPrintHtml(false);const logo=await logoWebData();return {sem:h,dia:folhaDiaHtml('segunda',logo),fol:folhaFolgasHtml(logo)}};
+ window.defineCidade('araruna');const com=await sem();window.defineCidade(null);const semC=await sem();return {com,semC}});
+T('escala semanal: "Escala semanal · Frente de Caixa · Araruna"',/Escala semanal · Frente de Caixa · Araruna/.test(r.com.sem));
+T('domingo com a cidade',/Frente de Caixa · Araruna<\/b><\/span><\/div><div class="mid">Escala de domingo/.test(r.com.sem));
+T('título do arquivo com a cidade',/<title>Escala Frente de Caixa · Araruna/.test(r.com.sem));
+T('escala do dia com a cidade',/Escala do dia[^<]*· Araruna/.test(r.com.dia));
+T('folgas com a cidade',/· Araruna<\/h1>/.test(r.com.fol),r.com.fol.slice(0,300));
+T('conta sem cidade: sem cidade',!/Araruna/.test(r.semC.sem+r.semC.dia+r.semC.fol));
+T('sem erros de script',!errs.length,errs.join(' | '));
+await b.close()})();
