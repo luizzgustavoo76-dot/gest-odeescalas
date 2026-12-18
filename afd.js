@@ -215,6 +215,8 @@
     if (st !== null) {
       if (!v.length) {
         if (diaCompleto || corte > st + 60) out.alertas.push(['erro', 'Sem nenhuma batida (faltou ou não bateu o ponto)']);
+        /* build 284: já passou do horário de entrada (com tolerância) e ainda não bateu — avisa antes de virar falta */
+        else if (corte > st + TOL) out.alertas.push(['atenção', 'Ainda não bateu o ponto (entrada ' + hh(st) + '; ponto coletado até ' + hh(corte) + ')']);
       } else {
         if (v[0] > st + TOL) out.alertas.push(['atenção', 'Chegou ' + hh(v[0]) + ' (' + (v[0] - st) + ' min depois das ' + hh(st) + ')']);
         const pares = [];
