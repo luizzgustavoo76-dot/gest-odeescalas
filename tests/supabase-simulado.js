@@ -2,7 +2,7 @@
 try{window.__db=JSON.parse(sessionStorage.getItem('mdb')||'null')}catch(e){}window.__db=window.__db||{escalas:[],perfis:[{id:'u1',email:'a@a',papel:'admin'}]};window.__persist=()=>{try{sessionStorage.setItem('mdb',JSON.stringify(__db))}catch(e){}};window.__user=window.__user||'u1';window.__calls=[];window.__offline=false;window.__ver=window.__ver||1000;
 window.supabase={createClient(){let cb=null,sess=null;try{sess=JSON.parse(sessionStorage.getItem('msess')||'null')}catch(e){}
  const q0=t=>{const q={op:'select',f:[],inn:null,row:null,sel:false,
-  select(){q.sel=true;return q},insert(r){q.op='insert';q.row=r;return q},update(r){q.op='update';q.row=r;return q},
+  select(){q.sel=true;return q},insert(r){q.op='insert';q.row=r;return q},delete(){q.op='delete';return q},update(r){q.op='update';q.row=r;return q},
   eq(c,v){q.f.push([c,v]);return q},order(){return q},limit(){return q},in(c,v){q.inn=[c,v];return q},
   async maybeSingle(){const r=await q.run();return{data:(r.data||[])[0]||null,error:r.error}},
   then(res,rej){q.run().then(res,rej)},
@@ -16,6 +16,8 @@ window.supabase={createClient(){let cb=null,sess=null;try{sess=JSON.parse(sessio
    if(q.op==='insert'){if(T.some(r=>r.setor===q.row.setor&&r.dono===q.row.dono))return{data:null,error:{code:'23505',message:'duplicate key'}};
      if(!can(q.row))return{data:null,error:{message:'new row violates row-level security policy'}};
      const r={...JSON.parse(JSON.stringify(q.row)),atualizado_em:'v'+(++__ver),atualizado_por:__user};T.push(r);return{data:[{...r}],error:null}}
+   if(q.op==='delete'){const rows=T.filter(match).filter(r=>can(r));rows.forEach(r=>T.splice(T.indexOf(r),1));return{data:rows,error:null}}
+   if(q.op==='update'&&t!=='escalas'){const rows=T.filter(match).filter(r=>can(r));rows.forEach(r=>Object.assign(r,JSON.parse(JSON.stringify(q.row))));return{data:rows.map(r=>({...r})),error:null}}
    if(q.op==='update'){const rows=T.filter(match).filter(r=>can(r));rows.forEach(r=>{(__db.escalas_historico=__db.escalas_historico||[]).push({id:__db.escalas_historico.length+1,dono:r.dono,setor:r.setor,dados:JSON.parse(JSON.stringify(r.dados)),resumo:{colaboradoras:(r.dados.weeks&&r.dados.weeks[0].employees.length)||0,primeiros:[]},versao_em:'2026-11-14T10:00:00Z'});r.dados=JSON.parse(JSON.stringify(q.row.dados));r.atualizado_em='v'+(++__ver)});return{data:rows.map(r=>({...r})),error:null}}
   }};return q};
  return{auth:{async getSession(){if(/type=recovery/.test(location.hash)&&!sess)sess={user:{id:__user||'u1',email:'a@a'}};return{data:{session:sess}}},onAuthStateChange(f){cb=f;if(/type=recovery/.test(location.hash)){setTimeout(()=>{sess=sess||{user:{id:__user||'u1',email:'a@a'}};try{sessionStorage.setItem('msess',JSON.stringify(sess))}catch(e){}f('PASSWORD_RECOVERY',sess)},30)}return{}},async updateUser(o){__calls.push('updateUser '+o.password);if(o.password==='igual123')return{error:{message:'New password should be different from the old password.'}};return{data:{},error:null}},async signInWithPassword({email,password}){if(password!=='ok')return{error:{message:'Invalid login credentials'}};sess={user:{id:__user,email}};sessionStorage.setItem('msess',JSON.stringify(sess));cb('SIGNED_IN',sess);return{error:null}},async signOut(){sess=null;sessionStorage.removeItem('msess');cb('SIGNED_OUT',null)}},

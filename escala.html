@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#173766" />
+    <title>Escala · Bom Dia</title>
+    <style>
+      *{box-sizing:border-box}body{margin:0;font:15px/1.4 Arial,Helvetica,sans-serif;color:#111;background:#f1f4f8}
+      header{background:#173766;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+      header img{height:42px;border-radius:6px;background:#fff}header h1{margin:0;font-size:17px}header small{display:block;color:#cfe0ff;font-size:12px}
+      main{max-width:720px;margin:0 auto;padding:12px}
+      .card{background:#fff;border-radius:12px;padding:12px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+      label{font-weight:700;font-size:14px;display:block;margin-bottom:4px}
+      select{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #b8c3d4;background:#fff}
+      .tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{flex:1;padding:10px;border-radius:10px;border:2px solid #173766;background:#fff;color:#173766;font-weight:700;font-size:15px}
+      .tabs button.on{background:#173766;color:#fff}
+      .dia{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid #edf0f5;align-items:flex-start}.dia:last-child{border-bottom:0}
+      .dia .d{min-width:74px;font-weight:700;color:#173766}.dia .d small{display:block;font-weight:400;color:#697386}
+      .dia.hoje{background:#fff7e0;border-radius:8px}.dia.passou{opacity:.5}
+      .st{font-weight:700}.st.fol{color:#b91c1c}.st.trab{color:#14532d}.st.aus{color:#92400e}.st.fech{color:#6b7280}
+      .det{font-size:13.5px;color:#333}
+      .sem{font-size:13px;font-weight:700;color:#ba2025;text-transform:uppercase;letter-spacing:.4px;margin:14px 0 4px}
+      .dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.dias button{flex:0 0 auto;border:1px solid #b8c3d4;background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;color:#173766}
+      .dias button.on{background:#173766;color:#fff;border-color:#173766}.dias button b{display:block;font-size:15px}
+      .turno{margin:10px 0 0}.turno h3{margin:0 0 4px;font-size:15px;color:#173766}.turno h3 small{font-weight:400;color:#555}
+      .turno li{margin:2px 0}.turno ul{margin:0;padding-left:18px}
+      .msg{text-align:center;color:#555;padding:30px 10px}
+      .rod{font-size:12px;color:#697386;text-align:center;margin:16px 0 30px}
+    </style>
+  </head>
+  <body>
+    <header><img src="logo-web.png" alt="" /><div><h1 id="tt">Escala</h1><small id="sub">Carregando…</small></div></header>
+    <main id="m"><p class="msg">Carregando a escala…</p></main>
+    <script src="vendor/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script>
+      (function () {
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+        const NOMES = { domingo: 'Dom', segunda: 'Seg', terça: 'Ter', quarta: 'Qua', quinta: 'Qui', sexta: 'Sex', sábado: 'Sáb' };
+        const LONGO = { domingo: 'Domingo', segunda: 'Segunda', terça: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sábado: 'Sábado' };
+        const br = (i) => i.slice(8, 10) + '/' + i.slice(5, 7);
+        const hojeIso = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+        const M = document.getElementById('m');
+        const tok = new URLSearchParams(location.search).get('t') || '';
+        const KEY = 'bd_pub_nome_' + tok.slice(0, 8);
+        const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+        let D = null, aba = 'minha', diaSel = hojeIso;
+        const falha = (t) => { M.innerHTML = '<p class="msg">' + esc(t) + '</p>'; document.getElementById('sub').textContent = ''; };
+        if (!tok) return falha('Link incompleto. Peça o link da escala ao seu encarregado.');
+        const cfg = window.SUPABASE_CONFIG;
+        if (!window.supabase || !cfg) return falha('Não foi possível carregar. Verifique a internet e tente de novo.');
+        const sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: false } });
+        sb.rpc('escala_publica', { p_token: tok }).then(({ data, error }) => {
+          if (error) return falha('Não foi possível carregar. Verifique a internet e tente de novo.');
+          if (!data || !data.dados) return falha('Este link não funciona mais. Peça o link novo ao seu encarregado.');
+          D = data.dados;
+          document.title = 'Escala · ' + D.setor;
+          document.getElementById('tt').textContent = 'Escala · ' + D.setor + (D.cidade ? ' · ' + D.cidade : '');
+          const at = new Date(data.atualizado_em || D.gerado);
+          document.getElementById('sub').textContent = 'Atualizada em ' + at.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+          const dias = D.semanas.flatMap((s) => s.dias.map((d) => d.iso));
+          if (!dias.includes(diaSel)) diaSel = dias.find((d) => d >= hojeIso) || dias[0];
+          desenha();
+        }, () => falha('Não foi possível carregar. Verifique a internet e tente de novo.'));
+
+        function nomes() {
+          const s = new Set();
+          D.semanas.forEach((w) => w.dias.forEach((d) => { d.trab.forEach((t) => s.add(t.n)); d.folga.forEach((n) => s.add(n)); d.aus.forEach((a) => s.add(a.n)); }));
+          return [...s].sort((a, b) => a.localeCompare(b));
+        }
+        function minha(n) {
+          if (!n) return '<p class="msg">Escolha o seu nome acima para ver a sua escala.</p>';
+          return D.semanas.map((w, wi) => '<div class="sem">Semana ' + (wi + 1) + ' · ' + br(w.dias[0].iso) + ' a ' + br(w.dias[6].iso) + '</div>' + w.dias.map((d) => {
+            const t = d.trab.find((x) => x.n === n), a = d.aus.find((x) => x.n === n), f = d.folga.includes(n);
+            let st, det = '';
+            if (d.fechado) { st = '<span class="st fech">Loja fechada</span>'; det = esc(d.fechado); }
+            else if (a) st = '<span class="st aus">' + esc(a.t) + '</span>';
+            else if (t) { st = '<span class="st trab">' + esc(t.i) + ' às ' + esc(t.f) + '</span>'; det = [t.a ? 'almoço ' + t.a : '', t.p, t.g].filter(Boolean).map(esc).join(' · '); }
+            else if (f) st = '<span class="st fol">Folga</span>';
+            else st = '<span class="st fech">—</span>';
+            if (d.feriado && !d.fechado) det = (det ? det + ' · ' : '') + 'Feriado: ' + esc(d.feriado);
+            const cls = d.iso === hojeIso ? ' hoje' : d.iso < hojeIso ? ' passou' : '';
+            return '<div class="dia' + cls + '"><div class="d">' + NOMES[d.key] + ' ' + br(d.iso) + (d.iso === hojeIso ? '<small>hoje</small>' : '') + '</div><div>' + st + (det ? '<div class="det">' + det + '</div>' : '') + '</div></div>';
+          }).join('')).join('');
+        }
+        function doDia() {
+          const todos = D.semanas.flatMap((s) => s.dias);
+          const d = todos.find((x) => x.iso === diaSel) || todos[0];
+          const chips = todos.filter((x) => x.iso >= hojeIso || x.iso === diaSel).slice(0, 28).map((x) => '<button type="button" data-dia="' + x.iso + '" class="' + (x.iso === d.iso ? 'on' : '') + '">' + NOMES[x.key] + '<b>' + br(x.iso) + '</b></button>').join('');
+          let corpo;
+          if (d.fechado) corpo = '<p class="msg">Loja fechada · ' + esc(d.fechado) + '</p>';
+          else {
+            const gs = [];
+            d.trab.forEach((t) => { const k = t.g + '|' + t.i + '|' + t.f; let g = gs.find((x) => x.k === k); if (!g) gs.push((g = { k, g: t.g, i: t.i, f: t.f, a: t.a, ps: [] })); g.ps.push(t); });
+            corpo = gs.map((g) => '<div class="turno"><h3>' + esc(g.g) + ' <small>' + esc(g.i) + '–' + esc(g.f) + (g.a ? ' · almoço ' + esc(g.a) : '') + '</small></h3><ul>' + g.ps.map((t) => '<li>' + esc(t.n) + (t.p ? ' <small>(' + esc(t.p) + ')</small>' : '') + '</li>').join('') + '</ul></div>').join('') || '<p class="msg">Ninguém escalado.</p>';
+            if (d.folga.length) corpo += '<p class="det"><b>Folga:</b> ' + d.folga.map(esc).join(', ') + '</p>';
+            if (d.aus.length) corpo += '<p class="det"><b>Ausentes:</b> ' + d.aus.map((a) => esc(a.n)).join(', ') + '</p>';
+          }
+          return '<div class="dias">' + chips + '</div><div class="card"><b>' + LONGO[d.key] + ', ' + br(d.iso) + '</b>' + (d.feriado ? ' · Feriado: ' + esc(d.feriado) : '') + corpo + '</div>';
+        }
+        function desenha() {
+          const n = ls.get(KEY) || '';
+          const lista = nomes();
+          M.innerHTML = '<div class="tabs"><button type="button" data-aba="minha" class="' + (aba === 'minha' ? 'on' : '') + '">Minha escala</button><button type="button" data-aba="dia" class="' + (aba === 'dia' ? 'on' : '') + '">Escala do dia</button></div>' +
+            (aba === 'minha' ? '<div class="card"><label for="nm">Seu nome</label><select id="nm"><option value="">Escolha…</option>' + lista.map((x) => '<option' + (x === n ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></div><div class="card">' + minha(lista.includes(n) ? n : '') + '</div>' : doDia()) +
+            '<p class="rod">Só leitura. Dúvidas ou trocas: fale com o seu encarregado.</p>';
+          const s = document.getElementById('nm');
+          if (s) s.onchange = () => { ls.set(KEY, s.value); desenha(); };
+        }
+        M.addEventListener('click', (e) => {
+          const a = e.target.closest('[data-aba]'), d = e.target.closest('[data-dia]');
+          if (a) { aba = a.dataset.aba; desenha(); }
+          if (d) { diaSel = d.dataset.dia; desenha(); }
+        });
+      })();
+    </script>
+  </body>
+</html>

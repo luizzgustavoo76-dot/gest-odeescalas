@@ -94,7 +94,7 @@
 
   /* ---------- barra do usuário ---------- */
   const bar=document.createElement('div');bar.id='userBar';bar.hidden=true;
-  bar.innerHTML='<button type="button" class="user-chip" id="userMenuBtn" aria-haspopup="true" aria-expanded="false" title="Menu da conta"><span class="user-av" id="userAv" aria-hidden="true"></span><span class="user-txt"><span id="userWho"></span></span><span class="user-car" aria-hidden="true">▾</span></button><div id="userMenu" role="menu" hidden><div class="user-head" id="userMenuWho"></div><button type="button" class="user-item" id="adminBtn" role="menuitem" hidden>🛠 Painel ADM</button><button type="button" class="user-item" id="histBtn" role="menuitem">🕘 Histórico de alterações</button><button type="button" class="user-item" id="bkMeuBtn" role="menuitem">💾 Baixar backup da minha conta</button><button type="button" class="user-item" id="pwBtn" role="menuitem">🔑 Trocar senha</button><button type="button" class="user-item sair" id="logoutBtn" role="menuitem">Sair</button></div>';
+  bar.innerHTML='<button type="button" class="user-chip" id="userMenuBtn" aria-haspopup="true" aria-expanded="false" title="Menu da conta"><span class="user-av" id="userAv" aria-hidden="true"></span><span class="user-txt"><span id="userWho"></span></span><span class="user-car" aria-hidden="true">▾</span></button><div id="userMenu" role="menu" hidden><div class="user-head" id="userMenuWho"></div><button type="button" class="user-item" id="adminBtn" role="menuitem" hidden>🛠 Painel ADM</button><button type="button" class="user-item" id="histBtn" role="menuitem">🕘 Histórico de alterações</button><button type="button" class="user-item" id="linkEqBtn" role="menuitem">📱 Link da escala para a equipe</button><button type="button" class="user-item" id="bkMeuBtn" role="menuitem">💾 Baixar backup da minha conta</button><button type="button" class="user-item" id="pwBtn" role="menuitem">🔑 Trocar senha</button><button type="button" class="user-item sair" id="logoutBtn" role="menuitem">Sair</button></div>';
   const tb=document.querySelector('.top-actions');
   if(tb){const g=document.createElement('span');g.className='top-undo';g.innerHTML='<button type="button" class="button outline icone" id="undoBtn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button><button type="button" class="button outline icone" id="redoBtn" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled>↷</button>';tb.insertBefore(g,tb.firstChild)}
   {const fecha=()=>{const m=document.getElementById('userMenu'),bt=document.getElementById('userMenuBtn');if(m){m.hidden=true}if(bt)bt.setAttribute('aria-expanded','false')};
@@ -148,6 +148,7 @@
   $('bkMeuBtn').addEventListener('click',()=>{try{window.exportBackup((perfil&&perfil.nome)||(me&&me.email)||'')}catch(e){status('Não consegui gerar o backup: '+e.message,'err')}});
   $('undoBtn').addEventListener('click',()=>desfazer());$('redoBtn').addEventListener('click',()=>refazer());
   $('histBtn').addEventListener('click',()=>abreHistorico());
+  $('linkEqBtn').addEventListener('click',()=>{try{$('userMenu').hidden=true}catch(e){}if(typeof window.abreLinkEscala==='function')window.abreLinkEscala()});
   $('adminBtn').addEventListener('click',()=>{if(window.abrirAdmin)window.abrirAdmin({sb,eu:me,abrirComo:trocarAlvo,alvo:()=>alvo})});
 
   /* ---------- erros do app ---------- */
@@ -221,7 +222,7 @@
       for(const it of lista){
         const cj=canon(it.dados);voando[it.setor]=cj;sent.push(cj);if(sent.length>30)sent.shift();
         let r;try{r=await gravar(it)}finally{delete voando[it.setor]}
-        if(r==='ok'){synced[it.setor]=it.j}
+        if(r==='ok'){synced[it.setor]=it.j;if(it.setor==='_config')Object.keys(links).forEach(linkAtualiza);else linkAtualiza(it.setor)}
         else if(r==='conflito')conflito.push(it.setor);else negado.push(it.setor);
       }
       /* build 258: "conflito" que é só a minha própria gravação anterior (versão local desatualizada): acerta a versão e salva de novo, sem perder nada */
@@ -304,7 +305,7 @@
     try{if(blank){state.settings=state.settings||{};state.settings.semanaDom=true}else if(migraSemanaDomingo())setTimeout(()=>warn('A semana agora vai de domingo a sábado. Domingos e folgas foram limpos: escolha os domingos da Semana 1 e use "Sugerir folgas" ou "Gerar". A versão anterior está em Histórico.'),1200)}catch(e){console.warn(e)}
     if(primeira!==false||!uiOk)restauraUi();
     try{normalize();render()}catch(e){console.warn(e)}
-    pronto=true;window.dadosProntos=true;try{window.dispatchEvent(new Event('dados-prontos'))}catch(e){}
+    pronto=true;window.dadosProntos=true;carregaLinks();try{window.dispatchEvent(new Event('dados-prontos'))}catch(e){}
     // setores que ainda não existem na nuvem são criados (só por quem pode editar)
     if(blank){for(const k of SETORES())synced[k]=JSON.stringify(carga(k));synced._config=JSON.stringify(cfgDados())}
     else for(const k of SETORES().concat('_config'))if(!data.some(l=>l.setor===k))synced[k]=undefined;
@@ -373,6 +374,24 @@
       b.hidden=true;toast('Mudança desfeita: '+nomeSetor(l.setor)+' voltou como estava.',true);
     };
   }
+
+  /* ---------- build 292: link da escala para a equipe (só leitura) ---------- */
+  let links={};const linkTimers={};
+  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token})}catch(e){}}
+  function linkAtualiza(k,ja){
+    if(!links[k]||typeof window.snapshotPublico!=='function')return;
+    clearTimeout(linkTimers[k]);
+    const vai=async()=>{try{await sb.from('links_escala').update({dados:window.snapshotPublico(k),atualizado_em:new Date().toISOString()}).eq('dono',alvo).eq('setor',k)}catch(e){}};
+    if(ja)return vai();
+    linkTimers[k]=setTimeout(vai,4000);
+  }
+  const novoToken=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
+  window.linksEscala={
+    get:k=>links[k]||null,
+    async cria(k){const token=novoToken();const {error}=await sb.from('links_escala').insert({token,dono:alvo,setor:k,dados:window.snapshotPublico(k)});if(error)throw error;links[k]=token;return token},
+    async apaga(k){const {error}=await sb.from('links_escala').delete().eq('dono',alvo).eq('setor',k);if(error)throw error;delete links[k]},
+    atualiza:k=>linkAtualiza(k,true)
+  };
 
   /* ---------- quem mais está com o mesmo setor aberto (presença em tempo real) ---------- */
   let pres=null,presKey=null,presSetor=null,presAlvo=null,presDesde=0;

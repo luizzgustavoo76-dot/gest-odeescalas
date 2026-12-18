@@ -1170,3 +1170,6 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .hj-bts{display:flex;gap:6px}.hj-bts .button,.hj-top-bt .button{padding:5px 10px;min-height:0;font-size:13px}.hj-auto{font-size:13px;color:#555}
 .hoje-btn{background:#173766;color:#fff;border-color:#173766}
 @media(max-width:600px){.hj-t{grid-template-columns:1fr}}
+/* build 292: link da escala para a equipe */
+.link-box{max-width:540px}.link-url{width:100%;font-size:13px;padding:8px;border:1px solid #b8c3d4;border-radius:8px;margin:6px 0}
+.link-bts{display:flex;gap:6px;flex-wrap:wrap}.link-bts .button{text-decoration:none}.link-obs{margin:6px 0 0;color:#555}
