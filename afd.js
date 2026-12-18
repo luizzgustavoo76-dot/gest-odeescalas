@@ -342,7 +342,7 @@
         ? `<label>Setor <select id="afdSetor">${ks.length > 1 ? `<option value="__todos" ${setorConf === '__todos' ? 'selected' : ''}>Todos os setores</option>` : ''}${ks.map((k) => `<option value="${k}" ${setorConf === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>`
         : ''
     }<label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label>${
-      r.pos ? `<span class="afd-acoes"><button type="button" class="button outline" id="afdCopia">📋 Copiar todos</button><button type="button" class="button outline" id="afdResumo">Resumo da semana</button></span>` : ''
+      r.pos ? `<span class="afd-acoes"><button type="button" class="button outline" id="afdCopia">📋 Copiar todos</button><button type="button" class="button outline" id="afdResumo">Resumo da semana</button><button type="button" class="button outline" id="afdRelMes">📊 Relatório do mês</button></span>` : ''
     }</div>${corpo}</div>`;
     document.body.appendChild(o);
     o.querySelector('#afdFecha').onclick = fecha;
@@ -370,6 +370,8 @@
     o.querySelectorAll('[data-afd-copia]').forEach((b) => (b.onclick = () => copia(textoAlertas(r, b.dataset.afdCopia), SECTORS[b.dataset.afdCopia])));
     const br = o.querySelector('#afdResumo');
     if (br) br.onclick = () => resumoSemana(isoD);
+    const bm = o.querySelector('#afdRelMes');
+    if (bm) bm.onclick = () => abreRelatorio();
     o.querySelectorAll('[data-afd-lanca]').forEach((b) => (b.onclick = () => lancaFalta(b.dataset.afdLanca, isoD)));
   }
 
@@ -500,6 +502,255 @@
   }
 
   window.afdConferir = { parseAfd, analisa, desenha };
+
+  /* ===== build 293: relatório do mês (faltas, atestados, férias, atrasos, horas extras e saldo por pessoa) =====
+     As batidas ficam guardadas em sector().ponto (até 90 dias) e, para cada dia completo já conferido, um retrato do
+     resultado em sector().confDia (até 400 dias) — assim o mês continua certo mesmo depois que o ciclo da escala muda. */
+  const CONF_MAX = 400;
+  function retrato(r) {
+    const o = {};
+    r.linhas.forEach((l) => {
+      o[l.nome] = { p: l.prev, a: l.alertas.filter((a) => a[0] !== 'info'), s: l.saldo };
+    });
+    return o;
+  }
+  function guardaRetrato(sec, isoD, r) {
+    sec.confDia = sec.confDia && typeof sec.confDia === 'object' ? sec.confDia : {};
+    sec.confDia[isoD] = retrato(r);
+    const ks = Object.keys(sec.confDia).sort();
+    ks.slice(0, Math.max(0, ks.length - CONF_MAX)).forEach((x) => delete sec.confDia[x]);
+  }
+  function guardaConferencia(afd) {
+    const ult = afd.dias[afd.dias.length - 1];
+    setoresConta().forEach((k) =>
+      como(k, () => {
+        const sec = sector();
+        if (!sec || !sec.weeks || !sec.weeks[0] || !sec.weeks[0].employees.some((e) => e.name && !/^colaboradora \d+$/i.test(e.name))) return;
+        guardaHistorico(afd);
+        afd.dias.forEach((d) => {
+          if (d >= ult || !diaNaEscala(d)) return; /* só dia completo e dentro do ciclo */
+          guardaRetrato(sec, d, analisa1(afd, d));
+        });
+      }),
+    );
+    if (typeof save === 'function') save();
+  }
+  function afdDoPonto(sec) {
+    const h = (sec && sec.ponto) || {},
+      punches = {},
+      names = {};
+    Object.entries(h).forEach(([d, o]) => {
+      punches[d] = {};
+      Object.entries(o).forEach(([n, v]) => {
+        punches[d][n] = v;
+        names[n] = n;
+      });
+    });
+    return { punches, names, dias: Object.keys(punches).sort() };
+  }
+  function retratosDoCiclo() {
+    setoresConta().forEach((k) =>
+      como(k, () => {
+        const sec = sector();
+        if (!sec || !sec.ponto) return;
+        const afd = afdDoPonto(sec),
+          ult = afd.dias[afd.dias.length - 1];
+        afd.dias.forEach((d) => {
+          if (d < ult && diaNaEscala(d)) guardaRetrato(sec, d, analisa1(afd, d));
+        });
+      }),
+    );
+  }
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const nomeMes = (m) => MESES[+m.slice(5, 7) - 1] + ' de ' + m.slice(0, 4);
+  function hojeIso() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function relatorio(mes, setorSel) {
+    const hoje = hojeIso(),
+      pessoas = {},
+      diasConf = new Set();
+    const ks = setorSel === '__todos' ? setoresConta() : [setorSel];
+    ks.forEach((k) =>
+      como(k, () => {
+        const sec = sector();
+        if (!sec || !sec.weeks) return;
+        const afd = afdDoPonto(sec),
+          ult = afd.dias[afd.dias.length - 1];
+        const P = (n) => (pessoas[k + '|' + n] = pessoas[k + '|' + n] || { nome: n, k, setor: SECTORS[k], dias: 0, faltas: new Set(), atestado: new Set(), ferias: new Set(), outro: new Set(), atrasos: 0, atrasoMin: 0, extra: 0, menos: 0, saldo: 0 });
+        /* dias do mês: ao vivo (ciclo atual com batidas) ou pelo retrato guardado */
+        const ini = mes + '-01',
+          fimMes = mes + '-31';
+        const dias = new Set([...afd.dias, ...Object.keys(sec.confDia || {})].filter((d) => d >= ini && d <= fimMes && d <= hoje));
+        [...dias].sort().forEach((d) => {
+          let r = null;
+          if (afd.punches[d] && diaNaEscala(d) && d < ult) {
+            const a = analisa1(afd, d);
+            guardaRetrato(sec, d, a);
+            r = retrato(a);
+          } else if (sec.confDia && sec.confDia[d]) r = sec.confDia[d];
+          if (!r) return;
+          diasConf.add(d);
+          Object.entries(r).forEach(([n, x]) => {
+            const p = P(n);
+            const v = afd.punches[d] && afd.punches[d][n];
+            if ((v && v.length) || (x.s !== null && x.s !== undefined)) p.dias++;
+            x.a.forEach((al) => {
+              const t = al[1];
+              if (/^Sem nenhuma batida/.test(t)) p.faltas.add(d);
+              const m = t.match(/^Chegou \d\d:\d\d \((\d+) min depois/);
+              if (m) {
+                p.atrasos++;
+                p.atrasoMin += +m[1];
+              }
+            });
+            if (typeof x.s === 'number') {
+              p.saldo += x.s;
+              if (x.s > TOL) p.extra += x.s;
+              if (x.s < -TOL) p.menos += -x.s;
+            }
+          });
+        });
+        /* ausências lançadas (férias, atestado, falta, afastamento) — contam os dias do mês, até hoje */
+        (state.roster[k] || []).forEach((rp) =>
+          (rp.aus || []).forEach((a) => {
+            if (!['falta', 'atestado', 'ferias', 'outro'].includes(a.tipo)) return;
+            for (let d = a.de; d <= a.ate && d <= fimMes; d = addIso(d, 1)) {
+              if (d < ini || d > hoje) continue;
+              const p = P(rp.name);
+              (a.tipo === 'falta' ? p.faltas : p[a.tipo]).add(d);
+            }
+          }),
+        );
+      }),
+    );
+    const lista = Object.values(pessoas)
+      .filter((p) => p.dias || p.faltas.size || p.atestado.size || p.ferias.size || p.outro.size)
+      .sort((a, b) => a.setor.localeCompare(b.setor) || a.nome.localeCompare(b.nome));
+    return { mes, lista, diasConf: [...diasConf].sort(), ks };
+  }
+  function addIso(d, n) {
+    const x = new Date(d + 'T12:00:00');
+    x.setDate(x.getDate() + n);
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  }
+  const brD = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  function textoRelatorio(R, k) {
+    const ls = R.lista.filter((p) => !k || p.k === k);
+    let t = '*Relatório do mês · ' + (k ? SECTORS[k] + ' · ' : '') + nomeMes(R.mes) + '*' + (typeof cidadeNome === 'function' && cidadeNome() ? ' · ' + cidadeNome() : '') + '\n';
+    t += 'Dias conferidos: ' + R.diasConf.length + '\n';
+    let g = '';
+    ls.forEach((p) => {
+      if (!k && p.setor !== g) {
+        g = p.setor;
+        t += '\n*' + g + '*\n';
+      }
+      const it = [];
+      if (p.faltas.size) it.push(p.faltas.size + ' falta(s) (' + [...p.faltas].sort().map(brD).join(', ') + ')');
+      if (p.atestado.size) it.push(p.atestado.size + ' dia(s) de atestado');
+      if (p.ferias.size) it.push(p.ferias.size + ' dia(s) de férias');
+      if (p.outro.size) it.push(p.outro.size + ' dia(s) de afastamento');
+      if (p.atrasos) it.push(p.atrasos + ' atraso(s) (' + dur(p.atrasoMin) + ')');
+      if (p.extra) it.push('hora extra ' + dur(p.extra));
+      if (p.menos) it.push('horas a menos ' + dur(p.menos));
+      t += '• ' + p.nome + ': ' + (it.length ? it.join('; ') : 'sem ocorrências') + ' · saldo ' + (p.saldo >= 0 ? '+' : '') + dur(p.saldo) + '\n';
+    });
+    return t.trim();
+  }
+  function csvRelatorio(R) {
+    const c = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const linhas = [['Colaboradora', 'Setor', 'Dias com ponto', 'Faltas', 'Datas das faltas', 'Atestado (dias)', 'Férias (dias)', 'Afastamento (dias)', 'Atrasos', 'Minutos de atraso', 'Hora extra', 'Horas a menos', 'Saldo']];
+    R.lista.forEach((p) => linhas.push([p.nome, p.setor, p.dias, p.faltas.size, [...p.faltas].sort().map(brD).join(' '), p.atestado.size, p.ferias.size, p.outro.size, p.atrasos, p.atrasoMin, dur(p.extra), dur(p.menos), dur(p.saldo)]));
+    return '\ufeff' + linhas.map((l) => l.map(c).join(';')).join('\r\n');
+  }
+  function mesesDisponiveis() {
+    const s = new Set([hojeIso().slice(0, 7)]);
+    setoresConta().forEach((k) => {
+      const sec = state.sectors[k];
+      if (!sec) return;
+      Object.keys(sec.ponto || {}).forEach((d) => s.add(d.slice(0, 7)));
+      Object.keys(sec.confDia || {}).forEach((d) => s.add(d.slice(0, 7)));
+    });
+    return [...s].sort().reverse();
+  }
+  let relMes = null,
+    relSetor = null;
+  function abreRelatorio() {
+    fecha();
+    const ms = mesesDisponiveis();
+    if (!relMes || !ms.includes(relMes)) relMes = ms[0];
+    const ks = setoresConta().filter((k) => state.sectors[k] && state.sectors[k].weeks);
+    if (!relSetor || (relSetor !== '__todos' && !ks.includes(relSetor))) relSetor = ks.length > 1 ? '__todos' : ks[0];
+    const R = relatorio(relMes, relSetor),
+      todos = relSetor === '__todos';
+    const o = document.createElement('div');
+    o.id = 'afdOv';
+    o.className = 'afd-ov';
+    const n = (x) => (x ? x : '—');
+    const kComDado = [...new Set(R.lista.map((p) => p.k))];
+    o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Relatório do mês"><div class="afd-top"><h3>📊 Relatório do mês</h3><button type="button" class="button outline" id="afdFechar">Fechar</button></div>
+      <div class="afd-filtros"><label>Mês <select id="relMes">${ms.map((m) => `<option value="${m}" ${m === relMes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></label>${
+        ks.length > 1 ? `<label>Setor <select id="relSetor"><option value="__todos" ${todos ? 'selected' : ''}>Todos os setores</option>${ks.map((k) => `<option value="${k}" ${relSetor === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>` : ''
+      }<span class="afd-acoes"><button type="button" class="button outline" id="relCsv">⬇ Planilha (Excel)</button><button type="button" class="button outline" id="relImp">🖨 Imprimir</button></span></div>
+      <p class="afd-coleta">Dias conferidos no mês: <b>${R.diasConf.length}</b>${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''}. Entram os dias cujo ponto foi conferido no app (botão "Conferir ponto"). Férias, atestados e faltas lançados contam mesmo sem ponto.</p>
+      ${kComDado.length ? `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${kComDado.map((k) => `<button type="button" class="button outline" data-rel-copia="${k}">${esc(SECTORS[k])}</button>`).join('')}${kComDado.length > 1 ? '<button type="button" class="button outline" data-rel-copia="">Todos</button>' : ''}</div>` : ''}
+      <div class="afd-scroll"><table class="afd-tbl afd-resumo"><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Dias c/ ponto</th><th>Faltas</th><th>Atestado</th><th>Férias</th><th>Atrasos</th><th>Hora extra</th><th>Horas a menos</th><th>Saldo</th></tr></thead><tbody>${
+        R.lista
+          .map(
+            (p) =>
+              `<tr class="${p.faltas.size ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}"><td>${esc(p.nome)}</td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${n(p.dias)}</td><td title="${[...p.faltas].sort().map(brD).join(', ')}">${n(p.faltas.size)}</td><td>${n(p.atestado.size)}</td><td>${n(p.ferias.size)}</td><td>${p.atrasos ? p.atrasos + ' <small>(' + dur(p.atrasoMin) + ')</small>' : '—'}</td><td>${p.extra ? '<b class="afd-mais">' + dur(p.extra) + '</b>' : '—'}</td><td>${p.menos ? '<b class="afd-menos">' + dur(p.menos) + '</b>' : '—'}</td><td>${p.saldo > TOL ? '<b class="afd-mais">+' + dur(p.saldo) + '</b>' : p.saldo < -TOL ? '<b class="afd-menos">' + dur(p.saldo) + '</b>' : '0h00'}</td></tr>`,
+          )
+          .join('') || `<tr><td colspan="${todos ? 10 : 9}">Nada neste mês ainda. Use "Conferir ponto" com o arquivo do relógio para os dias entrarem aqui.</td></tr>`
+      }</tbody></table></div></div>`;
+    document.body.appendChild(o);
+    window.__relatorio = R;
+    o.querySelector('#afdFechar').onclick = fecha;
+    o.addEventListener('click', (ev) => ev.target === o && fecha());
+    o.querySelector('#relMes').onchange = (ev) => {
+      relMes = ev.target.value;
+      abreRelatorio();
+    };
+    const rs = o.querySelector('#relSetor');
+    if (rs)
+      rs.onchange = (ev) => {
+        relSetor = ev.target.value;
+        abreRelatorio();
+      };
+    o.querySelectorAll('[data-rel-copia]').forEach((b) => (b.onclick = () => copia(textoRelatorio(R, b.dataset.relCopia || null), b.dataset.relCopia ? SECTORS[b.dataset.relCopia] : '')));
+    o.querySelector('#relCsv').onclick = () => {
+      const blob = new Blob([csvRelatorio(R)], { type: 'text/csv;charset=utf-8' }),
+        a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'relatorio-ponto-' + R.mes + (todos ? '' : '-' + relSetor) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => (URL.revokeObjectURL(a.href), a.remove()), 1000);
+    };
+    o.querySelector('#relImp').onclick = () => imprimeRelatorio(R, todos);
+    if (typeof save === 'function') save(); /* retratos novos */
+  }
+  function imprimeRelatorio(R, todos) {
+    const tb = o2();
+    function o2() {
+      return R.lista
+        .map(
+          (p) =>
+            `<tr><td>${esc(p.nome)}</td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${p.dias || '—'}</td><td>${p.faltas.size ? p.faltas.size + ' <small>(' + [...p.faltas].sort().map(brD).join(', ') + ')</small>' : '—'}</td><td>${p.atestado.size || '—'}</td><td>${p.ferias.size || '—'}</td><td>${p.atrasos ? p.atrasos + ' (' + dur(p.atrasoMin) + ')' : '—'}</td><td>${p.extra ? dur(p.extra) : '—'}</td><td>${p.menos ? dur(p.menos) : '—'}</td><td>${(p.saldo >= 0 ? '+' : '') + dur(p.saldo)}</td></tr>`,
+        )
+        .join('');
+    }
+    const tit = (typeof comCidade === 'function' ? comCidade : (x) => x)('Relatório do mês · ' + (todos ? 'Todos os setores' : SECTORS[relSetor]) + ' · ' + nomeMes(R.mes));
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><style>@page{size:A4 landscape;margin:10mm}body{font:12px Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:18px;color:#173766;margin:0 0 4px}p{margin:0 0 10px;color:#333}table{width:100%;border-collapse:collapse}th{background:#173766;color:#fff;font-size:11px;padding:5px;text-align:left}td{border-bottom:1px solid #999;padding:5px;font-weight:bold}td small{font-weight:normal}tr:nth-child(even) td{background:#f3f5f9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><h1>${esc(tit)}</h1><p>Dias conferidos: ${R.diasConf.length}${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''} · gerado em ${new Date().toLocaleString('pt-BR')}</p><table><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Dias c/ ponto</th><th>Faltas</th><th>Atestado</th><th>Férias</th><th>Atrasos</th><th>Hora extra</th><th>Horas a menos</th><th>Saldo</th></tr></thead><tbody>${tb}</tbody></table><script>addEventListener('load',()=>setTimeout(()=>print(),300))<\/script></body></html>`;
+    window.__ultimaImpressaoRel = html;
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0';
+    document.body.appendChild(f);
+    f.srcdoc = html;
+    setTimeout(() => f.remove(), 60000);
+  }
+  window.afdRelatorio = { relatorio, abreRelatorio, textoRelatorio, csvRelatorio, guardaConferencia };
+  document.addEventListener('click', (ev) => ev.target.closest && ev.target.closest('#relMesBtn') && abreRelatorio());
   document.addEventListener('change', async (ev) => {
     const t = ev.target;
     if (!t || t.id !== 'afdFile' || !t.files || !t.files[0]) return;
@@ -508,6 +759,11 @@
       afdAtual = parseAfd(txt);
       t.value = '';
       if (!afdAtual.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
+      try {
+        guardaConferencia(afdAtual);
+      } catch (x) {
+        console.warn(x);
+      }
       /* abre no último dia que está dentro do ciclo */
       const dentro = afdAtual.dias.filter((d) => diaNaEscala(d));
       desenha(dentro.length ? dentro[dentro.length - 1] : afdAtual.dias[afdAtual.dias.length - 1]);
@@ -1059,6 +1315,11 @@
   function troca(novo) {
     const velho = state.baseMonday;
     if (novo === velho) return;
+    try {
+      retratosDoCiclo();
+    } catch (x) {
+      console.warn(x);
+    }
     const tem = Object.values(state.sectors).some((x) => x && x.realizado && Object.keys(x.realizado).length);
     if (!tem) {
       state.baseMonday = novo;

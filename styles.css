@@ -1173,3 +1173,7 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 /* build 292: link da escala para a equipe */
 .link-box{max-width:540px}.link-url{width:100%;font-size:13px;padding:8px;border:1px solid #b8c3d4;border-radius:8px;margin:6px 0}
 .link-bts{display:flex;gap:6px;flex-wrap:wrap}.link-bts .button{text-decoration:none}.link-obs{margin:6px 0 0;color:#555}
+/* build 293: botão Hoje no topo (fora da barra de ações) e Relatório do mês no ⋯ do celular */
+.hoje-slot{display:flex;align-items:center}.hoje-slot .hoje-btn{min-height:40px;padding:0 14px;font-weight:700;border-radius:10px;border:1px solid #f7c82c;background:#f7c82c;color:#173766}
+@media(max-width:760px){.top-actions:not(.aberta)>#relMesBtn{display:none!important}.top-actions.aberta>#relMesBtn{flex:1 1 calc(50% - 8px);display:flex;justify-content:center}}
+@media(max-width:760px){.hoje-slot{order:20;width:100%;grid-column:1/-1}.hoje-slot .hoje-btn{width:100%}}
