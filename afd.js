@@ -331,6 +331,7 @@
               )
               .join('')}</tbody></table></div>`
           : '<p class="adm-vazio">Nenhum problema encontrado neste dia.</p>') +
+        copiaSetoresHtml(r) +
         foraHtml(r);
     }
     const o = document.createElement('div');
@@ -341,7 +342,7 @@
         ? `<label>Setor <select id="afdSetor">${ks.length > 1 ? `<option value="__todos" ${setorConf === '__todos' ? 'selected' : ''}>Todos os setores</option>` : ''}${ks.map((k) => `<option value="${k}" ${setorConf === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>`
         : ''
     }<label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label>${
-      r.pos ? `<span class="afd-acoes"><button type="button" class="button outline" id="afdCopia">📋 Copiar alertas</button><button type="button" class="button outline" id="afdResumo">Resumo da semana</button></span>` : ''
+      r.pos ? `<span class="afd-acoes"><button type="button" class="button outline" id="afdCopia">📋 Copiar todos</button><button type="button" class="button outline" id="afdResumo">Resumo da semana</button></span>` : ''
     }</div>${corpo}</div>`;
     document.body.appendChild(o);
     o.querySelector('#afdFecha').onclick = fecha;
@@ -366,20 +367,35 @@
     };
     const bc = o.querySelector('#afdCopia');
     if (bc) bc.onclick = () => copia(textoAlertas(r));
+    o.querySelectorAll('[data-afd-copia]').forEach((b) => (b.onclick = () => copia(textoAlertas(r, b.dataset.afdCopia), SECTORS[b.dataset.afdCopia])));
     const br = o.querySelector('#afdResumo');
     if (br) br.onclick = () => resumoSemana(isoD);
     o.querySelectorAll('[data-afd-lanca]').forEach((b) => (b.onclick = () => lancaFalta(b.dataset.afdLanca, isoD)));
   }
 
+  /* build 286: um botão de copiar para cada setor com alerta (cada encarregado recebe só o dele) */
+  function copiaSetoresHtml(r) {
+    const ks = [...new Set(r.linhas.filter((x) => x.nivel === 'erro' || x.nivel === 'atenção').map((x) => x.k))].filter(Boolean);
+    if (!ks.length) return '';
+    return `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${ks
+      .map((k) => {
+        const n = r.linhas.filter((x) => x.k === k && (x.nivel === 'erro' || x.nivel === 'atenção')).length;
+        return `<button type="button" class="button outline" data-afd-copia="${k}">${esc(SECTORS[k])} (${n})</button>`;
+      })
+      .join('')}</div>`;
+  }
   /* build 285: texto dos alertas para colar no WhatsApp do encarregado */
-  function textoAlertas(r) {
+  function textoAlertas(r, soSetor) {
     const DIAS = { domingo: 'Domingo', segunda: 'Segunda', terça: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sábado: 'Sábado' };
     const dBr = r.iso.split('-').reverse().join('/').slice(0, 5);
-    const ls = r.linhas.filter((x) => x.nivel === 'erro' || x.nivel === 'atenção');
-    let t = '*Conferência do ponto · ' + (DIAS[r.pos.key] || r.pos.key) + ' ' + dBr + '*\n' + (r.diaCompleto ? 'Ponto do dia inteiro' : 'Ponto coletado até ' + hh(r.corte)) + '\n';
+    const ls = r.linhas.filter((x) => (x.nivel === 'erro' || x.nivel === 'atenção') && (!soSetor || x.k === soSetor));
+    let t = '*Conferência do ponto · ' + (soSetor ? SECTORS[soSetor] + ' · ' : '') + (DIAS[r.pos.key] || r.pos.key) + ' ' + dBr + '*\n' + (r.diaCompleto ? 'Ponto do dia inteiro' : 'Ponto coletado até ' + hh(r.corte)) + '\n';
     if (!ls.length) return t + '\n✅ Nenhum problema.';
     const grupos = {};
-    ls.forEach((x) => (grupos[x.setor || SECTORS[x.k] || ''] = grupos[x.setor || SECTORS[x.k] || ''] || []).push(x));
+    ls.forEach((x) => {
+      const g = soSetor ? '' : SECTORS[x.k] || x.setor || '';
+      (grupos[g] = grupos[g] || []).push(x);
+    });
     Object.keys(grupos).forEach((g) => {
       t += '\n' + (g ? '*' + g + '*\n' : '');
       grupos[g].forEach((x) => {
@@ -389,9 +405,9 @@
     });
     return t.trim();
   }
-  function copia(txt) {
+  function copia(txt, setor) {
     window.__ultimaCopia = txt;
-    const ok = () => toast('Alertas copiados. É só colar no WhatsApp do encarregado.', true);
+    const ok = () => toast('Alertas ' + (setor ? 'de ' + setor + ' ' : '') + 'copiados. É só colar no WhatsApp do encarregado.', true);
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => copiaVelho(txt, ok));
     else copiaVelho(txt, ok);
   }

@@ -1143,3 +1143,5 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .afd-lanca{margin-top:4px;padding:3px 8px;font-size:12px;min-height:0}
 .afd-resumo td:nth-child(n+2),.afd-resumo th:nth-child(n+2){text-align:center}
 .afd-mais{color:#1f8a4c}.afd-menos{color:#b91c1c}
+.afd-copia-setores{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;padding:8px 10px;border-radius:8px;background:#eef3fb;font-size:13px}
+.afd-copia-setores .button{padding:4px 10px;min-height:0;font-size:13px}

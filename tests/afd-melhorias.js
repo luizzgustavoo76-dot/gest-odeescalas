@@ -37,6 +37,13 @@ await A.click('#afdCopia');await A.waitForTimeout(300);
 const cp=await A.evaluate(()=>window.__ultimaCopia||'');
 T('copiar alertas: texto com dia, coleta e pessoas',/Conferência do ponto · Terça/.test(cp)&&/coletado até 17:30/.test(cp)&&/🔴 Ana Pereira/.test(cp)&&/Maria da Silva.*Saiu pro almoço 11:00/.test(cp),cp);
 T('copiar alertas: não inclui quem está ok',!/Fulana/i.test(cp));
+/* copiar só de um setor */
+await A.evaluate(()=>{const s=document.getElementById('afdSetor');s.value='__todos';s.dispatchEvent(new Event('change'))});await A.waitForTimeout(300);
+const bts=await A.evaluate(()=>[...document.querySelectorAll('[data-afd-copia]')].map(b=>b.innerText));
+T('um botão de copiar por setor com alerta',bts.length>=1&&/Frente de Caixa \(\d+\)/.test(bts[0]),bts.join(','));
+await A.click('[data-afd-copia="frente-caixa"]');await A.waitForTimeout(300);
+const cs=await A.evaluate(()=>window.__ultimaCopia||'');
+T('cópia do setor: título com o setor e só gente dele',/Conferência do ponto · Frente de Caixa · Terça/.test(cs)&&/Ana Pereira/.test(cs)&&!/\*Frente de Caixa\*/.test(cs),cs.slice(0,200));
 /* resumo da semana */
 await A.click('#afdResumo');await A.waitForTimeout(300);
 const rs=await A.evaluate(()=>document.getElementById('afdOv').innerText);
