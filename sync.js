@@ -421,8 +421,11 @@
     const fecha=()=>h.remove();
     h.querySelector('#histFechar').addEventListener('click',fecha);
     h.addEventListener('click',e=>{if(e.target===h)fecha()});
-    const {data,error}=await sb.from('escalas_historico').select('id,resumo,versao_em,salvo_em').eq('dono',alvo).eq('setor',setor).order('id',{ascending:false}).limit(30);
     const L=h.querySelector('#histLista');
+    /* build 288: lista de mudanças (o que mudou, quando e quem) com voltar tudo ou só uma semana */
+    try{const rr=await sb.rpc('historico_mudancas',{p_dono:alvo,p_setor:setor,p_lim:40});
+      if(!rr.error&&Array.isArray(rr.data)){h.querySelector('small').textContent='Cada linha é uma alteração salva: quando, quem fez e o que mudou. "Voltar" põe a escala como estava antes dela (dá para desfazer com Ctrl+Z).';mostraMudancas(L,rr.data,setor,fecha);return}}catch(e){}
+    const {data,error}=await sb.from('escalas_historico').select('id,resumo,versao_em,salvo_em').eq('dono',alvo).eq('setor',setor).order('id',{ascending:false}).limit(30);
     if(error){L.innerHTML='<p class="hist-vazio">Não foi possível carregar o histórico. Verifique a internet e tente de novo.</p>';return}
     if(!data.length){L.innerHTML='<p class="hist-vazio">Ainda não há versões anteriores deste setor. Elas aparecem conforme você edita.</p>';return}
     L.innerHTML='<table><thead><tr><th>Versão de</th><th>Conteúdo</th><th></th></tr></thead><tbody>'+data.map(v=>{const r=v.resumo||{};
@@ -439,6 +442,34 @@
       state.notice='';fecha();
       try{normalize();render()}catch(x){console.warn(x)}
       warn('Versão restaurada. Se não era essa, use Desfazer (Ctrl+Z).');
+    });
+  }
+
+  function mostraMudancas(L,lista,setor,fecha){
+    const vis=lista.filter(v=>(v.mudancas||[]).length);
+    if(!vis.length){L.innerHTML='<p class="hist-vazio">Ainda não há alterações guardadas deste setor.</p>';return}
+    L.innerHTML='<div class="hist-mud">'+vis.map(v=>{
+      const sems=[...new Set((v.mudancas||[]).map(t=>(t.match(/^Semana (\d)/)||[])[1]).filter(Boolean))];
+      return '<div class="hist-item"><div class="hist-q"><b>'+quandoFmt(v.mudou_em||v.versao_em)+'</b> · '+escH(v.quem||'—')+'</div><ul>'+v.mudancas.map(t=>'<li>'+escH(t)+'</li>').join('')+'</ul><div class="hist-bt"><button type="button" class="button outline" data-volta="'+v.id+'">Voltar tudo para antes disto</button>'+sems.map(k=>'<button type="button" class="button outline" data-volta="'+v.id+'" data-sem="'+k+'">Só a Semana '+k+'</button>').join('')+'</div></div>'}).join('')+'</div>';
+    L.addEventListener('click',async e=>{
+      const b=e.target.closest('button[data-volta]');if(!b)return;
+      const k=b.dataset.sem?+b.dataset.sem-1:null,sec=state.sectors[setor];
+      if(k!==null&&sec.weeks[k]&&sec.weeks[k].travada){warn('A Semana '+(k+1)+' está travada. Destrave a semana antes de voltar a versão dela.');return}
+      const trav=k===null?sec.weeks.map((w,i)=>w.travada?i+1:0).filter(Boolean):[];
+      const ok=await askConfirm(k===null?'Voltar '+nomeSetor(setor)+' inteiro para como estava antes desta alteração?'+(trav.length?'\n\n⚠️ Isso também muda a(s) semana(s) travada(s): '+trav.join(', ')+'.':'')+'\n\nDá para desfazer com Ctrl+Z (Desfazer).':'Voltar só a Semana '+(k+1)+' de '+nomeSetor(setor)+' para como estava antes desta alteração?\n\nAs outras semanas não mudam. Dá para desfazer (Desfazer).');
+      if(!ok)return;
+      b.disabled=true;
+      const {data:v,error:e2}=await sb.from('escalas_historico').select('dados').eq('id',+b.dataset.volta).maybeSingle();
+      if(e2||!v){warn('Não foi possível carregar essa versão.');b.disabled=false;return}
+      const d=JSON.parse(JSON.stringify(v.dados)),rs=d._roster;delete d._roster;
+      if(k!==null){
+        const at=(state.roster&&state.roster[setor])||[];
+        if(!d.weeks||!d.weeks[k]||d.weeks[k].employees.length!==sec.weeks[k].employees.length||d.weeks[k].employees.some((x,i)=>!at[i]||at[i].name!==x.name)){warn('Nessa versão o cadastro da Semana '+(k+1)+' era diferente (entrou ou saiu gente). Use "Voltar tudo" ou ajuste à mão.');b.disabled=false;return}
+        sec.weeks[k]=d.weeks[k];
+      }else{state.sectors[setor]=d;state.roster=state.roster||{};if(Array.isArray(rs)&&rs.length)state.roster[setor]=rs}
+      state.notice='';fecha();
+      try{normalize();render();save()}catch(x){console.warn(x)}
+      toast(k===null?'Setor voltou para a versão de antes. Se não era essa, use Desfazer.':'Semana '+(k+1)+' voltou para a versão de antes. Se não era essa, use Desfazer.',true);
     });
   }
 
