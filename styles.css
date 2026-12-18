@@ -1155,3 +1155,18 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .troca-box{max-width:520px}.troca-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:8px 0}.troca-grid label{display:flex;flex-direction:column;font-size:13px;gap:3px}
 .troca-res{font-size:13.5px;line-height:1.45;background:#f5f7fb;border-radius:8px;padding:8px 10px;min-height:2.6em}
 @media(max-width:560px){.troca-grid{grid-template-columns:1fr}}
+/* build 291: tela Hoje */
+#hojeOv{position:fixed;inset:0;background:rgba(15,25,45,.55);z-index:9400;display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto}
+.hj-box{background:#fff;border-radius:14px;width:100%;max-width:900px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.hj-box header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.hj-box h2{margin:0;font-size:20px;color:#173766}.hj-box header small{color:#697386}
+.hj-top-bt{display:flex;gap:6px;flex-wrap:wrap}
+.hj-set{border:1px solid #dbe2ec;border-radius:12px;padding:10px 12px}
+.hj-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.hj-head h3{margin:0;font-size:16px;color:#ba2025}
+.hj-chips{display:flex;gap:5px;flex-wrap:wrap}.hj-c{font-size:12px;padding:2px 8px;border-radius:99px;background:#eef3fb;color:#173766}.hj-c.t{background:#dcfce7;color:#14532d}.hj-c.f{background:#fee2e2;color:#7f1d1d}.hj-c.a{background:#fef3c7;color:#78350f}.hj-c.n{background:#173766;color:#fff}
+.hj-turnos{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px}.hj-t{display:grid;grid-template-columns:minmax(150px,auto) 1fr;gap:8px;font-size:13.5px;align-items:baseline}
+.hj-tn{font-weight:700;border-left:4px solid #173766;padding-left:6px;white-space:nowrap}.hj-tn small{font-weight:400;color:#555}
+.hj-l{margin:3px 0;font-size:13px}.hj-aus{color:#78350f}.hj-fer{margin:4px 0;color:#1f8a4c;font-size:13px}.hj-fech{color:#7f1d1d;font-weight:700}
+.hj-pe{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px}.hj-err{color:#b45309;font-weight:700}.hj-ok{color:#1f8a4c}
+.hj-bts{display:flex;gap:6px}.hj-bts .button,.hj-top-bt .button{padding:5px 10px;min-height:0;font-size:13px}.hj-auto{font-size:13px;color:#555}
+.hoje-btn{background:#173766;color:#fff;border-color:#173766}
+@media(max-width:600px){.hj-t{grid-template-columns:1fr}}

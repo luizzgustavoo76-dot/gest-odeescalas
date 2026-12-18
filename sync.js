@@ -304,7 +304,7 @@
     try{if(blank){state.settings=state.settings||{};state.settings.semanaDom=true}else if(migraSemanaDomingo())setTimeout(()=>warn('A semana agora vai de domingo a sábado. Domingos e folgas foram limpos: escolha os domingos da Semana 1 e use "Sugerir folgas" ou "Gerar". A versão anterior está em Histórico.'),1200)}catch(e){console.warn(e)}
     if(primeira!==false||!uiOk)restauraUi();
     try{normalize();render()}catch(e){console.warn(e)}
-    pronto=true;
+    pronto=true;window.dadosProntos=true;try{window.dispatchEvent(new Event('dados-prontos'))}catch(e){}
     // setores que ainda não existem na nuvem são criados (só por quem pode editar)
     if(blank){for(const k of SETORES())synced[k]=JSON.stringify(carga(k));synced._config=JSON.stringify(cfgDados())}
     else for(const k of SETORES().concat('_config'))if(!data.some(l=>l.setor===k))synced[k]=undefined;
@@ -572,7 +572,7 @@
         try{toast(m,'aviso')}catch(_){warn(m)}}}catch(e){}
   }
   function saiu(){
-    presSai();    me=null;alvo=null;perfil=null;pronto=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
+    presSai();    me=null;alvo=null;perfil=null;pronto=false;window.dadosProntos=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
     if(channel){sb.removeChannel(channel);channel=null}
     painel('login');status('Entre para ver as escalas','');
     avisaInat();
