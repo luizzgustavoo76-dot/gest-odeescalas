@@ -660,7 +660,7 @@ function roster() {
 }
 /* ===== férias, atestados e afastamentos: ficam na ficha da pessoa (roster), por data, e valem em todas as semanas ===== */
 const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', outro: 'Afastamento', saiu: 'Saiu da escala', entra: 'Ainda não entrou' };
+const AUS_TIPOS = { ferias: 'Férias', atestado: 'Atestado', falta: 'Falta', outro: 'Afastamento', saiu: 'Saiu da escala', entra: 'Ainda não entrou' };
 function ausente(e, key, wi = state.selectedWeek) {
   const w = sector().weeks && sector().weeks[wi];
   if (!w) return null;
@@ -2735,7 +2735,7 @@ function ausBox(i) {
           .join('') +
         '</ul>'
       : ''
-  }<div class="aus-form"><select data-aus-tipo aria-label="Tipo de ausência"><option value="ferias">Férias</option><option value="atestado">Atestado</option><option value="outro">Afastamento</option></select><label>De <input type="date" data-aus-de /></label><label>Até <input type="date" data-aus-ate /></label><button type="button" class="button outline" data-aus-add="${i}">Adicionar</button></div><p class="helper">Vale pelas datas, em qualquer semana. Nesses dias a pessoa sai da escala, da cobertura e do domingo, e as folgas da semana são recalculadas.</p></details>`;
+  }<div class="aus-form"><select data-aus-tipo aria-label="Tipo de ausência"><option value="ferias">Férias</option><option value="atestado">Atestado</option><option value="falta">Falta</option><option value="outro">Afastamento</option></select><label>De <input type="date" data-aus-de /></label><label>Até <input type="date" data-aus-ate /></label><button type="button" class="button outline" data-aus-add="${i}">Adicionar</button></div><p class="helper">Vale pelas datas, em qualquer semana. Nesses dias a pessoa sai da escala, da cobertura e do domingo, e as folgas da semana são recalculadas.</p></details>`;
 }
 /* lembra quais blocos estão abertos, para não fecharem quando a tela é redesenhada */
 document.addEventListener(

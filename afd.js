@@ -123,7 +123,8 @@
       const ks = setoresConta(),
         /* só os setores que têm alguém batendo ponto neste relógio (setor sem uso não vira "faltou") */
         rs = ks.map((x) => ({ k: x, r: analisa(afd, isoD, x) })).filter(({ r }) => r.linhas.some((l) => l.batidas.length)),
-        res = { iso: isoD, pos: rs.length ? rs[0].r.pos : diaNaEscala(isoD), linhas: [], fora: [], todos: true, setores: rs.map((x) => x.k) };
+        res = { iso: isoD, pos: rs.length ? rs[0].r.pos : diaNaEscala(isoD), linhas: [], fora: [], todos: true, setores: rs.map((x) => x.k), corte: Math.max(0, ...rs.map((x) => x.r.corte || 0)), diaCompleto: rs.some((x) => x.r.diaCompleto) };
+      if (!rs.length) Object.assign(res, ultimoCorte(afd, isoD));
       rs.forEach(({ k: x, r }) => r.linhas.forEach((l) => res.linhas.push({ ...l, setor: SECTORS[x] })));
       /* fora de verdade = quem não achei em nenhum setor */
       const achados = new Set(rs.flatMap(({ r }) => r.linhas.filter((l) => l.batidas.length).map((l) => l.pis)));
@@ -135,6 +136,7 @@
     }
     k = k || state.selectedSector;
     const r = como(k, () => analisa1(afd, isoD));
+    r.linhas.forEach((l) => (l.k = k));
     /* quem não está neste setor: procura nos outros setores da conta, para separar "outro setor" de "nome desconhecido" */
     if (r.pos)
       r.fora.forEach((f) => {
@@ -150,10 +152,15 @@
       });
     return r;
   }
+  /* build 285: até que horas o ponto foi coletado (a última batida do dia no arquivo) */
+  function ultimoCorte(afd, isoD) {
+    const todas = Object.values(afd.punches[isoD] || {}).flat();
+    return { corte: todas.length ? Math.max(...todas) : 0, diaCompleto: isoD < afd.dias[afd.dias.length - 1] };
+  }
   function analisa1(afd, isoD) {
     const pos = diaNaEscala(isoD),
       dia = afd.punches[isoD] || {},
-      res = { iso: isoD, pos, linhas: [], fora: [] };
+      res = { iso: isoD, pos, linhas: [], fora: [], ...ultimoCorte(afd, isoD) };
     if (!pos) return res;
     const w = sector().weeks[pos.wi],
       emps = w.employees,
@@ -169,11 +176,13 @@
         return;
       }
       usados.add(e);
-      res.linhas.push({ ...linha(e, w, pos, v, corte, diaCompleto), pis });
+      res.linhas.push({ ...linha(e, w, pos, v, corte, diaCompleto), pis, idx: emps.indexOf(e) });
     });
-    emps.forEach((e) => {
+    emps.forEach((e, idx) => {
       if (usados.has(e)) return;
+      if (typeof saiuDaSemana === 'function' && saiuDaSemana(e, pos.wi)) return; /* quem saiu da escala não entra na conferência */
       const l = linha(e, w, pos, [], corte, diaCompleto);
+      l.idx = idx;
       res.linhas.push(l);
     });
     const peso = { erro: 0, atenção: 1, ok: 2, info: 3 };
@@ -213,12 +222,27 @@
       out.prev = s.start + '–' + s.end + ' (almoço ' + s.lunchStart + '–' + s.lunchEnd + ')';
     }
     if (st !== null) {
+      out.escalado = true;
       if (!v.length) {
+        out.semBatida = true;
         if (diaCompleto || corte > st + 60) out.alertas.push(['erro', 'Sem nenhuma batida (faltou ou não bateu o ponto)']);
         /* build 284: já passou do horário de entrada (com tolerância) e ainda não bateu — avisa antes de virar falta */
         else if (corte > st + TOL) out.alertas.push(['atenção', 'Ainda não bateu o ponto (entrada ' + hh(st) + '; ponto coletado até ' + hh(corte) + ')']);
       } else {
         if (v[0] > st + TOL) out.alertas.push(['atenção', 'Chegou ' + hh(v[0]) + ' (' + (v[0] - st) + ' min depois das ' + hh(st) + ')']);
+        /* build 285: entrou bem antes — parece outro turno (troca não lançada na escala) */
+        if (key !== 'domingo' && v[0] < st - 40) {
+          const s0 = w.shifts[e.shift],
+            outros = w.shifts.map((s, i) => ({ s, i })).filter(({ s, i }) => i !== e.shift && (!s0.posto || !s.posto || s.posto === s0.posto) && Math.abs(mins(s.start) - v[0]) <= 20);
+          if (outros.length) out.alertas.push(['atenção', 'Entrou ' + hh(v[0]) + ': parece o ' + outros[0].s.name + ' (' + outros[0].s.start + '), mas na escala está no ' + s0.name + ' (' + s0.start + ') — troca de turno não lançada?']);
+          else out.alertas.push(['info', 'Chegou ' + hh(v[0]) + ' (' + (st - v[0]) + ' min antes das ' + hh(st) + ')']);
+        }
+        /* build 285: saída/volta do almoço longe do horário da escala */
+        const s1 = key === 'domingo' ? null : w.shifts[e.shift];
+        if (ls !== null && v.length >= 2 && !(s1 && s1.almocoLivre) && carga > 360) {
+          if (Math.abs(v[1] - ls) > 30) out.alertas.push(['atenção', 'Saiu pro almoço ' + hh(v[1]) + ' (escala ' + hh(ls) + ')']);
+          if (v.length >= 3 && le !== null && v[2] - le > 30 && v[2] - v[1] <= 120) out.alertas.push(['atenção', 'Voltou do almoço ' + hh(v[2]) + ' (escala ' + hh(le) + ')']);
+        }
         const pares = [];
         for (let i = 0; i + 1 < v.length; i += 2) pares.push([v[i], v[i + 1]]);
         const ints = [];
@@ -295,12 +319,15 @@
     else {
       const ls = r.linhas.filter((x) => !soProblemas || x.nivel !== 'ok');
       corpo =
+        `<p class="afd-coleta">${r.diaCompleto ? '✓ Ponto do dia inteiro' : r.corte ? '⏱️ Ponto coletado até <b>' + hh(r.corte) + '</b> — quem entra depois disso ainda não aparece como falta' : 'Sem batidas neste dia'}</p>` +
         `<p class="helper">${r.todos ? 'Setores: <b>' + (r.setores.map((k) => esc(SECTORS[k])).join(', ') || 'nenhum') + '</b> · ' : ''}Semana ${r.pos.wi + 1} · ${esc(r.pos.key)} · <b>${n('erro')}</b> erro(s), <b>${n('atenção')}</b> atenção(ões), ${n('ok')} sem problema.</p>` +
         (ls.length
           ? `<div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th>${r.todos ? '<th>Setor</th>' : ''}<th>Escala</th><th>Batidas</th><th>Conferência</th></tr></thead><tbody>${ls
               .map(
                 (x) =>
-                  `<tr class="afd-${x.nivel}"><td>${esc(x.nome)}</td>${r.todos ? '<td>' + esc(x.setor || '') + '</td>' : ''}<td>${esc(x.prev)}</td><td>${x.batidas.map(hh).join(' ') || '—'}${x.saldo !== null ? '<br><small>saldo ' + dur(x.saldo) + '</small>' : ''}</td><td>${x.alertas.map((a) => `<div class="afd-a afd-a-${a[0]}">${esc(a[1])}</div>`).join('') || '✓'}</td></tr>`,
+                  `<tr class="afd-${x.nivel}"><td>${esc(x.nome)}</td>${r.todos ? '<td>' + esc(x.setor || '') + '</td>' : ''}<td>${esc(x.prev)}</td><td>${x.batidas.map(hh).join(' ') || '—'}${x.saldo !== null ? '<br><small>saldo ' + dur(x.saldo) + '</small>' : ''}</td><td>${x.alertas.map((a) => `<div class="afd-a afd-a-${a[0]}">${esc(a[1])}</div>`).join('') || '✓'}${
+                    x.semBatida && x.k && x.idx >= 0 ? `<button type="button" class="button outline afd-lanca" data-afd-lanca="${x.k}|${x.idx}">Lançar falta / atestado</button>` : ''
+                  }</td></tr>`,
               )
               .join('')}</tbody></table></div>`
           : '<p class="adm-vazio">Nenhum problema encontrado neste dia.</p>') +
@@ -313,7 +340,9 @@
       ks.length > 1
         ? `<label>Setor <select id="afdSetor">${ks.length > 1 ? `<option value="__todos" ${setorConf === '__todos' ? 'selected' : ''}>Todos os setores</option>` : ''}${ks.map((k) => `<option value="${k}" ${setorConf === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>`
         : ''
-    }<label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label></div>${corpo}</div>`;
+    }<label class="check-row"><input type="checkbox" id="afdSo" ${soProblemas ? 'checked' : ''}/> Só quem tem problema</label>${
+      r.pos ? `<span class="afd-acoes"><button type="button" class="button outline" id="afdCopia">📋 Copiar alertas</button><button type="button" class="button outline" id="afdResumo">Resumo da semana</button></span>` : ''
+    }</div>${corpo}</div>`;
     document.body.appendChild(o);
     o.querySelector('#afdFecha').onclick = fecha;
     o.addEventListener('click', (ev) => ev.target === o && fecha());
@@ -335,6 +364,123 @@
       soProblemas = ev.target.checked;
       desenha(isoD);
     };
+    const bc = o.querySelector('#afdCopia');
+    if (bc) bc.onclick = () => copia(textoAlertas(r));
+    const br = o.querySelector('#afdResumo');
+    if (br) br.onclick = () => resumoSemana(isoD);
+    o.querySelectorAll('[data-afd-lanca]').forEach((b) => (b.onclick = () => lancaFalta(b.dataset.afdLanca, isoD)));
+  }
+
+  /* build 285: texto dos alertas para colar no WhatsApp do encarregado */
+  function textoAlertas(r) {
+    const DIAS = { domingo: 'Domingo', segunda: 'Segunda', terça: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sábado: 'Sábado' };
+    const dBr = r.iso.split('-').reverse().join('/').slice(0, 5);
+    const ls = r.linhas.filter((x) => x.nivel === 'erro' || x.nivel === 'atenção');
+    let t = '*Conferência do ponto · ' + (DIAS[r.pos.key] || r.pos.key) + ' ' + dBr + '*\n' + (r.diaCompleto ? 'Ponto do dia inteiro' : 'Ponto coletado até ' + hh(r.corte)) + '\n';
+    if (!ls.length) return t + '\n✅ Nenhum problema.';
+    const grupos = {};
+    ls.forEach((x) => (grupos[x.setor || SECTORS[x.k] || ''] = grupos[x.setor || SECTORS[x.k] || ''] || []).push(x));
+    Object.keys(grupos).forEach((g) => {
+      t += '\n' + (g ? '*' + g + '*\n' : '');
+      grupos[g].forEach((x) => {
+        const al = x.alertas.filter((a) => a[0] !== 'info').map((a) => a[1]);
+        t += (x.nivel === 'erro' ? '🔴 ' : '🟠 ') + x.nome + ' (' + x.prev + '): ' + al.join('; ') + '\n';
+      });
+    });
+    return t.trim();
+  }
+  function copia(txt) {
+    window.__ultimaCopia = txt;
+    const ok = () => toast('Alertas copiados. É só colar no WhatsApp do encarregado.', true);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => copiaVelho(txt, ok));
+    else copiaVelho(txt, ok);
+  }
+  function copiaVelho(txt, ok) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      ok();
+    } catch (e) {
+      toast('Não consegui copiar. Selecione o texto e copie à mão.');
+    }
+    ta.remove();
+  }
+
+  /* build 285: lança falta/atestado direto da conferência (pergunta se recalcula as folgas) */
+  async function lancaFalta(ref, isoD) {
+    const [k, idx] = ref.split('|');
+    const nome = como(k, () => (roster()[+idx] || {}).name || '');
+    const tipo = await askEscolha('Lançar o quê para ' + nome + ' em ' + isoD.split('-').reverse().join('/') + '?', [
+      ['falta', 'Falta'],
+      ['atestado', 'Atestado'],
+      ['outro', 'Afastamento'],
+    ]);
+    if (!tipo) return;
+    const rec = await askEscolha('As folgas e os domingos das outras pessoas:\n\nSemana travada não muda.', [
+      ['so', 'Não mexer (só registrar)'],
+      ['recalc', 'Recalcular'],
+    ]);
+    if (!rec) return;
+    const orig = state.selectedSector;
+    state.selectedSector = k;
+    try {
+      snapDesfazer && snapDesfazer();
+    } catch (e) {}
+    addAusencia(+idx, tipo, isoD, isoD, rec === 'recalc');
+    state.selectedSector = orig;
+    if (typeof save === 'function') save();
+    render();
+    desenha(isoD);
+  }
+
+  /* build 285: resumo da semana por pessoa (dias com ponto no arquivo) */
+  function resumoSemana(isoD) {
+    const pos = diaNaEscala(isoD);
+    if (!pos) return;
+    const dias = afdAtual.dias.filter((d) => {
+      const p = diaNaEscala(d);
+      return p && p.wi === pos.wi;
+    });
+    const pessoas = {};
+    dias.forEach((d) => {
+      const r = analisa(afdAtual, d, setorConf);
+      r.linhas.forEach((l) => {
+        const id = (l.k || '') + '|' + l.nome;
+        const p = (pessoas[id] = pessoas[id] || { nome: l.nome, setor: l.setor || '', atrasos: 0, faltas: 0, saldo: 0, extras: 0, erros: 0 });
+        l.alertas.forEach((a) => {
+          if (/^Chegou .*depois/.test(a[1])) p.atrasos++;
+          if (/^Sem nenhuma batida/.test(a[1])) p.faltas++;
+          if (a[0] === 'erro') p.erros++;
+        });
+        if (l.saldo !== null) {
+          p.saldo += l.saldo;
+          if (l.saldo > TOL) p.extras += l.saldo;
+        }
+      });
+    });
+    const lista = Object.values(pessoas).sort((a, b) => b.faltas - a.faltas || b.atrasos - a.atrasos || Math.abs(b.saldo) - Math.abs(a.saldo) || a.nome.localeCompare(b.nome));
+    const todos = setorConf === '__todos';
+    fecha();
+    const o = document.createElement('div');
+    o.id = 'afdOv';
+    o.className = 'afd-ov';
+    const sal = (n) => (n > TOL ? '<b class="afd-mais">+' + dur(n) + '</b>' : n < -TOL ? '<b class="afd-menos">' + dur(n) + '</b>' : '0h00');
+    o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Resumo da semana do ponto"><div class="afd-top"><h3>Resumo da semana ${pos.wi + 1} · ponto</h3><button type="button" class="button outline" id="afdVolta">Voltar ao dia</button></div>
+      <p class="helper">Dias com ponto no arquivo: <b>${dias.map((d) => d.split('-').reverse().join('/').slice(0, 5)).join(', ')}</b>. Saldo = horas trabalhadas menos a jornada (só dias com entrada e saída).</p>
+      <div class="afd-scroll"><table class="afd-tbl afd-resumo"><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Faltas</th><th>Atrasos</th><th>Hora extra</th><th>Saldo</th></tr></thead><tbody>${lista
+        .map(
+          (p) =>
+            `<tr class="${p.faltas || p.erros ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}"><td>${esc(p.nome)}</td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${p.faltas || '—'}</td><td>${p.atrasos || '—'}</td><td>${p.extras ? dur(p.extras) : '—'}</td><td>${sal(p.saldo)}</td></tr>`,
+        )
+        .join('')}</tbody></table></div></div>`;
+    document.body.appendChild(o);
+    o.querySelector('#afdVolta').onclick = () => desenha(isoD);
+    o.addEventListener('click', (ev) => ev.target === o && fecha());
   }
 
   window.afdConferir = { parseAfd, analisa, desenha };

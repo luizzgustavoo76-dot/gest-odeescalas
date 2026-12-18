@@ -1137,3 +1137,9 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .afd-filtros select#afdSetor{margin-left:4px}
 .sairam-box{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#f6f7f9;border:1px dashed #cbd5e1;font-size:13px}.sairam-box .link-btn{font-size:12.5px;margin-left:2px}
 .saiu-tag{font-weight:600;color:#64748b;font-size:11px}
+/* build 285: conferência do ponto — hora da coleta, copiar alertas, lançar falta, resumo da semana */
+.afd-coleta{margin:6px 0 2px;padding:6px 10px;border-radius:8px;background:#fff7e0;border:1px solid #f7c82c;color:#5c4400;font-size:13px}
+.afd-acoes{display:inline-flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.afd-lanca{margin-top:4px;padding:3px 8px;font-size:12px;min-height:0}
+.afd-resumo td:nth-child(n+2),.afd-resumo th:nth-child(n+2){text-align:center}
+.afd-mais{color:#1f8a4c}.afd-menos{color:#b91c1c}
