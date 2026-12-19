@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 298 (dez/2026)
+## Builds 296 a 299 (dez/2026)
 
+- **Build 299:** tela Hoje mais fácil de ler: uma pessoa por linha (duas colunas no computador), nome em negrito e função em cinza; na Frente de Caixa só o PDV; bolinha verde (na loja), amarela (no almoço) ou cinza (fora do horário); turnos em ordem de entrada; dentro do turno, operadoras por PDV, depois fiscal, recepção e pacote.
 - **Build 298:** conferência do ponto lê o arquivo do relógio muito mais rápido (AFD de 1 ano com 200 pessoas: de ~7 s para ~0,3 s). O mesmo nome do ponto era procurado na equipe de novo a cada dia do arquivo; agora a resposta fica guardada durante a leitura.
 - **Build 297:** o 6x1 saiu do app; fica só o 5x2. Semana gravada em 6x1 vira 5x2 sem recalcular folgas nem domingos (os alertas mostram quem ficou com folga faltando).
 - **Build 296:** abre sem internet, só para consulta (cópia da última versão da nuvem no aparelho, apagada ao sair da conta); arquivos guardados no aparelho (`sw.js`) para abrir mais rápido; ícone da aba menor; feriado comum com cor própria na impressão.
