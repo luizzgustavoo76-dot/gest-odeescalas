@@ -182,4 +182,12 @@
       if (!document.querySelector('.ask-overlay,#adminOverlay,#histOverlay,#afdOv')) abre();
     }, 600);
   });
+  /* build 302: Esc fecha a tela Hoje e o Relatório do mês (não mexe em nada da escala). Se tiver um balão de pergunta aberto, o Esc fica com ele. */
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || document.querySelector('.ask-overlay')) return;
+    const h = document.getElementById('hojeFechar');
+    if (h) return h.click();
+    const r = document.querySelector('#afdOv [aria-label="Relatório do mês"] #afdFechar');
+    if (r) r.click();
+  });
 })();
