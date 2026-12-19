@@ -8,7 +8,8 @@ O app já está preparado. Ele só liga o login e a nuvem quando `supabase-confi
 
 ## 2. Criar as tabelas e as regras de segurança
 1. No projeto: **SQL Editor → New query**.
-2. Cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**.
+2. Cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**. O arquivo é a cópia fiel do banco em uso e pode ser rodado de novo sem apagar dados.
+3. Em **Database → Extensions**, confira se `pg_cron` está ligado (ele faz o backup semanal e limpa o histórico com mais de 90 dias).
 
 ## 3. Fechar o cadastro público
 **Authentication → Sign In / Providers → Email**: desligue **Allow new users to sign up** (só você cria os usuários). Se não quiser e-mail de confirmação, desligue também **Confirm email**.
@@ -21,9 +22,9 @@ Depois, no **SQL Editor**, rode (trocando os e-mails):
 update public.perfis set papel = 'admin' where email = 'SEU_EMAIL';
 
 -- um gerente que edita só a Padaria
-update public.perfis set setores = array['padaria'] where email = 'gerente@exemplo.com';
+update public.perfis set setor = 'padaria' where email = 'gerente@exemplo.com';
 ```
-Ids dos setores: `frente-caixa`, `acougue-frios`, `loja-deposito`, `padaria`, `horti-fruit`. Usuário sem setor liberado só consegue ver.
+Ids dos setores: `frente-caixa`, `acougue-frios`, `loja-deposito`, `padaria`, `horti-fruit`. Usuário com o setor vazio vê e edita todos os setores da própria conta. (O mais fácil é definir o setor pelo painel ADM do app.)
 
 ## 5. Ligar o app
 **Project Settings → API**: copie a **Project URL** e a chave **anon public** e coloque em `supabase-config.js`. (Nunca use a chave `service_role`.)
