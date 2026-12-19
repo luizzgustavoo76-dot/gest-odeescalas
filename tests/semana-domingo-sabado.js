@@ -18,12 +18,6 @@ await A.evaluate(()=>{setActive(12);week().employees.forEach((e,i)=>e.sundayWork
 T('tabelas começam no domingo (Cobertura e Análise)',await A.evaluate(()=>/dom/i.test(document.querySelector('#coverageBoardHead th:nth-child(2)').textContent)&&/dom/i.test(document.querySelector('#offAnalysis thead th:nth-child(2)').textContent)));
 // 5x2
 T('5x2: todas com 2 folgas (domingo conta)',await A.evaluate(()=>week().employees.every(e=>effOff(e).length===2)));
-// 6x1 sem folga extra
-await A.evaluate(()=>{week().model='6x1';suggestOffFor(week());render()});
-const r6=await A.evaluate(()=>week().employees.map(e=>({d:e.sundayWork,n:e.offDays.length,t:effOff(e).length})));
-T('6x1: quem trabalha no domingo tem 1 folga em dia útil',r6.filter(x=>x.d).every(x=>x.n===1&&x.t===1));
-T('6x1: quem não trabalha no domingo tem só o domingo (sem folga extra)',r6.filter(x=>!x.d).every(x=>x.n===0&&x.t===1),JSON.stringify(r6.filter(x=>!x.d).slice(0,2)));
-T('6x1: nenhum alerta de quantidade de folgas',await A.evaluate(()=>issues().filter(t=>/sem \d|folga/.test(t)&&!/domingo sem/.test(t)).length===0),await A.evaluate(()=>issues().join(' | ')));
 await A.evaluate(()=>{week().model='5x2';suggestOffFor(week());render()});
 // ciclo: continua com 28 dias
 await A.evaluate(()=>{replicate('team');fillSundays();render()});

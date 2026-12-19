@@ -75,14 +75,8 @@ async function replicate(kind, alvo = 'todas') {
       if (source.postShifts) target.postShifts = clone(source.postShifts);
       else delete target.postShifts;
     }
-    /* build 260: quantidade de colaboradoras, modelo de escala e PDVs disponíveis (sem copiar folgas nem pessoas) */
+    /* build 260: quantidade de colaboradoras e PDVs disponíveis (sem copiar folgas nem pessoas). Modelo: só existe o 5x2 (build 297) */
     if (kind === 'cfgEquipe') {
-      if (target.model !== source.model) {
-        const keep = state.selectedWeek;
-        state.selectedWeek = index;
-        setModel(source.model);
-        state.selectedWeek = keep;
-      }
       target.activeCount = source.activeCount;
       if (source.pdvCount) target.pdvCount = source.pdvCount;
     }
@@ -132,8 +126,7 @@ function balanceOffs(w, chain) {
     next = !chain && wi >= 0 && wi < weeks.length - 1 ? weeks[wi + 1] : null;
   const dayKeys = DAYS.filter((d) => d[0] !== 'domingo').map((d) => d[0]),
     idx = (k) => dayKeys.indexOf(k);
-  const emps = w.employees,
-    six = w.model === '6x1';
+  const emps = w.employees;
   const cnt = {},
     tot = dayKeys.map(() => 0),
     used = {};
@@ -142,7 +135,7 @@ function balanceOffs(w, chain) {
       cnt[s + '-' + d] = get(s, d) + 1;
       tot[d]++;
     };
-  const need = (e) => offLimit(e, six ? '6x1' : '5x2', wi);
+  const need = (e) => offLimit(e, '5x2', wi);
   const wts = dayKeys.map((k, d) => (closedDay(k, wi) ? 0 : movWeight(k))),
     wsum = wts.reduce((a, b) => a + b, 0) || 1;
   const totNeed = emps.reduce((t, e) => t + need(e), 0),
@@ -185,7 +178,7 @@ function balanceOffs(w, chain) {
     if (e.sundayWork && pe && !pe.sundayWork) {
       const p2 = Math.max(0, ...pe.offDays.map((k) => idx(k) + 1));
       c += Math.max(0, d + 1 - p2 - 1) * 600;
-    } else if (!e.sundayWork && !six) c += (5 - d) * 120;
+    } else if (!e.sundayWork) c += (5 - d) * 120;
     return c;
   };
   const dayCost = (e, d, picked) => {
@@ -263,11 +256,6 @@ function offForEmp(w, e, i) {
 }
 function offFor(e, i, model, grp) {
   const g = i % 3;
-  if (model === '6x1') {
-    /* 6x1 com a semana começando no domingo: 1 folga por semana. Semana COM domingo trabalhado = 1 folga em dia útil (qua/qui/sex);
-       semana SEM domingo = só o domingo (que já é a folga). Sem folga extra. */
-    return e.sundayWork ? [WD[2 + g]] : [];
-  }
   if (grp) {
     const G = [
         [0, 3],
@@ -341,8 +329,7 @@ function renderResumo() {
   const el = document.getElementById('resumoCiclo');
   if (!el) return;
   const L = resumoCiclo(),
-    six = week().model === '6x1',
-    lim = six ? 7 : 6;
+    lim = 6;
   const rows = L.map(
     (r) =>
       `<tr><th class="oa-row">${escape(r.name)}${r.saiuEm ? ` <small class="saiu-tag">saiu em ${brData(r.saiuEm).slice(0, 5)}</small>` : ''}</th><td data-label="Domingos trabalhados">${r.domT}</td><td data-label="Domingos de folga" class="${r.domF + r.ausDom < 2 && !r.saiuEm ? 'oa-bad' : ''}">${r.domF}</td><td data-label="Folgas na semana">${r.folgas}</td><td data-label="Dias trabalhados">${r.dias}</td><td data-label="Horas no ciclo">${hm(r.min)}</td><td data-label="Média por semana">${hm(Math.round(r.min / 4))}</td><td data-label="Maior sequência (dias)" class="${r.seq > lim ? 'oa-bad' : ''}">${r.seq}</td><td data-label="Férias / atestado">${r.aus || '—'}</td></tr>`,
@@ -735,7 +722,7 @@ function renderOffAnalysis() {
       ).map((d) => d[0]);
     if (low.length) obs.push(`${s.posto ? escape(POST_NAMES[s.posto] || s.posto) + ' · ' : ''}${escape(s.name)} fica com 1 ou nenhuma pessoa em: ${low.join(', ')}.`);
   });
-  const perPerson = emps.filter((e) => !ausSemana(e, wi) && (w.model === '5x2' ? effOff(e, wi).length !== 2 : effOff(e, wi).length < 1)).length;
+  const perPerson = emps.filter((e) => !ausSemana(e, wi) && effOff(e, wi).length !== 2).length;
   if (perPerson) obs.push(`${perPerson} colaboradora(s) sem a quantidade de folgas do modelo ${w.model}.`);
   // conferência: cada colaboradora tem 2 folgas por semana no 5x2 (o domingo não trabalhado conta como folga)
   const per = emps.map((e) => ({
@@ -744,9 +731,9 @@ function renderOffAnalysis() {
     hol: DAYS.filter((d) => closed(d)).length,
   }));
   const sumOff = per.reduce((t, x) => t + x.n, 0),
-    expected = w.model === '5x2' ? 2 : null;
+    expected = 2;
   const holN = DAYS.filter((d) => closed(d)).length;
-  if (expected) {
+  {
     const bad = per.filter((x) => x.n !== expected);
     obs.push(
       `Conferência: ${N} colaboradoras × 2 folgas = <b>${2 * N}</b>; a soma das folgas da semana é <b>${sumOff}</b>.` +
@@ -754,17 +741,7 @@ function renderOffAnalysis() {
         (bad.length ? ' Fora do padrão: ' + bad.map((x) => escape(x.e.name) + ' (' + x.n + ')').join(', ') + '.' : '') +
         (holN ? ' Feriado com loja fechada não entra nessa conta.' : ''),
     );
-  } else {
-    const bad = per.filter((x) => x.n !== 1);
-    obs.push(
-      `Conferência (6x1): cada semana (domingo a sábado) tem 1 folga por colaboradora; a soma das folgas desta semana é <b>${sumOff}</b> de ${N} esperadas (quem trabalha no domingo folga 1 dia útil; quem não trabalha tem o domingo como folga) .`.replace(' .', '.') +
-        (bad.length ? ' Fora do padrão: ' + bad.map((x) => escape(x.e.name) + ' (' + x.n + ')').join(', ') + '.' : ''),
-    );
   }
-  if (w.model === '6x1')
-    obs.push(
-      '6x1 com a semana de domingo a sábado: cada semana tem 1 folga. Quem trabalha o domingo folga 1 dia útil; quem não trabalha, o domingo já é a folga. Na emenda entre semanas pode passar de 6 dias seguidos de trabalho; quando acontecer, o aviso aparece em Conformidade.',
-    );
   if (!obs.length) obs.push('Sem pontos de atenção nesta semana.');
   el.innerHTML = `<div class="section-heading"><div><p class="eyebrow">ANÁLISE DE FOLGAS · SEMANA ${wi + 1}</p><h2>Quantidade de folgas por turno e posto</h2><p>Cada linha é um posto em um turno e mostra quantas colaboradoras estão de <b>folga</b> em cada dia (embaixo, quantas trabalham). Verde: 3 ou mais trabalhando; amarelo: 2; vermelho: 0 ou 1.</p></div><div class="op-head-actions"><button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button><button type="button" class="button outline" data-imprime="folgas" title="Imprime quem está de folga em cada dia da semana aberta (só este setor)">🖨 Imprimir folgas</button><button class="button outline" id="toggleOff" type="button" aria-expanded="true">Recolher configuração ▴</button></div></div>
   ${modoAjuste ? '<p class="oa-dica">Modo ajuste: em "Folgas por dia, posto e turno" o <b>+</b> e o <b>−</b> mudam livremente quantas pessoas folgam em cada dia (ex.: 2 na segunda no 1º turno e 4 no 2º). Nada muda na escala até você clicar em <b>Aplicar</b>; enquanto isso, os erros aparecem em vermelho logo acima da tabela. Em "Pessoas por posto e turno" o + e − continuam aplicando na hora e refazem o rodízio das 4 semanas.</p>' : ''}
@@ -788,9 +765,8 @@ function pessoasPorPostoTurno(w, posts) {
     .join('')}</tbody></table></div>`;
 }
 function loadInfo() {
-  const row = (m) =>
-    `<li${week().model === m ? ' class="current"' : ''}><strong>${m}</strong>: ${hm(workDuration(m))} por dia · ${hm(workDuration(m) * (m === '6x1' ? 6 : 5))} por semana</li>`;
-  return `<div class="load-info"><strong>Carga horária obrigatória (limite semanal hoje: ${weeklyLimit()}h)</strong><ul>${row('5x2')}${row('6x1')}</ul><p class="helper">${autoSaida(week()) ? 'A saída é calculada (entrada + carga' + (autoAlmoco(week()) ? ' + 2h de almoço' : '') + ') para nunca ficar abaixo da carga. ' : ''}Hora extra: no máximo 1h30 por dia, em qualquer modelo.</p></div>`;
+  const row = (m) => `<li class="current"><strong>${m}</strong>: ${hm(workDuration(m))} por dia · ${hm(workDuration(m) * 5)} por semana</li>`;
+  return `<div class="load-info"><strong>Carga horária obrigatória (limite semanal hoje: ${weeklyLimit()}h)</strong><ul>${row('5x2')}</ul><p class="helper">${autoSaida(week()) ? 'A saída é calculada (entrada + carga' + (autoAlmoco(week()) ? ' + 2h de almoço' : '') + ') para nunca ficar abaixo da carga. ' : ''}Hora extra: no máximo 1h30 por dia, em qualquer modelo.</p></div>`;
 }
 function sundayConflict(e) {
   const ws = sector().weeks,
