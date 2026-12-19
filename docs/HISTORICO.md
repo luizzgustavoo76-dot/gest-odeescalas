@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 305 (dez/2026)
+## Builds 296 a 306 (dez/2026)
 
+- **Build 306:** botões de folga com data da prévia voltam ao tamanho de letra de antes do build 302 (Luiz preferiu como era).
 - **Build 305:** tela adaptável a qualquer monitor: o topo fica numa linha só (nome da conta encolhe em vez de descer para uma linha nova), o conteúdo cresce em monitor largo (até 1.880px), os números do topo viram uma faixa baixa, e em tela baixa (notebook ou Windows com zoom) títulos e espaços encolhem. No celular os números do topo ocupam metade do espaço. Na barra fixa dá para trocar o setor sem subir a página.
 - **Banco (sem build):** histórico de versões mais enxuto. A limpeza diária guarda todas as versões dos últimos 3 dias, só a última de cada dia até 30 dias e apaga o resto (antes: até 60 por setor e 90 dias, o que nos setores mais editados cobria só uma semana). Tabela escalas_historico de ~20 MB para ~7 MB de dados. A escala atual e as semanas travadas não mudam.
 - **Build 304:** celular: o Relatório do mês mostra uma ficha por pessoa (com o nome de cada coluna e sem os "—"), e o cabeçalho vira botões de ordenar; a cobertura por horário e as tabelas de folgas avisam "arraste a tabela para o lado" e têm uma sombra na borda até chegar ao fim.

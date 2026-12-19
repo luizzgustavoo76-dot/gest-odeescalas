@@ -1222,10 +1222,6 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .period-tab small,.model-button small,#weekSticky .ws-tab small{font-size:10.5px}
 .brand small,.finding-level,.holiday-tag{font-size:10px}
 .cov-pdv{font-size:11px}
-.off-chip span{font-size:9.5px!important}
-.off-chip span i{font-size:8.5px!important}
-.off-chip.dom span b{font-size:8px!important}
-.off-count{font-size:9.5px!important}
 .link-reset{padding:8px 2px;min-height:32px}
 #contaNovaOk{min-height:32px;padding:4px 12px;border:1px solid #7aa7e8;border-radius:8px;background:#fff;color:#173766;font-weight:700;text-decoration:none;cursor:pointer}
 .metrics{margin-bottom:18px}
