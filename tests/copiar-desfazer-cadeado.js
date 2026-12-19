@@ -8,18 +8,20 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 const W=ms=>A.waitForTimeout(ms);
-await A.evaluate(()=>{setActive(12);state.selectedWeek=1;week().model='6x1';state.selectedWeek=0;week().model='5x2';render()});
+await A.evaluate(()=>{setActive(12);state.selectedWeek=0;render()});
 T('botão Desfazer começa desabilitado',await A.evaluate(()=>document.getElementById('undoTopBtn').disabled));
 // copiar completo a partir da semana 2: não mexe na semana 1
-await A.evaluate(()=>{state.selectedWeek=1;week().model='5x2';render();week().model='6x1';render()});
+/* build 297: sem 6x1, a diferença entre as semanas é a quantidade de colaboradoras */
+await A.evaluate(()=>{state.selectedWeek=1;render();setActive(10);render()});
+const orig=await A.evaluate(()=>sector().weeks.map(w=>w.activeCount));
 await A.evaluate(()=>{const b=document.querySelector('[data-replicate="all"]');b&&b.click()});await W(400);
 await A.evaluate(()=>{const o=document.querySelector('.ask-overlay [data-a="1"], #askOk, .ask-ok');o&&o.click()});await W(500);
-const m=await A.evaluate(()=>sector().weeks.map(w=>w.model));
-T('copiar completo da semana 2 só afeta semanas seguintes',m[0]==='5x2'&&m[1]==='6x1'&&m[2]==='6x1'&&m[3]==='6x1',JSON.stringify(m));
+const m=await A.evaluate(()=>sector().weeks.map(w=>w.activeCount));
+T('copiar completo da semana 2 só afeta semanas seguintes',m[0]===12&&m[1]===10&&m[2]===10&&m[3]===10,JSON.stringify(m));
 T('Desfazer habilita depois da cópia',await A.evaluate(()=>!document.getElementById('undoTopBtn').disabled));
 await A.evaluate(()=>document.getElementById('undoTopBtn').click());await W(300);
 await A.evaluate(()=>{const o=document.querySelector('.ask-overlay [data-a="1"], #askOk, .ask-ok');o&&o.click()});await W(500);
-T('Desfazer devolve as semanas 3 e 4',await A.evaluate(()=>sector().weeks[2].model==='5x2'&&sector().weeks[3].model==='5x2'),await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.model))));
+T('Desfazer devolve as semanas 3 e 4',await A.evaluate((o)=>sector().weeks[2].activeCount===o[2]&&sector().weeks[3].activeCount===o[3],orig),await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.activeCount))));
 // cadeado
 await A.evaluate(()=>{state.selectedWeek=0;roster()[0].fixo=0;roster()[1].folgaFixa=['quarta'];week().employees[1].offDays=['quarta'];render()});
 const t=await A.evaluate(()=>textoWhats());

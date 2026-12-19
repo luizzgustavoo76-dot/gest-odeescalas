@@ -10,7 +10,7 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 const lim=()=>A.evaluate(()=>{toastErroEm=0;return null});
 await A.evaluate(()=>{setActive(12);week().employees.forEach((e,i)=>e.shift=i%3);render()});
 // 1) carga 5x2 = 42h
-const c=await A.evaluate(()=>({d:workDuration('5x2',0),s:workDuration('5x2',0)*5,six:workDuration('6x1',0)*6,txt:document.getElementById('compliancePanel').textContent}));
+const c=await A.evaluate(()=>({d:workDuration('5x2',0),s:workDuration('5x2',0)*5,txt:document.getElementById('compliancePanel').textContent}));
 T('5x2 soma 42h semanais (8h24 por dia)',c.d===504&&c.s===2520,JSON.stringify(c));
 T('conformidade mostra 42h00 no 5x2 e não 41h40',/42h por semana|42h/.test(c.txt)&&!/41h40/.test(c.txt),c.txt.slice(c.txt.indexOf('Carga'),c.txt.indexOf('Carga')+160));
 // 2) padrão já respeita o fechamento (19:30)
@@ -23,13 +23,6 @@ await A.evaluate(()=>{toastErroEm=0});
 await A.fill('input[data-shift="2"][data-field=start]','10:10');await A.dispatchEvent('input[data-shift="2"][data-field=start]','change');await A.waitForTimeout(300);
 const r=await A.evaluate(()=>({st:sector().weeks[0].shifts[2].start,t:document.getElementById('toast').textContent,hid:document.getElementById('toast').hidden}));
 T('entrada 10:10 no 5x2 é recusada com erro',r.st!=='10:10'&&!r.hid&&/devendo horas/.test(r.t),JSON.stringify(r));
-// 4) 6x1 → 5x2 antecipa a entrada sozinho
-await A.evaluate(()=>{setModel('6x1');const w=sector().weeks[0];w.shifts[2].start='10:10';sync(w.shifts[2],'6x1',0);w.shifts[2].lunchStart='13:00';sync(w.shifts[2],'6x1',0);render()});
-const e6=await A.evaluate(()=>sector().weeks[0].shifts[2].start+'-'+sector().weeks[0].shifts[2].end);
-T('6x1 aceita entrada 10:10 (termina 19:30)',e6==='10:10-19:30',e6);
-await A.evaluate(()=>{toastErroEm=0;setModel('5x2')});
-const e5=await A.evaluate(()=>{const s=sector().weeks[0].shifts;return {st:s.map(x=>x.start+'-'+x.end),ok:s.every(x=>x.end<='19:30')}});
-T('trocar 6x1→5x2 antecipa a entrada automaticamente',e5.ok&&e5.st.some(x=>x.startsWith('09:06')),JSON.stringify(e5));
 // 5) 2 turnos: almoço do 2º = retorno do 1º
 await A.evaluate(()=>setShiftCount(2));
 const l2=await A.evaluate(()=>{const s=sector().weeks[0].shifts;return {l:s.map(x=>x.lunchStart+'-'+x.lunchEnd),gap:gapOf(sector().weeks[0])}});
@@ -45,13 +38,8 @@ const l4=await A.evaluate(()=>({l:sector().weeks[0].shifts.map(x=>x.lunchStart),
 T('build 220: almoço coincidente não é mais recusado — grava e mostra alerta amarelo',l4.l[1]==='12:00'&&/^Atenção: das .* fica sem nenhuma colaboradora/.test(l4.t)&&l4.bg==='rgb(240, 169, 25)',JSON.stringify(l4));
 T('o painel mostra atenção (não erro) para o horário sem ninguém',await A.evaluate(()=>{const c=compliance().filter(x=>/nenhum turno está trabalhando/.test(x.text));return c.length>0&&c.every(x=>x.level==='atenção')}));
 await A.evaluate(()=>{const w=sector().weeks[0];w.shifts[1].lunchStart='13:30';sync(w.shifts[1],w.model,0,w);w.shifts[1].lunchEnd='15:30';render()});
-// ida e volta de modelo: turnos ancorados no fechamento sobem e descem
-await A.evaluate(()=>{setShiftCount(3);setModel('6x1')});
-const up=await A.evaluate(()=>sector().weeks[0].shifts.map(x=>x.start+'-'+x.end));
-T('5x2→6x1 leva a entrada para cima (termina no fechamento)',up[2]==='10:10-19:30'&&!up[1].endsWith('19:30'),JSON.stringify(up));
-await A.evaluate(()=>setModel('5x2'));
+await A.evaluate(()=>{setShiftCount(3)});
 const dn=await A.evaluate(()=>sector().weeks[0].shifts.map(x=>x.start+'-'+x.end));
-T('6x1→5x2 leva a entrada para baixo',dn[2]==='09:06-19:30',JSON.stringify(dn));
 T('3º turno novo entra no meio do intervalo (não empilha com o que fecha)',dn[1].startsWith('08:05'),JSON.stringify(dn));
 // dado antigo com almoços coincidentes é corrigido sozinho
 await A.evaluate(()=>{setShiftCount(2);const w=week();w.shifts[0].start='07:00';w.shifts[1].start='10:00';w.shifts[0].lunchStart='11:30';w.shifts[1].lunchStart='12:00';sync(w.shifts[0]);sync(w.shifts[1]);render()});

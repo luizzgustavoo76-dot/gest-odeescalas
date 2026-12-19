@@ -22,7 +22,7 @@ function corrigirSequencia(i, minWeek = 0) {
     return s;
   };
   let mexeu = 0;
-  /* build 264: o limite é o do modelo da semana (5x2: 5 ou 6 da aba Regras; 6x1: 7) */
+  /* build 264/297: o limite é o da aba Regras (5 ou 6 dias seguidos) */
   const pre = diasAntesDoCiclo(i),
     limDi = (di) => maxSeguidos(Math.max(0, Math.min(weeks.length - 1, Math.floor(di / 7))));
   for (let guard = 0; guard < 12; guard++) {
@@ -453,13 +453,6 @@ function compliance() {
     const L = 'Semana ' + (wi + 1) + ': ',
       dur = workDuration(w.model, wi),
       limit = weeklyLimit(wi);
-    if (w.model === '6x1' && limit < 44)
-      add(
-        'atenção',
-        L +
-          'o modelo 6x1 não garante os 2 dias de descanso semanal da EC 141/2026 (em vigor desde 16/12/2026); só é admitido com compensação prevista em norma coletiva. Prefira 5x2.',
-        [wi],
-      );
     w.employees.forEach((e) => {
       const m = weekMin(e, w, wi);
       if (m > limit * 60)
@@ -747,7 +740,7 @@ function compliance() {
         if (!run) startDay = di;
         run++;
       }
-      /* limite das semanas por onde a sequência passa (a maior: uma sequência que começa no 6x1 pode ir a 7) */
+      /* limite das semanas por onde a sequência passa (a maior) */
       const limFim = limiteSequencia(startDay, v ? di : di - 1, emps.length);
       if ((!v || di === seq.length - 1) && run > limFim) {
         const endDay = v ? di : di - 1,
@@ -765,22 +758,9 @@ function compliance() {
             '); ' +
             (limFim === 5
               ? 'regra da loja: no máximo 5 dias seguidos (o 6º dia é folga).'
-              : limFim === 7
-                ? 'no 6x1, no máximo 7 dias seguidos (ex.: folga no domingo, trabalha a semana e o domingo seguinte, folga na segunda).'
-                : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
+              : 'no máximo 6 dias seguidos: o descanso de 24h deve ocorrer ao menos a cada 6 dias (art. 67 da CLT).'),
           ws,
           'sequencia:' + i,
-        );
-      } else if ((!v || di === seq.length - 1) && run === 7 && limFim === 7) {
-        /* build 224: no 6x1 os 7 dias seguidos (folga no domingo → trabalha a semana e o domingo seguinte → folga na segunda) não são erro,
-           mas ficam como alerta amarelo: o TST (OJ 410) manda pagar em dobro a folga dada depois do 7º dia seguido */
-        const endDay = v ? di : di - 1,
-          ws = [];
-        for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);
-        add(
-          'atenção',
-          name + ': 7 dias seguidos de trabalho (semanas ' + (ws[0] + 1) + (ws.length > 1 ? ' a ' + (ws[ws.length - 1] + 1) : '') + (startDay < 0 ? ', contando o fim do ciclo anterior' : '') + '). Permitido no 6x1, mas há risco de a folga ser cobrada em dobro (OJ 410 do TST): se der, folgue antes do domingo trabalhado.',
-          ws,
         );
       }
       if (!v) run = 0;
@@ -815,7 +795,7 @@ function renderCompliance() {
   const w = week(),
     limit = weeklyLimit(),
     dur = workDuration(w.model),
-    days = w.model === '6x1' ? 6 : 5,
+    days = 5,
     list = compliance(),
     order = { erro: 0, atenção: 1, info: 2 },
     label = { erro: 'Erro', atenção: 'Atenção', info: 'Informação' };
@@ -838,7 +818,7 @@ function renderCompliance() {
   document.getElementById('compliancePanel').innerHTML =
     `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
   <div class="legal-cards"><div><strong>${hm(dur * days)}</strong><span>Jornada semanal do modelo ${w.model} (limite ${limit}h)</span></div><div><strong>${hm(dur)}</strong><span>Jornada diária${dur > 480 ? ' — acima de 8h, exige compensação em norma coletiva (art. 59 da CLT)' : ''}</span></div><div><strong>${neededOff()}</strong><span>Dia${neededOff() === 1 ? '' : 's'} de folga por semana neste modelo</span></div><div><strong>${hm(dur + EXTRA_MAX)}</strong><span>Jornada máxima por dia com até 1h30 de hora extra (limite legal: 10h)</span></div></div>
-  ${state.notice ? `<p class="notice-line">${escape(state.notice + (sector().weeks.some((x) => x.model === '6x1') ? SIX_NOTE : ''))}</p>` : ''}
+  ${state.notice ? `<p class="notice-line">${escape(state.notice)}</p>` : ''}
   <div class="findings">${items}</div>
   <details class="rules"><summary>Regras consideradas e fontes</summary><ul>
   <li><strong>CLT art. 71:</strong> intervalo de 1h a 2h em jornadas acima de 6h; mais de 2h só por acordo escrito ou norma coletiva; sem trabalho contínuo acima de 6h.</li>

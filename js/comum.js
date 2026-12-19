@@ -14,7 +14,7 @@ const effOff = (e, wi = state.selectedWeek) => [
   ],
   domContaFolga = (e, wi = state.selectedWeek) => !e.sundayWork && !diaFeriado('domingo', wi),
   offLimit = (e, model = week().model, wi = state.selectedWeek) =>
-    model === '6x1' ? (domContaFolga(e, wi) ? 0 : 1) : Math.max(0, 2 - (domContaFolga(e, wi) ? 1 : 0)),
+    Math.max(0, 2 - (domContaFolga(e, wi) ? 1 : 0)),
   sc = () => sundayPlan(week()).en;
 /* dia de folga travado pela caixinha "Folga fixa" (vale para os primeiros dias marcados, até o limite da semana) */
 function travada(e, dia, model = week().model) {
@@ -75,7 +75,7 @@ function issues() {
   return list;
 }
 function issues0(fixes) {
-  const bad = week().employees.filter((e) => !ausSemana(e) && (week().model === '6x1' ? effOff(e).length < 1 : effOff(e).length !== 2)),
+  const bad = week().employees.filter((e) => !ausSemana(e) && effOff(e).length !== 2),
     list = [];
   if (bad.length)
     list.push(

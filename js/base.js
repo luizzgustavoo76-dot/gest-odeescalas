@@ -239,7 +239,7 @@ function weeklyLimit(idx = state ? state.selectedWeek : 0) {
 }
 function workDuration(model, idx = state ? state.selectedWeek : 0) {
   const l = weeklyLimit(idx);
-  return model === '6x1' ? l * 10 : Math.min(504, l * 12); /* 5x2: 42h semanais = 8h24 por dia (40h = 8h por dia) */
+  return Math.min(504, l * 12); /* 5x2 (único modelo desde o build 297): 42h semanais = 8h24 por dia (40h = 8h por dia) */
 }
 /* fechamento de segunda a sábado (a configuração só existe depois que o estado é carregado) */
 /* build 212: fechamento POR SETOR (segunda a sábado e domingo). sector().fechamento = { sem, dom } só existe depois que o gerente muda
@@ -495,7 +495,7 @@ function week() {
 const ehCaixa = () => state.selectedSector === 'frente-caixa',
   /* números de PDV na escala: só na Frente de Caixa, e dá para desligar na aba Regras ("Não usar PDV") */
   hasPdv = () => ehCaixa() && !(state.settings && state.settings.semPdv),
-  neededOff = () => (week().model === '6x1' ? 1 : 2);
+  neededOff = () => 2;
 function date(key, index = state.selectedWeek) {
   const day = DAYS.find((d) => d[0] === key),
     d = new Date(state.baseMonday + 'T12:00:00');
@@ -531,7 +531,8 @@ function stationOk(s, id) {
 const pdvInicio = () => Math.max(1, Math.min(999, Math.floor(+((state && state.settings && state.settings.pdvInicio) || 1)) || 1));
 const pdvN = (n) => (+n ? +n + pdvInicio() - 1 : n);
 function normalizeWeek(w) {
-  w.model = w.model === '6x1' ? '6x1' : '5x2';
+  /* build 297: só existe o 5x2. Semana que estava em 6x1 vira 5x2 sem mexer nas folgas (os alertas mostram quem ficou com folga faltando) */
+  w.model = '5x2';
   w.activeCount = Math.min(50, Math.max(1, +w.activeCount || 12));
   w.pdvCount = Math.min(30, Math.max(1, +w.pdvCount || 10));
   w.shifts = (w.shifts || []).map((s, i) => ({ ...shift(i, w.model), ...s }));

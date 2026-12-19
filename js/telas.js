@@ -104,9 +104,9 @@ function render() {
     if (hp) hp.textContent = l[2];
   }
   document.querySelectorAll('.model-button').forEach((x) => {
-    x.classList.toggle('active', x.dataset.model === w.model);
+    /* build 297: só existe o 5x2 (o 6x1 saiu do app) */
     const sm = x.querySelector('small');
-    if (sm) sm.textContent = hm(workDuration(x.dataset.model)) + ' trabalhadas · ' + hm(workDuration(x.dataset.model) * (x.dataset.model === '6x1' ? 6 : 5)) + '/sem';
+    if (sm) sm.textContent = hm(workDuration('5x2')) + ' trabalhadas · ' + hm(workDuration('5x2') * 5) + '/sem';
   });
   {
     const sairam = w.employees.map((e, i) => (saiuMesmo(e) ? i : -1)).filter((i) => i >= 0),
@@ -256,7 +256,7 @@ function renderRotation() {
   if (dv) dv.innerHTML = domVariosPanel();
   /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
   const re = document.getElementById('repEquipe');
-  if (re) re.innerHTML = repPar('cfgEquipe', 'Quantidade, modelo e PDVs disponíveis');
+  if (re) re.innerHTML = repPar('cfgEquipe', 'Quantidade e PDVs disponíveis');
   const rt = document.getElementById('repTurnos');
   if (rt) rt.innerHTML = repPar('shifts', 'Turnos e domingo');
   renderDifSemana();
