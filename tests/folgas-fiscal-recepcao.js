@@ -14,9 +14,8 @@ const prep=()=>A.evaluate(()=>{state.selectedSector='frente-caixa';state.selecte
 const p=await prep();
 T('Fiscal e Recepção são o grupo "não folgam junto"',p.nso.includes('fiscal')&&p.nso.includes('recepcao'),JSON.stringify(p));
 const sug=async()=>{await A.evaluate(()=>{balanceOffs(week(),false);render()});await A.waitForTimeout(200);return A.evaluate(()=>{const w=week();return [w.employees[0].offDays,w.employees[1].offDays]})};
-for(const m of ['5x2','6x1']){await A.evaluate(m=>{setModel(m)},m);const o=await sug();
+for(const m of ['5x2']){const o=await sug();
  T('sugestão '+m+': fiscal e recepcionista nunca folgam no mesmo dia',o[0].length+o[1].length>=0&&!o[0].some(d=>o[1].includes(d)),JSON.stringify(o))}
-await A.evaluate(()=>setModel('5x2'));
 // as 4 semanas
 await A.evaluate(()=>{document.querySelector('[data-complete]').click()});await A.waitForTimeout(2500);
 const all=await A.evaluate(()=>sector().weeks.map(w=>[w.employees[0].offDays,w.employees[1].offDays]));

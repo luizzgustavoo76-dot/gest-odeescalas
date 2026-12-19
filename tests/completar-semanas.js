@@ -16,13 +16,13 @@ const info=()=>A.evaluate(()=>{const W=sector().weeks,m=state.settings;
   seguidos:dom[0].some((_,i)=>[0,1,2].some(k=>dom[k][i]&&dom[k+1][i])),
   folgasDom:dom[0].map((_,i)=>dom.filter(d=>!d[i]).length),
   qt:dom.map(d=>d.reduce((a,b)=>a+b,0)),
-  folgOk:W.every(w=>w.employees.every(e=>e.offDays.length===(w.model==='6x1'?(e.sundayWork?1:0):(e.sundayWork?2:1)))),
+  folgOk:W.every(w=>w.employees.every(e=>e.offDays.length===(e.sundayWork?2:1))),
   postos:W.map(w=>sundayPosts().every(p=>w.employees.some(e=>e.sundayWork&&e.station===p))),
   erros:compliance().filter(x=>x.level==='erro').map(x=>x.text.slice(0,90)),
   toast:document.getElementById('toast').textContent.slice(0,90),tbg:document.getElementById('toast').style.background}});
 await A.evaluate(()=>{setActive(12);const ps=sundayPosts();ps.filter(p=>p!=='caixa').forEach((p,k)=>{[8+2*k,9+2*k].forEach(i=>{roster()[i].station=p;week().employees[i].station=p})});render()});
 // sem domingos marcados → o app escolhe
-for(const model of ['5x2','6x1']){
+for(const model of ['5x2']){
  await A.evaluate((m)=>{state.baseMonday='2026-11-08';state.selectedWeek=0;setActive(12);week().model=m;week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});},model);
  await clica();await A.waitForTimeout(400);
  const r=await info();
@@ -48,7 +48,7 @@ await A.evaluate(()=>{state.selectedWeek=0;render();document.getElementById('toa
 const antesD=await A.evaluate(()=>({n:sundayWorkers().length,bt:document.querySelectorAll('#sundaySchedule [data-sun-rem]').length,nome:sundayWorkers().filter(e=>e.station==='caixa').pop().name}));
 T('escala de domingo tem um botão Remover por colaboradora',antesD.bt===antesD.n&&antesD.n>0,antesD.bt+'/'+antesD.n);
 await A.evaluate((nome)=>{const i=week().employees.findIndex(e=>e.name===nome);document.querySelector('#sundaySchedule [data-sun-rem="'+i+'"]').click()},antesD.nome);await A.waitForTimeout(200);await A.click('.ask-escolha [data-e="dela"]');await A.waitForTimeout(200);
-const depD=await A.evaluate((nome)=>{const e=week().employees.find(x=>x.name===nome);return {n:sundayWorkers().length,dom:e.sundayWork,offs:e.offDays.length,need:week().model==='6x1'?0:1,t:document.getElementById('toast').textContent,linhas:document.querySelectorAll('#sundaySchedule tbody tr').length}},antesD.nome);
+const depD=await A.evaluate((nome)=>{const e=week().employees.find(x=>x.name===nome);return {n:sundayWorkers().length,dom:e.sundayWork,offs:e.offDays.length,need:1,t:document.getElementById('toast').textContent,linhas:document.querySelectorAll('#sundaySchedule tbody tr').length}},antesD.nome);
 T('Remover tira a pessoa do domingo e refaz as folgas dela',depD.n===antesD.n-1&&!depD.dom&&depD.offs===depD.need&&depD.linhas===depD.n,JSON.stringify(depD));
 T('aviso de removida aparece',/removida do domingo/.test(depD.t),depD.t.slice(0,90));
 // impressão: sem botão Remover e sem número da semana

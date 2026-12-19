@@ -65,34 +65,17 @@ function renderRegras() {
 function renderSeguidos() {
   const el = document.getElementById('seguidosPanel');
   if (!el) return;
-  /* build 223/224: a escolha de dias seguidos é só do 5x2 — no setor em 6x1 o quadro some (lá o limite é 7 dias seguidos) */
-  if (setorSo6x1()) {
-    el.innerHTML = '';
-    return;
-  }
   const lim = escolhaSeguidos() === 6 ? 6 : 5,
     escolha = escolhaSeguidos(),
     nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
   el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
     `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
-    `<p class="helper">Vale para as <b>semanas em 5x2</b> (cada semana conta pelo modelo dela): erros, Corrigir, Completar e ciclo novo. Semana em 6x1 tem limite de 7 dias seguidos (folga no domingo e, na semana seguinte, na segunda). A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
+    `<p class="helper">Vale para erros, Corrigir, Completar e ciclo novo. A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
-/* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher).
-   No setor em 6x1 o limite é sempre 6: com 1 folga por semana não dá para folgar a cada 5 dias. */
+/* limite de dias seguidos de trabalho: 5 (padrão para todas as contas) ou 6 (mínimo da lei, só se a conta escolher). */
 function escolhaSeguidos() {
   return state.settings && state.settings.maxSeguidos === 6 ? 6 : 5;
 }
-function setor6x1() {
-  const s = sector();
-  return !!(s && s.weeks && s.weeks.some((w) => w && w.model === '6x1'));
-}
-/* build 264: setor só com 6x1 (o quadro "Dias seguidos" some só nesse caso) */
-function setorSo6x1() {
-  const s = sector();
-  return !!(s && s.weeks && s.weeks.length && s.weeks.every((w) => w && w.model === '6x1'));
-}
-/* build 224: no 6x1 o limite é 7 dias seguidos — folga no domingo, trabalha a semana, trabalha o domingo seguinte e folga na segunda
-   (pedido da gerência em 04/12/2026; fica como alerta amarelo por causa da OJ 410 do TST). No 5x2 continua a escolha da Regras (5 ou 6). */
 /* limite de uma sequência de dias (índices do ciclo): o maior entre as semanas que ela toca */
 function limiteSequencia(ini, fim, nSem) {
   const a = Math.max(0, Math.min(nSem - 1, Math.floor(ini / 7))),
@@ -101,12 +84,8 @@ function limiteSequencia(ini, fim, nSem) {
   for (let x = a; x <= b; x++) m = Math.max(m, maxSeguidos(x));
   return m || maxSeguidos();
 }
-/* build 264: o limite é da SEMANA, não do setor. Antes, bastava UMA semana em 6x1 para o setor inteiro passar a aceitar 7 dias
-   seguidos e o quadro "Dias seguidos" sumir da aba Regras (por isso 6 dias seguidos no 5x2 não davam erro). */
+/* build 297: só existe o 5x2, então o limite é sempre a escolha da aba Regras (o parâmetro da semana fica por compatibilidade) */
 function maxSeguidos(wi = state.selectedWeek) {
-  const ws = (sector() || {}).weeks || [],
-    w = ws[wi];
-  if (w ? w.model === '6x1' : setorSo6x1()) return 7;
   return escolhaSeguidos() === 6 ? 6 : 5;
 }
 function regraDoSetor(s = state.selectedSector) {
