@@ -265,11 +265,19 @@ function renderWeekSticky() {
       }
       if (ev.target.closest('.ws-err')) document.getElementById('errChip')?.click();
     });
+    /* build 305: trocar o setor pela barra fixa, sem subir a página (faz o mesmo que o seletor do topo) */
+    bar.addEventListener('change', (ev) => {
+      if (!ev.target.classList.contains('ws-setor')) return;
+      const sel = document.getElementById('sectorSelect');
+      if (!sel || sel.value === ev.target.value) return;
+      sel.value = ev.target.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     addEventListener('resize', confere);
     bar.confere = confere;
   }
   bar.innerHTML =
-    `<span class="ws-setor">${escape(SECTORS[state.selectedSector] || '')}</span><div class="ws-tabs">` +
+    `<select class="ws-setor" aria-label="Trocar o setor">${[...(document.getElementById('sectorSelect') || { options: [] }).options].map((o) => `<option value="${escape(o.value)}"${o.value === state.selectedSector ? ' selected' : ''}${o.hidden || o.disabled ? ' hidden disabled' : ''}>${escape(o.textContent)}</option>`).join('')}</select><div class="ws-tabs">` +
     [0, 1, 2, 3]
       .map((i) => `<button class="ws-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button"><b>Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}</b><small>${range(i)}</small></button>`)
       .join('') +
