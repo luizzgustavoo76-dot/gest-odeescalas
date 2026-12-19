@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 302 (dez/2026)
+## Builds 296 a 303 (dez/2026)
 
+- **Build 303:** página bem mais curta. No cadastro cada pessoa virou uma linha (nome, turno, PDV e folgas) que abre a ficha completa ao clicar (ou ao clicar no nome na tabela); a ficha fica aberta até clicar de novo. A barra fixa que aparece ao rolar mostra o erro da semana e atalhos para Prévia, Domingo, Cadastro, Cobertura, Folgas, Resumo e CLT (marca onde você está). No celular o topo ficou mais baixo: Mês e Hoje ao lado do setor.
 - **Build 302:** letra mais legível (nada abaixo de 8px; folgas, PDVs da cobertura e dicas dos cartões maiores); abas Equipe/Turnos/Rodízio/Gerar/Regras maiores e mais escuras; "Restaurar semana" e "Entendi" maiores para o dedo; balão de "backup baixado" verde e, no computador, no canto direito; Esc fecha as telas Hoje e Relatório do mês; caixas de Mês e Setor do relatório com o estilo do app; textos de "Dados na nuvem" e "Períodos críticos" atualizados; "Sáb.." virou "Sáb.".
 - **Build 301:** conferência do ponto mais rápida com o AFD real (anos de histórico): leitura do arquivo linha por linha, datas do ciclo calculadas uma vez e histórico do ponto só processa os últimos 90 dias. Com o AFD da loja (9,8 MB, 2014–2026) num PC lento simulado: de ~2,4 s para ~1,2 s. Mostra "Lendo o arquivo do ponto…" assim que o arquivo é escolhido.
 - **Build 300:** relatório do mês mais fácil de ler: clicar no nome abre os dias da pessoa (faltas, atrasos, horas a menos, hora extra, férias e atestado, com a escala e as batidas do dia); clicar no título da coluna ordena; saldo logo depois do nome; total por setor e geral (também na impressão); legenda da barrinha colorida; atraso de 2h ou mais num dia marcado com ⚠ (provável ponto esquecido); cabeçalho fixo ao rolar e "—" mais apagado.

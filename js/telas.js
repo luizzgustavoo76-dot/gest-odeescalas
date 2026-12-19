@@ -199,6 +199,15 @@ function renderWeekTabs() {
   renderWeekSticky();
 }
 /* barra fixa das semanas: aparece no topo quando a faixa "Semana 1, 2, 3, 4" sai da tela ao rolar; some quando ela volta a aparecer */
+const WS_PARTES = [
+  ['.dashboard', 'Prévia'],
+  ['#sundaySchedule', 'Domingo'],
+  ['.operators', 'Cadastro'],
+  ['.coverage-board:not(.off-analysis):not(.resumo-ciclo)', 'Cobertura'],
+  ['#offAnalysis', 'Folgas'],
+  ['#resumoCiclo', 'Resumo'],
+  ['#compliancePanel', 'CLT'],
+];
 function renderWeekSticky() {
   let bar = document.getElementById('weekSticky');
   if (!bar) {
@@ -209,9 +218,36 @@ function renderWeekSticky() {
     /* confere a cada rolagem (a faixa original pode ser redesenhada, então busca ela de novo) */
     const confere = () => {
       const t = document.getElementById('periodTabs');
-      bar.classList.toggle('on', !!(t && t.offsetParent && t.getBoundingClientRect().bottom < 0));
+      const on = !!(t && t.offsetParent && t.getBoundingClientRect().bottom < 0);
+      bar.classList.toggle('on', on);
+      if (!on) return;
+      /* build 303: o erro da semana e a parte da página em que você está */
+      const ec = document.getElementById('errChip'),
+        we = bar.querySelector('.ws-err');
+      if (we) {
+        const b = ec && ec.querySelector('b');
+        we.hidden = !(ec && ec.classList.contains('bad'));
+        we.textContent = '! ' + (b ? b.textContent : '');
+      }
+      let atual = null;
+      bar.querySelectorAll('[data-ws-ir]').forEach((a) => {
+        const el = document.querySelector(a.dataset.wsIr),
+          tem = !!(el && el.offsetParent && el.offsetHeight > 40);
+        a.hidden = !tem;
+        if (tem && el.getBoundingClientRect().top < 140) atual = a;
+      });
+      bar.querySelectorAll('[data-ws-ir]').forEach((a) => a.classList.toggle('on', a === atual));
     };
     addEventListener('scroll', confere, { passive: true });
+    bar.addEventListener('click', (ev) => {
+      const a = ev.target.closest('[data-ws-ir]');
+      if (a) {
+        const el = document.querySelector(a.dataset.wsIr);
+        if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - bar.offsetHeight - 8, behavior: 'smooth' });
+        return;
+      }
+      if (ev.target.closest('.ws-err')) document.getElementById('errChip')?.click();
+    });
     addEventListener('resize', confere);
     bar.confere = confere;
   }
@@ -220,7 +256,12 @@ function renderWeekSticky() {
     [0, 1, 2, 3]
       .map((i) => `<button class="ws-tab ${i === state.selectedWeek ? 'active' : ''}" data-week="${i}" type="button"><b>Semana ${i + 1}${semanaReal(i) || (sector().weeks[i] && sector().weeks[i].travada) ? ' 🔒' : ''}</b><small>${range(i)}</small></button>`)
       .join('') +
-    '</div>';
+    '</div>' +
+    '<nav class="ws-mapa" aria-label="Ir para">' +
+    WS_PARTES.map(([sel, nome]) => `<button type="button" data-ws-ir="${sel}">${nome}</button>`)
+      .join('') +
+    '</nav>';
+  bar.querySelector('.ws-setor').insertAdjacentHTML('afterend', '<button type="button" class="ws-err" hidden title="Ver os erros da semana"></button>');
   /* build 234: confere depois de desenhar (medir a tela no meio do render forçava o navegador a recalcular tudo) */
   if (bar.confere) requestAnimationFrame(bar.confere);
 }
@@ -474,6 +515,45 @@ document.addEventListener(
   },
   true,
 );
+/* build 303: no cadastro cada pessoa é uma linha (turno, PDV e folgas); clicar abre a ficha completa. Fica aberta até clicar de novo. */
+const cartoesAbertos = new Set();
+function cartaoAberto(id) {
+  return cartoesAbertos.has(state.selectedSector + ':' + id);
+}
+function abreCartao(id, abrir) {
+  const k = state.selectedSector + ':' + id;
+  const card = document.getElementById('operator-' + id);
+  const vai = abrir === undefined ? !cartoesAbertos.has(k) : abrir;
+  vai ? cartoesAbertos.add(k) : cartoesAbertos.delete(k);
+  if (!card) return;
+  card.classList.toggle('fechado', !vai);
+  const h = card.querySelector('.oc-head');
+  if (h) h.setAttribute('aria-expanded', vai);
+  const a = card.querySelector('.oc-abrir');
+  if (a) a.textContent = vai ? '▴ fechar' : '▾ editar';
+}
+function resumoCartao(e) {
+  const w = week(),
+    s = w.shifts[e.shift];
+  const partes = [];
+  if (s) partes.push(`<b>${escape(s.name)}</b> ${s.start}–${s.end}`);
+  if (hasPdv() && e.station === 'caixa' && e.pdv) partes.push('PDV ' + pdvN(e.pdv));
+  else if (hasPosts() && POST_NAMES[e.station]) partes.push(escape(POST_NAMES[e.station]));
+  const folgas = DAYS.filter((d) => d[0] !== 'domingo' && (e.offDays || []).includes(d[0])).map((d) => d[1].replace('.', '').toLowerCase());
+  partes.push((e.sundayWork ? 'trabalha dom' : 'folga dom') + (folgas.length ? ' + ' + folgas.join(', ') : ''));
+  return partes.join(' · ');
+}
+document.addEventListener('click', (ev) => {
+  const h = ev.target.closest && ev.target.closest('.oc-head');
+  if (!h || ev.target.closest('button')) return;
+  abreCartao(h.dataset.oc);
+});
+document.addEventListener('keydown', (ev) => {
+  const h = ev.target.closest && ev.target.closest('.oc-head');
+  if (!h || ev.target !== h || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+  ev.preventDefault();
+  abreCartao(h.dataset.oc);
+});
 function renderOperators() {
   const w = week(),
     optionsDe = (e) => w.shifts.map((s, i) => (s.posto && s.posto !== e.station ? '' : `<option value="${i}">${escape(s.name)} · ${s.start}–${s.end}</option>`)).join(''),
@@ -485,7 +565,7 @@ function renderOperators() {
   document.getElementById('operatorsList').innerHTML = w.employees
     .map(
       (e, i) =>
-        saiuDaSemana(e) ? '' : `<article class="operator-card" id="operator-${e.id}"><h3>Colaboradora ${e.id} <button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${optionsDe(e)}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
+        saiuDaSemana(e) ? '' : `<article class="operator-card${cartaoAberto(e.id) ? '' : ' fechado'}" id="operator-${e.id}"><h3 class="oc-head" data-oc="${e.id}" role="button" tabindex="0" aria-expanded="${cartaoAberto(e.id)}"><span class="oc-nome">${escape(e.name || 'Colaboradora ' + e.id)}</span><span class="oc-res">${resumoCartao(e)}</span><span class="oc-abrir">${cartaoAberto(e.id) ? '▴ fechar' : '▾ editar'}</span><button type="button" class="remove-btn" data-remove="${i}">Excluir</button></h3><div class="operator-fields"><label>Nome<input data-employee="${i}" data-field="name" value="${escape(e.name)}" /></label><label>Turno<select data-employee="${i}" data-field="shift" ${e.fixo !== undefined ? 'disabled' : ''}>${optionsDe(e)}</select></label><label class="check-row fixo-row"><input type="checkbox" data-employee="${i}" data-field="fixo" ${e.fixo !== undefined ? 'checked' : ''} /> Turno fixo <small>${e.fixo !== undefined ? '(travado nas 4 semanas)' : '(sempre neste turno)'}</small></label>${hasPosts() ? `<label>Posto<select data-employee="${i}" data-field="station">${stations}</select></label>` : ''}${hasPdv() && e.station === 'caixa' ? `<label class="pdv-pick">PDV da semana<select data-employee="${i}" data-field="pdv">${pdv}</select></label>` : ''}<fieldset class="off-days"><legend>Dias de folga <small>(${week().model === '6x1' ? 'até ' : 'marcar '}${offLimit(e)}${e.sundayWork ? '' : ' + domingo'})</small></legend><div class="days-list">${e.sundayWork ? '' : `<label><input type="checkbox" checked disabled />domingo <small>${short(date('domingo')).slice(0, 5)}</small> (folga)</label>`}${DAYS.filter(
           (d) => d[0] !== 'domingo',
         )
           .map(

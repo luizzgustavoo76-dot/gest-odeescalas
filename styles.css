@@ -1232,3 +1232,51 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .metric{padding:12px 15px}
 .afd-filtros select{font:inherit;font-weight:600;color:var(--navy);background:#fff;border:1px solid #cfd6e0;border-radius:8px;padding:7px 10px;min-height:36px;cursor:pointer}
 @media(min-width:761px){#toast{left:auto;right:24px;transform:none;max-width:440px}}
+
+/* build 303: cadastro em linhas (abre ao clicar), barra fixa com erro e atalhos, topo do celular mais baixo */
+.operator-grid{grid-template-columns:1fr!important;gap:6px!important}
+.operator-card{padding:10px 14px}
+.operator-card h3.oc-head{display:grid;grid-template-columns:minmax(140px,200px) 1fr auto auto;align-items:center;gap:6px 14px;margin:0;cursor:pointer;font-size:14px}
+.operator-card h3.oc-head:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:6px}
+.oc-nome{color:var(--navy);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-res{font-size:12.5px;font-weight:500;color:#4b5565}.oc-res b{color:var(--navy)}
+.oc-abrir{font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+.operator-card.fechado .operator-fields{display:none}
+.operator-card.fechado:hover{border-color:#c9d1dc;background:#fbfcfd}
+.operator-card:not(.fechado){padding-bottom:14px;box-shadow:0 2px 10px rgba(23,55,102,.08)}
+.operator-card:not(.fechado) .operator-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;margin-top:12px;align-items:start}
+.operator-card:not(.fechado) .operator-fields>.off-days{grid-row:span 3}
+.operator-card:not(.fechado) .operator-fields>details.aus-box{grid-column:1/-1}
+#weekSticky .ws-tabs{flex:0 1 560px}
+#weekSticky .ws-tab{padding:3px 6px}
+#weekSticky .ws-err{border:0;background:#fde8e8;color:#b91c1c;font-weight:800;font-size:12px;border-radius:99px;padding:6px 11px;white-space:nowrap;cursor:pointer}
+#weekSticky .ws-err[hidden]{display:none}
+#weekSticky .ws-mapa{display:flex;gap:4px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+#weekSticky .ws-mapa button{font:inherit;font-size:12px;color:#d9d6d2;background:transparent;border:1px solid #3a3836;border-radius:99px;padding:5px 10px;white-space:nowrap;cursor:pointer}
+#weekSticky .ws-mapa button:hover{border-color:#77736f;color:#fff}
+#weekSticky .ws-mapa button.on{background:#fff;border-color:#fff;color:#161514;font-weight:700}
+#weekSticky .ws-mapa button[hidden]{display:none}
+@media(max-width:1100px){#weekSticky{flex-wrap:wrap;row-gap:6px}#weekSticky .ws-tabs{flex:1 1 400px}#weekSticky .ws-mapa{flex-basis:100%;justify-content:flex-start}}
+@media(max-width:760px){
+  .operator-card h3.oc-head{grid-template-columns:1fr auto;gap:4px 10px}
+  .operator-card h3.oc-head .oc-res{grid-column:1/-1;grid-row:2}
+  .operator-card h3.oc-head .oc-abrir{grid-column:1;grid-row:3}
+  .operator-card h3.oc-head .remove-btn{grid-column:2;grid-row:1}
+  .operator-card:not(.fechado) .operator-fields{grid-template-columns:1fr}
+  .operator-card:not(.fechado) .operator-fields>.off-days{grid-row:auto}
+  #weekSticky{padding:6px 8px}
+  #weekSticky .ws-tabs{order:1;flex:1 1 100%}
+  #weekSticky .ws-err{order:2}
+  #weekSticky .ws-mapa{order:3;flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #weekSticky .ws-mapa button{padding:6px 10px}
+  .top-main{display:grid!important;grid-template-columns:1fr auto;align-items:center}
+  .top-main .brand{grid-column:1}
+  .top-main .top-user{grid-column:2;grid-row:1}
+  .top-main .sector-picker{grid-column:1;grid-row:2}
+  .top-main .sector-picker label{display:none}
+  .top-main .hoje-slot{grid-column:2;grid-row:2;display:flex;gap:6px}
+  .top-main .hoje-slot .button{padding:0 12px!important;min-height:42px;font-size:14px}
+  .top-main .hoje-slot .tx-mes{display:none}
+  .top-main .week-picker{grid-column:1/-1}
+  .brand small{display:none}
+}
