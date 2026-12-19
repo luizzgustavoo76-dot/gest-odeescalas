@@ -498,6 +498,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (jump) {
+    abreCartao(jump.dataset.jump, true);
     document.getElementById('operator-' + jump.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }

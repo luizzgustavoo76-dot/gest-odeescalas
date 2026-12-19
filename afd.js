@@ -848,6 +848,10 @@
       f += linhaTotal(ks.length > 1 ? 'Total geral' : 'Total', totaisRel(R.lista), todos);
     }
     o.querySelector('.rel-tbl tfoot').innerHTML = f;
+    /* build 304: nome da coluna em cada célula (no celular cada pessoa vira uma ficha) */
+    o.querySelectorAll('.rel-tbl tbody tr:not(.rel-det), .rel-tbl tfoot tr').forEach((tr) => {
+      if (tr.cells.length === nc) [...tr.cells].forEach((td, i) => (td.dataset.label = cols[i].t));
+    });
   }
   function abreRelatorio() {
     fecha();
