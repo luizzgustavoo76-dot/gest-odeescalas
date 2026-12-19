@@ -1,4 +1,4 @@
-/* build 291: tela Hoje */
+/* build 291: tela Hoje · build 299: pessoa por linha, bolinha, ordem dos turnos */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -20,6 +20,15 @@ T('título com o dia',/Hoje · Quarta, 16\/12/.test(t),t.slice(0,80));
 T('frente de caixa: 2 trabalhando? (5 - folga - falta)',/Frente de Caixa[\s\S]*3 trabalhando/.test(t),t.slice(0,600));
 T('mostra quem folga e quem está ausente',/Folga: Bia Souza/.test(t)&&/Ausentes: Carla Reis \(Falta\)/.test(t));
 T('mostra quem está na loja agora',/Agora: \d+ na loja/.test(t));
+/* build 299: uma pessoa por linha, nome em negrito, só o PDV, bolinha e turnos em ordem de entrada */
+const L=await A.evaluate(()=>{const s=[...document.querySelectorAll('#hojeOv .hj-set')].find(x=>/Frente de Caixa/.test(x.innerText));
+ const ini=[...s.querySelectorAll('.hj-tn small')].map(x=>x.textContent.trim().slice(0,5));
+ const ps=[...s.querySelectorAll('.hj-p')].map(li=>({n:(li.querySelector('b')||{}).textContent,f:(li.querySelector('small')||{}).textContent||'',dot:!!li.querySelector('.hj-dot')}));
+ return {ini,ps,leg:!!document.querySelector('#hojeOv .hj-leg')}});
+T('uma pessoa por linha, nome em negrito',L.ps.length===3&&L.ps.every(x=>x.n&&x.n.length>2),JSON.stringify(L.ps));
+T('Frente de Caixa sem "Operadora Caixa" no nome',L.ps.every(x=>!/Operadora/.test(x.f)),JSON.stringify(L.ps));
+T('bolinha de situação em cada pessoa e legenda no topo',L.ps.every(x=>x.dot)&&L.leg);
+T('turnos em ordem de entrada',L.ini.every((x,i)=>!i||L.ini[i-1]<=x),L.ini.join(' '));
 await A.evaluate(()=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());document.querySelector('#hojeOv [data-hj-dia="frente-caixa"]').click()});await A.waitForTimeout(400);
 T('Ver o dia abre o dia no setor',await A.evaluate(()=>state.selectedSector==='frente-caixa'&&!document.getElementById('hojeOv')));
 await A.screenshot({path:'/tmp/hoje.png'});

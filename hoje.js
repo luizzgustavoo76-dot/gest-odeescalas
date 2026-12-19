@@ -41,6 +41,21 @@
     return null;
   }
   const AUS = (a) => (typeof AUS_TIPOS !== 'undefined' && AUS_TIPOS[a.tipo]) || 'Ausente';
+  /* build 299: cada pessoa numa linha — nome em negrito, função em cinza e bolinha de quem está na loja / no almoço */
+  const ORDEM_FUNCAO = { caixa: 0, fiscal: 1, recepcao: 2, pacote: 3 };
+  const ordemFuncao = (t) => (t.e.station in ORDEM_FUNCAO ? ORDEM_FUNCAO[t.e.station] : 4);
+  /* na Frente de Caixa todo mundo é operadora: basta o PDV */
+  const funcao = (t) => {
+    const s = String(t.posto || '').replace(/<[^>]*>/g, '');
+    return t.e.station === 'caixa' ? s.replace(/^Operadora Caixa(\s*·\s*)?/, '') : s;
+  };
+  const numPdv = (t) => {
+    const m = /PDV\s*(\d+)/.exec(funcao(t));
+    return m ? +m[1] : 1e4;
+  };
+  const SIT = { loja: 'Na loja', alm: 'No almoço', antes: 'Ainda não entrou', saiu: 'Já saiu' };
+  const pessoa = (t) =>
+    `<li class="hj-p">${t.sit ? `<i class="hj-dot ${t.sit}" title="${SIT[t.sit]}" aria-label="${SIT[t.sit]}"></i>` : ''}<b>${esc(t.e.name.split(' ').slice(0, 2).join(' '))}</b>${funcao(t) ? `<small>${esc(funcao(t))}</small>` : ''}</li>`;
 
   function bloco(k, pos, agoraMin) {
     return como(k, () => {
@@ -49,17 +64,22 @@
       const p = pessoasDoDia(pos.wi, pos.key);
       const nome = SECTORS[k];
       if (p.fechado) return `<section class="hj-set"><h3>${esc(nome)}</h3><p class="hj-fech">Loja fechada · ${esc(p.fechado)}</p></section>`;
-      /* agora na loja / no almoço */
+      /* build 299: situação de cada pessoa agora (bolinha) e contagem do cabeçalho */
+      const situacao = (t) => {
+        if (agoraMin === null || t.ini == null || t.fim == null) return '';
+        if (agoraMin < t.ini) return 'antes';
+        if (agoraMin >= t.fim) return 'saiu';
+        const al = Array.isArray(t.alm) ? t.alm : t.alm != null ? [t.alm, t.alm + 120] : null;
+        return al && agoraMin >= al[0] && agoraMin < al[1] ? 'alm' : 'loja';
+      };
       let naLoja = 0,
         almoco = 0;
       p.trab.forEach((t) => {
-        if (agoraMin === null || t.ini == null || t.fim == null) return;
-        if (agoraMin < t.ini || agoraMin >= t.fim) return;
-        const al = Array.isArray(t.alm) ? t.alm : t.alm != null ? [t.alm, t.alm + 120] : null;
-        if (al && agoraMin >= al[0] && agoraMin < al[1]) almoco++;
-        else naLoja++;
+        t.sit = situacao(t);
+        if (t.sit === 'loja') naLoja++;
+        else if (t.sit === 'alm') almoco++;
       });
-      /* agrupado por turno */
+      /* agrupado por turno, em ordem de entrada (build 299) */
       const grupos = [];
       p.trab.forEach((t) => {
         const g = (t.grupo || '') + '|' + t.ini + '|' + t.fim;
@@ -67,6 +87,12 @@
         if (!x) grupos.push((x = { g, nome: t.grupo, ini: t.ini, fim: t.fim, cor: t.cor, ps: [] }));
         x.ps.push(t);
       });
+      const n9 = (v) => (v == null ? 1e4 : v);
+      grupos.sort((a, b) => n9(a.ini) - n9(b.ini) || n9(a.fim) - n9(b.fim) || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true }));
+      /* dentro do turno: operadoras por PDV, depois fiscal, recepção, pacote e as outras funções */
+      grupos.forEach((g) =>
+        g.ps.sort((a, b) => ordemFuncao(a) - ordemFuncao(b) || numPdv(a) - numPdv(b) || funcao(a).localeCompare(funcao(b), 'pt-BR') || a.e.name.localeCompare(b.e.name, 'pt-BR')),
+      );
       let erros = 0;
       try {
         const keep = state.selectedWeek;
@@ -83,9 +109,7 @@
         <div class="hj-turnos">${grupos
           .map(
             (g) =>
-              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><span>${g.ps
-                .map((t) => esc(t.e.name.split(' ').slice(0, 2).join(' ')) + (t.posto ? ' <small>(' + esc(String(t.posto).replace(/<[^>]*>/g, '')) + ')</small>' : ''))
-                .join(', ')}</span></div>`,
+              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><ul class="hj-ps">${g.ps.map(pessoa).join('')}</ul></div>`,
           )
           .join('')}</div>
         ${p.folga.length ? `<p class="hj-l"><b>Folga:</b> ${p.folga.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' '))).join(', ')}</p>` : ''}
@@ -107,7 +131,7 @@
     else corpo = setores().map((k) => bloco(k, pos, agoraMin)).join('') || '<p class="hist-vazio">Nenhum setor com escala.</p>';
     const o = document.createElement('div');
     o.id = 'hojeOv';
-    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small></div><div class="hj-top-bt"><label class="button outline hj-ponto">Conferir ponto…<input type="file" accept=".txt,.afd,text/plain" hidden id="hjAfd"></label><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
+    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small>${pos ? '<span class="hj-leg"><i class="hj-dot loja"></i>na loja <i class="hj-dot alm"></i>no almoço <i class="hj-dot antes"></i>fora do horário</span>' : ''}</div><div class="hj-top-bt"><label class="button outline hj-ponto">Conferir ponto…<input type="file" accept=".txt,.afd,text/plain" hidden id="hjAfd"></label><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
     document.body.appendChild(o);
     o.querySelector('#hojeFechar').onclick = fecha;
     o.addEventListener('click', (e) => {
