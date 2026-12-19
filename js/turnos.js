@@ -226,40 +226,6 @@ function setPdv(n) {
   week().pdvCount = Math.min(30, Math.max(1, +n || 1));
   render();
 }
-function setModel(m) {
-  snapDesfazer();
-  const w = week(),
-    wi = state.selectedWeek,
-    antes = w.model,
-    durAntes = workDuration(antes, wi),
-    /* turnos que terminam justo no fechamento continuam terminando nele no outro modelo (a entrada sobe ou desce) */
-    ancorado = w.shifts.map((s) => Math.abs(mins(s.start) + durAntes + 120 - closeMin()) <= 1);
-  w.model = m;
-  w.employees.forEach((e) => (e.offDays = e.offDays.slice(0, offLimit(e))));
-  const mudou = [];
-  if (antes !== m)
-    w.shifts.forEach((s, k) => {
-      if (!ancorado[k]) return;
-      const novo = closeMin() - (workDuration(m, wi) + 120),
-        d = novo - mins(s.start);
-      if (d) {
-        s.start = time(novo);
-        s.lunchStart = plus(s.lunchStart, d);
-        mudou.push(s.name);
-      }
-    });
-  w.shifts.forEach((s) => sync(s, m, wi, w));
-  /* o que ainda passar do fechamento é antecipado (continua editável) */
-  fitShifts(w, wi).forEach((nm) => !mudou.includes(nm) && mudou.push(nm));
-  sortShifts(w);
-  autoLunch(w, wi, 0);
-  render();
-  if (antes !== m && mudou.length)
-    toast(
-      'Entrada ajustada em ' + mudou.join(', ') + ' para a jornada do ' + m + ' (' + hm(workDuration(m, wi)) + ' + 2h de almoço) terminar no fechamento, ' + fechaSem() + '. Você pode alterar.',
-      true,
-    );
-}
 function setShiftCount(n) {
   snapDesfazer();
   const w = week(),

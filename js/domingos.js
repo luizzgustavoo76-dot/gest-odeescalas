@@ -725,8 +725,6 @@ function suggestOffDays() {
   state.notice = 'Folgas sugeridas nesta semana. ' + sundayNote(r) + corrigirNota(cd) + MOVE_NOTE;
   render();
 }
-const SIX_NOTE =
-  ' No 6x1, a semana (domingo a sábado) tem 1 folga: quem trabalha no domingo folga 1 dia útil e quem não trabalha tem o domingo como folga. Confira em Conformidade se alguém passa de 6 dias seguidos na emenda entre semanas.';
 function suggestOffAll() {
   if (!baseOk()) {
     needBase();

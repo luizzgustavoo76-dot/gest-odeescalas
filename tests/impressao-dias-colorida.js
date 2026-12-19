@@ -9,6 +9,10 @@ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{setActive(12);const w=week();w.employees.forEach((e,i)=>{e.sundayWork=i<3;e.offDays=['sexta']});render()});
 const h=await A.evaluate(()=>buildPrintHtml(false));
+/* build 296: feriado comum não pode ficar igual ao dia normal (o contorno azul dos dias normais passava por cima do verde) */
+{const P=await ctx.newPage();await P.setContent(h);
+ const c=await P.evaluate(()=>{const mk=c=>{const x=document.createElement('span');x.className=c;document.body.appendChild(x);const s=getComputedStyle(x);return s.borderTopColor+'|'+s.backgroundColor};return {fer:mk('pc fer-ab'),dia:mk('pc')}});
+ T('impressão: feriado comum com cor própria (contorno verde, fundo verde claro)',c.fer!==c.dia&&c.fer.startsWith('rgb(31, 138, 76)'),JSON.stringify(c));await P.close()}
 const n=(re)=>(h.match(re)||[]).length;
 T('folgas da semana em vermelho',n(/class="pc off"/g)>=9,String(n(/class="pc off"/g)));
 T('domingo de folga em vermelho',n(/class="pc dom-off"/g)>=9);
