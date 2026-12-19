@@ -1280,3 +1280,29 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
   .top-main .week-picker{grid-column:1/-1}
   .brand small{display:none}
 }
+
+/* build 304: celular, relatório do mês em fichas e aviso de arrastar nas tabelas largas */
+.rola-dica{display:none}
+@media(max-width:760px){
+  .rola-dica:not([hidden]){display:block;margin:6px 0;font-size:12.5px;font-weight:700;color:#173766;background:#eef3fb;border-radius:8px;padding:6px 10px}
+  .table-wrap.rola-lado{box-shadow:inset -18px 0 14px -12px rgba(23,55,102,.35)}
+  .table-wrap.rola-lado.rola-fim{box-shadow:none}
+  .rel-scroll{max-height:none;min-height:0;overflow:visible}
+  .rel-scroll.afd-scroll{overflow:visible!important}
+  .rel-tbl,.rel-tbl tbody,.rel-tbl tfoot{display:block;width:100%!important;min-width:0!important}
+  .rel-tbl tr>*{min-width:0}
+  .rel-tbl thead{display:block}
+  .rel-tbl thead tr{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+  .rel-tbl thead tr::before{content:'Ordenar por:';font-size:12px;font-weight:700;color:#697386;align-self:center}
+  .rel-tbl thead th{position:static;box-shadow:none;border:1px solid #d6dde8;border-radius:99px;padding:5px 10px;font-size:11.5px}
+  .rel-tbl tbody tr:not(.rel-det),.rel-tbl tfoot tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 8px;background:#fff}
+  .rel-tbl tbody tr.afd-erro{border-left:4px solid #b91c1c}
+  .rel-tbl td{display:flex;justify-content:flex-end;align-items:center;gap:8px;border:0!important;padding:3px 0!important;font-size:13.5px;text-align:left}
+  .rel-tbl td[data-label]::before{margin-right:auto;content:attr(data-label);font-size:12px;color:#697386;font-weight:500}
+  .rel-tbl td:first-child{grid-column:1/-1;font-size:15px;font-weight:800;border-bottom:1px solid #eef0f4!important;padding-bottom:6px!important;margin-bottom:2px}
+  .rel-tbl td:first-child::before{display:none}
+  .rel-tbl td:has(> .rel-zero:only-child){display:none}
+  .rel-tbl tr.rel-det{display:block}
+  .rel-tbl tr.rel-det>td{display:block;padding:0 0 10px!important}
+  .rel-tbl tfoot tr{background:#eef3fb}
+}

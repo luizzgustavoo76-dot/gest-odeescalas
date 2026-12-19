@@ -199,6 +199,23 @@ function renderWeekTabs() {
   renderWeekSticky();
 }
 /* barra fixa das semanas: aparece no topo quando a faixa "Semana 1, 2, 3, 4" sai da tela ao rolar; some quando ela volta a aparecer */
+/* build 304: no celular, tabela larga (cobertura por horário, folgas) ganha o aviso "arraste para o lado"; some quando chega no fim */
+function dicaRolagem() {
+  document.querySelectorAll('.coverage-board .table-wrap').forEach((w) => {
+    let d = w.previousElementSibling;
+    if (!d || !d.classList.contains('rola-dica')) {
+      d = document.createElement('p');
+      d.className = 'rola-dica';
+      d.textContent = 'Arraste a tabela para o lado para ver os outros dias →';
+      w.before(d);
+      w.addEventListener('scroll', () => w.classList.toggle('rola-fim', w.scrollLeft + w.clientWidth >= w.scrollWidth - 4), { passive: true });
+    }
+    const larga = w.scrollWidth > w.clientWidth + 4;
+    w.classList.toggle('rola-lado', larga);
+    d.hidden = !larga;
+  });
+}
+addEventListener('resize', () => dicaRolagem());
 const WS_PARTES = [
   ['.dashboard', 'Prévia'],
   ['#sundaySchedule', 'Domingo'],
@@ -262,6 +279,7 @@ function renderWeekSticky() {
       .join('') +
     '</nav>';
   bar.querySelector('.ws-setor').insertAdjacentHTML('afterend', '<button type="button" class="ws-err" hidden title="Ver os erros da semana"></button>');
+  setTimeout(dicaRolagem, 0);
   /* build 234: confere depois de desenhar (medir a tela no meio do render forçava o navegador a recalcular tudo) */
   if (bar.confere) requestAnimationFrame(bar.confere);
 }
