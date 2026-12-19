@@ -1,7 +1,18 @@
 /* Conferência do ponto: importa o arquivo AFD do relógio (Portaria 1510 ou 671) e compara com a escala aberta.
    Tudo é lido no navegador; o arquivo não é enviado a lugar nenhum. */
 (function () {
-  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  /* build 298: norm guarda o resultado (o mesmo nome é normalizado milhares de vezes ao ler um AFD grande) */
+  const normCache = new Map();
+  const norm = (s) => {
+    const k = String(s || '');
+    let v = normCache.get(k);
+    if (v === undefined) {
+      if (normCache.size > 20000) normCache.clear();
+      v = k.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+      normCache.set(k, v);
+    }
+    return v;
+  };
   const hh = (n) => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
   const dur = (n) => (n < 0 ? '-' : '') + Math.floor(Math.abs(n) / 60) + 'h' + pad(Math.abs(n) % 60);
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -63,7 +74,27 @@
 
   /* acha o nome do AFD na equipe: igual; já ligado na ficha; primeiro + último nome iguais; nome do relógio cortado (30 letras);
      erro de digitação (até 2 letras) quando só há um candidato; ou nome curto na escala (ex.: "Elian") quando só um nome do ponto começa assim */
+  /* build 298: durante uma leitura (guardar, desenhar, planejar) o mesmo nome do ponto é procurado na mesma equipe
+     centenas de vezes (uma por dia do arquivo). Enquanto a leitura roda, guarda a resposta por equipe + nome. */
+  let achaCache = null;
+  function comCache(fn) {
+    if (achaCache) return fn();
+    achaCache = new WeakMap();
+    try {
+      return fn();
+    } finally {
+      achaCache = null;
+    }
+  }
   function acha(nome, emps) {
+    if (!achaCache) return acha0(nome, emps);
+    let m = achaCache.get(emps);
+    if (!m) achaCache.set(emps, (m = new Map()));
+    const k = state.selectedSector + '|' + nome;
+    if (!m.has(k)) m.set(k, acha0(nome, emps));
+    return m.get(k);
+  }
+  function acha0(nome, emps) {
     const n = norm(nome);
     let e = emps.find((x) => norm(x.name) === n) || emps.find((x) => aliasDe(x).includes(n));
     if (e) return e;
@@ -306,6 +337,9 @@
     return h;
   }
   function desenha(isoD) {
+    return comCache(() => desenha0(isoD));
+  }
+  function desenha0(isoD) {
     fecha();
     const ks = setoresConta();
     /* build 272: quem tem mais de um setor já abre em "Todos os setores" */
@@ -521,6 +555,9 @@
     ks.slice(0, Math.max(0, ks.length - CONF_MAX)).forEach((x) => delete sec.confDia[x]);
   }
   function guardaConferencia(afd) {
+    return comCache(() => guardaConferencia0(afd));
+  }
+  function guardaConferencia0(afd) {
     const ult = afd.dias[afd.dias.length - 1];
     setoresConta().forEach((k) =>
       como(k, () => {
@@ -781,6 +818,9 @@
   };
 
   function planejar(afd) {
+    return comCache(() => planejar0(afd));
+  }
+  function planejar0(afd) {
     const sec = sector(),
       plano = { semanas: [], naoAchados: [], ignoradas: [], dias: afd.dias.filter((d) => diaNaEscala(d)).length };
     const nomesEscala = new Set();
@@ -847,6 +887,9 @@
   }
 
   function guardaHistorico(afd) {
+    return comCache(() => guardaHistorico0(afd));
+  }
+  function guardaHistorico0(afd) {
     const sec = sector(),
       emps = sec.weeks[0].employees,
       h = sec.ponto && typeof sec.ponto === 'object' ? sec.ponto : {};
@@ -1221,6 +1264,9 @@
     return x ? x[0] : null;
   };
   function guardaRealizado(afd) {
+    return comCache(() => guardaRealizado0(afd));
+  }
+  function guardaRealizado0(afd) {
     const sec = sector(),
       emps = sec.weeks[0].employees,
       R = sec.realizado && typeof sec.realizado === 'object' ? sec.realizado : {},
