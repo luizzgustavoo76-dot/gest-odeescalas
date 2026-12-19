@@ -150,7 +150,7 @@
       }
     });
   }
-  /* captura antes do app.js, que trataria "__todos" como se fosse um setor */
+  /* captura antes dos arquivos js/ do app, que trataria "__todos" como se fosse um setor */
   document.addEventListener(
     'change',
     (ev) => {
