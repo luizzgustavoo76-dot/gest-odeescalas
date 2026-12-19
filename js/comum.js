@@ -248,6 +248,32 @@ function confirmaAntes(msg, fn) {
   if (window.TESTE_AUTO_OK) return Promise.resolve(fn()); /* só nos testes automáticos */
   return askConfirm(msg + '\n\nSemana travada não muda. Dá para voltar com Desfazer.').then((ok) => (ok ? fn() : toast('Nada foi alterado.', true)));
 }
+/* build 307: pergunta um texto dentro do app (no lugar da janelinha do navegador); devolve o texto ou null */
+function askTexto(msg, exemplo) {
+  return new Promise((res) => {
+    const ov = document.createElement('div');
+    ov.className = 'ask-overlay';
+    ov.innerHTML =
+      '<form class="ask-box" role="dialog" aria-modal="true"><p></p><input type="text" class="ask-texto" autocomplete="off" /><div class="ask-actions"><button type="button" class="button outline" data-a="0">Cancelar</button><button type="submit" class="button" data-a="1">OK</button></div></form>';
+    ov.querySelector('p').textContent = msg;
+    const inp = ov.querySelector('input');
+    inp.placeholder = exemplo || '';
+    const done = (v) => {
+      ov.remove();
+      res(v);
+    };
+    ov.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      done(inp.value.trim() || null);
+    });
+    ov.addEventListener('click', (e) => {
+      if (e.target.closest('[data-a="0"]') || e.target === ov) done(null);
+    });
+    ov.addEventListener('keydown', (e) => e.key === 'Escape' && done(null));
+    document.body.appendChild(ov);
+    inp.focus();
+  });
+}
 function askConfirm(msg) {
   return new Promise((res) => {
     const ov = document.createElement('div');

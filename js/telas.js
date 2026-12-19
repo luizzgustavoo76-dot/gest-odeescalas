@@ -357,9 +357,9 @@ function heading() {
     ['lunch', 'Almoço'],
     ['end', 'Saída'],
     ['off', 'Folgas com data'],
-    ['hours', 'Limite c/ extras (máx. 1h30)'],
+    ['hours', 'Saída máx.', 'Até que horas pode ficar fazendo hora extra (no máximo 1h30 depois da saída)'],
   ];
-  return `<thead><tr>${fields.map(([f, n]) => (`<th><button class="sort-button" data-sort="${f}" type="button">${n} <span>${mark(f)}</span></button></th>`)).join('')}</tr></thead>`;
+  return `<thead><tr>${fields.map(([f, n, dica]) => (`<th${dica ? ` title="${dica}"` : ''}><button class="sort-button" data-sort="${f}" type="button">${n} <span>${mark(f)}</span></button></th>`)).join('')}</tr></thead>`;
 }
 function row(e) {
   const w = week(),
@@ -414,8 +414,8 @@ function row(e) {
     nomeBtn = `<button class="employee-link${aus1 ? ' aus-nome' : ''}" data-jump="${e.id}" type="button"${aus1 ? ' title="Em férias / atestado nesta semana"' : ''}>${escape(e.name)}</button>`;
   /* férias/atestado a semana inteira: sem turno, posto, PDV nem horários */
   if (fora)
-    return `<tr class="aus-row fora"><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno">—</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(POST_NAMES[e.station] || '—')}">${escape(POST_NAMES[e.station] || '—')}</td>` : ''}<td data-label="Entrada">—</td><td data-label="Almoço">—</td><td data-label="Saída">—</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${ausNota(e).replace(/^ · /, '')}</small></td><td data-label="Limite c/ extras">—</td></tr>`;
-  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Limite c/ extras">${plus(s.end, EXTRA_MAX)}</td></tr>`;
+    return `<tr class="aus-row fora"><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno">—</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(POST_NAMES[e.station] || '—')}">${escape(POST_NAMES[e.station] || '—')}</td>` : ''}<td data-label="Entrada">—</td><td data-label="Almoço">—</td><td data-label="Saída">—</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${ausNota(e).replace(/^ · /, '')}</small></td><td data-label="Saída máx. (c/ extra)">—</td></tr>`;
+  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Saída máx. (c/ extra)">${plus(s.end, EXTRA_MAX)}</td></tr>`;
 }
 function renderSchedule() {
   /* quem está fora a semana inteira (férias/atestado): com postos, fica no fim do PRÓPRIO posto (com a marca de férias); sem postos, no fim da tabela */
@@ -502,6 +502,11 @@ function renderSunday() {
         return `<th><button class="sort-button" data-dom-sort="${f}" type="button">${n} <span>${a.f === f ? (a.dir === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
       })
       .join('')}<th class="sun-rem"></th></tr></thead><tbody>${rows || `<tr><td colspan="${columns}">Nenhuma colaboradora programada para este domingo.</td></tr>`}</tbody></table></div><p class="table-note">${week().sunday.mode === 'dia' ? 'Domingo dia todo, com almoço de 2h' : 'Domingo até ' + week().sunday.end + ', direto e sem intervalo'}. ${cctIvai() ? 'CCT de Ivaiporã: no mínimo 1 domingo de descanso por mês para os homens e 2, alternados, para as mulheres; a folga pelo domingo trabalhado não pode cair em feriado.' : 'CCT de mercados: abono de R$ 94,00 por domingo trabalhado, além da folga semanal (confirme o valor vigente).'}</p>`;
+  /* build 307: sem ninguém no domingo, uma linha só em vez da tabela vazia */
+  if (!rows) {
+    const tw = document.querySelector('#sundaySchedule > .table-wrap');
+    if (tw) tw.outerHTML = '<p class="dom-vazio">Ninguém programada para este domingo ainda. Use "Adicionar ao domingo" logo abaixo.</p>';
+  }
 }
 function ausNota(e) {
   const vistos = [];
@@ -923,10 +928,30 @@ function atualizaDesfazer() {
   if (!b) return;
   b.disabled = !u;
   b.title = u ? 'Volta a última alteração grande deste setor (' + pad(new Date(u.at).getHours()) + ':' + pad(new Date(u.at).getMinutes()) + ')' : 'Nada para desfazer';
+  /* build 307: fica dentro da lista do botão Desfazer */
+  b.innerHTML = u ? '⟲ Voltar o setor para antes do último Gerar, Completar, Copiar ou Importar <small>' + pad(new Date(u.at).getHours()) + ':' + pad(new Date(u.at).getMinutes()) + '</small>' : '⟲ Desfazer em lote <small>nada para desfazer</small>';
 }
 /* Ganchos pós-desenho: tudo o que precisa rodar depois de cada render() entra em afterRender
    (barras de adicionar, painéis recolhidos, sincronização com a nuvem em sync.js etc.). */
 var afterRender = [];
+/* build 307: explicação longa embaixo do título fica escondida; o "?" ao lado do título mostra */
+function poeAjudas() {
+  document.querySelectorAll('main .section-heading, main .hero').forEach((h) => {
+    const ps = [...h.querySelectorAll(':scope > div > p:not(.eyebrow):not(.validation)')].filter((p) => p.textContent.trim().length > 90);
+    ps.forEach((p) => p.classList.add('ajuda-txt'));
+    const t = h.querySelector('h1,h2');
+    if (!ps.length || !t || t.querySelector('.ajuda-btn')) return;
+    t.insertAdjacentHTML('beforeend', ' <button type="button" class="ajuda-btn" aria-expanded="false" title="O que é isto?" aria-label="O que é isto?">?</button>');
+  });
+}
+afterRender.push(poeAjudas);
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest && ev.target.closest('.ajuda-btn');
+  if (!b) return;
+  const h = b.closest('.section-heading, .hero');
+  const on = h.classList.toggle('mostra-ajuda');
+  b.setAttribute('aria-expanded', on);
+});
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('#addEmpBtn')) {
     const sel = document.getElementById('addEmpPost');

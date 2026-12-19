@@ -1235,14 +1235,17 @@
         } else if (t.dataset.nmPost !== undefined) {
           const k = t.dataset.nmPost,
             ch = esc0(k);
-          let v = t.value;
-          if (v === '__novo') {
-            const nome = (window.prompt('Nome do novo posto em ' + SECTORS[ch.setor] + ' (ex.: Crediarista):') || '').trim();
-            v = nome ? 'novo:' + nome : ch.posto;
+          const poe = (v) => {
+            escolhas.set(k, { ...ch, posto: v });
+            if (marcados.has(k)) marcados.get(k).posto = v;
+            desenhaSobras();
+          };
+          if (t.value === '__novo') {
+            /* build 307: balão do app, no lugar da janelinha do navegador */
+            askTexto('Nome do novo posto em ' + SECTORS[ch.setor] + ':', 'Ex.: Crediarista').then((nome) => poe(nome ? 'novo:' + nome : ch.posto));
+            return;
           }
-          escolhas.set(k, { ...ch, posto: v });
-          if (marcados.has(k)) marcados.get(k).posto = v;
-          desenhaSobras();
+          poe(t.value);
         }
       });
       box.addEventListener('click', (ev) => {

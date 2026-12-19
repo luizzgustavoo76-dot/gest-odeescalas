@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 306 (dez/2026)
+## Builds 296 a 307 (dez/2026)
 
+- **Build 307:** a parte de CLT agora diz "erros de lei" e avisa quantos erros de montagem ainda existem, com botão para ver (antes o topo mostrava "1 erro" e a CLT "Sem erros"); os três botões de desfazer viraram um só ("↶ Desfazer" com ▾ que lista as últimas mudanças com horário, refazer e voltar o setor antes do último Gerar/Completar/Copiar/Importar); textos explicativos longos ficam atrás de um "?" no título; cabeçalho "Limite c/ extras" virou "Saída máx." (explicação ao passar o mouse); domingo vazio mostra uma linha em vez de tabela; login com fundo próprio, sem o app aparecendo atrás; nome de posto novo na conferência do ponto é pedido numa janela do app; saíram "Configuração individual" e "Painel gerencial".
 - **Build 306:** botões de folga com data da prévia voltam ao tamanho de letra de antes do build 302 (Luiz preferiu como era).
 - **Build 305:** tela adaptável a qualquer monitor: o topo fica numa linha só (nome da conta encolhe em vez de descer para uma linha nova), o conteúdo cresce em monitor largo (até 1.880px), os números do topo viram uma faixa baixa, e em tela baixa (notebook ou Windows com zoom) títulos e espaços encolhem. No celular os números do topo ocupam metade do espaço. Na barra fixa dá para trocar o setor sem subir a página.
 - **Banco (sem build):** histórico de versões mais enxuto. A limpeza diária guarda todas as versões dos últimos 3 dias, só a última de cada dia até 30 dias e apaga o resto (antes: até 60 por setor e 90 dias, o que nos setores mais editados cobria só uma semana). Tabela escalas_historico de ~20 MB para ~7 MB de dados. A escala atual e as semanas travadas não mudam.

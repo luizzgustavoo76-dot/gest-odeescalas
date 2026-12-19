@@ -1357,3 +1357,32 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 #weekSticky select.ws-setor option{color:#202938;background:#fff}
 @media(max-width:620px){#weekSticky select.ws-setor{display:block;order:2;max-width:150px;font-size:12px;padding:5px 6px}}
 @media(min-width:1101px) and (max-width:1500px){#weekSticky{gap:8px}#weekSticky .ws-tabs{flex:0 1 430px;gap:4px}#weekSticky .ws-tab small{font-size:9.5px}#weekSticky select.ws-setor{max-width:160px}#weekSticky .ws-mapa{flex-wrap:nowrap;gap:3px}#weekSticky .ws-mapa button{padding:5px 7px;font-size:11.5px}}
+
+/* build 307 */
+.clt-outros{margin:10px 0 0;font-size:13px;color:#7a4b00;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:8px 12px}
+.clt-outros .link-btn{border:0;background:none;color:#b91c1c;font-weight:700;text-decoration:underline;cursor:pointer;font-size:13px}
+.top-undo{position:relative;display:inline-flex!important;gap:0!important}
+.top-undo .undo-main{border-radius:8px 0 0 8px!important;padding:0 12px!important;min-height:38px;white-space:nowrap}
+.top-undo .undo-mais{border-radius:0 8px 8px 0!important;border-left-width:0!important;padding:0 9px!important;min-height:38px}
+.undo-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:90;width:min(440px,calc(100vw - 24px));background:#fff;color:#202938;border:1px solid #d6dde8;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px}
+.undo-menu[hidden]{display:none}
+.undo-tit{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#697386;padding:6px 10px 4px}
+.undo-item{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:13px;color:#202938;padding:8px 10px;border-radius:8px;cursor:pointer;line-height:1.35}
+.undo-item:hover:not(:disabled){background:#f1f4f9}
+.undo-item:disabled{color:#a0a7b3;cursor:default}
+.undo-item b{color:#173766;margin-right:4px}
+.undo-item small{color:#697386;font-size:11.5px}
+#undoTopBtn,#redoBtn{border-top:1px solid #eef0f4;border-radius:0;margin-top:2px}
+.undo-vazio{margin:4px 10px 8px;font-size:13px;color:#697386}
+.ajuda-txt{display:none!important}
+.mostra-ajuda .ajuda-txt{display:block!important;background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:6px 10px;font-size:13px}
+.ajuda-btn{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:6px;vertical-align:3px;border-radius:50%;border:1px solid #9db8de;background:#eef3fb;color:#173766;font:700 13px/1 inherit;cursor:pointer;padding:0}
+.ajuda-btn:hover,.mostra-ajuda .ajuda-btn{background:#173766;color:#fff;border-color:#173766}
+@media print{.ajuda-btn{display:none!important}}
+.dom-vazio{margin:10px 0;padding:10px 14px;border:1px dashed #cfd6e0;border-radius:10px;color:#4b5565;font-size:14px;background:#fafbfc}
+/* build 307: tela de entrada limpa, sem o app aparecendo por trás */
+#loginOverlay{background:radial-gradient(circle at 50% 0%,#24497e 0%,#173766 45%,#0f2547 100%)!important}
+#loginOverlay::after{content:'Bom Dia · Gestão de Escalas';position:absolute;bottom:18px;left:0;right:0;text-align:center;color:rgba(255,255,255,.55);font-size:12px;letter-spacing:.4px}
+body.need-login .topbar{visibility:hidden}
+.ask-texto{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid #cfd6e0;border-radius:8px;margin:4px 0 12px}
+@media screen{#sectorLabel{display:none!important}}

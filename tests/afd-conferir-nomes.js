@@ -48,6 +48,6 @@ T('quem bateu e não estava na escala foi adicionado',r.n===antes+1&&r.nomes.inc
 await A.waitForSelector('.ask-actions [data-a="1"]');await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(600);if(await A.$(".ask-actions"))await A.click(".ask-actions [data-a=\"1\"]");await A.waitForTimeout(300);
 const dom=await A.evaluate(()=>{const w=week();return w.employees.map((e,i)=>[roster()[i].name,e.sundayWork]).filter(x=>x[1]).map(x=>x[0])});
 T('o domingo passa a ser de quem trabalhou (Elian e Alan)',JSON.stringify(dom)===JSON.stringify(['Elian de Lima','Alan']),dom.join(','));
-T('desfazer volta a equipe de antes',await (async()=>{await A.click('#undoTopBtn');await A.waitForTimeout(300);if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(300)}return A.evaluate(()=>roster()[2].name==='Colaboradora 3'&&week().employees.length===12)})());
+T('desfazer volta a equipe de antes',await (async()=>{await A.click('#undoMais');await A.click('#undoTopBtn');await A.waitForTimeout(300);if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(300)}return A.evaluate(()=>roster()[2].name==='Colaboradora 3'&&week().employees.length===12)})());
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

@@ -16,7 +16,7 @@ await A.keyboard.press('Control+z');await A.waitForTimeout(200);T('Ctrl+Z volta 
 await A.keyboard.press('Control+z');await A.waitForTimeout(200);T('Ctrl+Z volta para 1',await n()===1,''+await n());
 await A.keyboard.press('Control+y');await A.waitForTimeout(200);T('Ctrl+Y refaz para 5',await n()===5,''+await n());
 await A.click('#undoBtn');await A.waitForTimeout(200);T('botão desfazer',await n()===1);
-await A.click('#redoBtn');await A.click('#redoBtn');await A.waitForTimeout(200);T('botão refazer até 8',await n()===8);
+await A.click('#undoMais');await A.click('#redoBtn');await A.click('#undoMais');await A.click('#redoBtn');await A.waitForTimeout(200);T('botão refazer até 8',await n()===8);
 await A.selectOption('#sectorSelect','padaria');await A.waitForTimeout(200);await A.selectOption('#sectorSelect','frente-caixa');await A.waitForTimeout(200);
 await A.keyboard.press('Control+z');await A.waitForTimeout(200);T('trocar de setor não vira passo de desfazer',await n()===5,''+await n());
 await A.waitForTimeout(1800);
