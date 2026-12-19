@@ -1193,3 +1193,23 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
   .top-main{gap:12px}.hoje-slot{gap:6px}.hoje-slot .tx-mes{display:none}.hoje-slot .mes-btn{padding:0 10px}.hoje-slot .hoje-btn{padding:0 12px}
   .user-chip{max-width:230px}.user-chip .user-txt{min-width:0;overflow:hidden}.user-chip #userWho{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+/* build 300: relatório do mês — ordenar, totais, legenda, ponto esquecido, dias de cada pessoa */
+.rel-scroll{max-height:calc(100vh - 290px);min-height:240px;overflow:auto}
+.rel-tbl thead th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:inset 0 -2px 0 #dbe2ec;cursor:pointer;user-select:none;white-space:nowrap}
+.rel-tbl thead th:hover{background:#eef3fb}.rel-tbl thead th.rel-ord{color:#b91c1c}
+.rel-zero{color:#c4c9d2;font-weight:400}
+.rel-nome{background:none;border:0;padding:0;margin:0;font:inherit;color:#173766;cursor:pointer;text-align:left;min-height:0}
+.rel-nome:hover{text-decoration:underline}.rel-tri{display:inline-block;width:12px;color:#64748b}
+.rel-aberto td{background:#f6f8fc}
+.rel-det>td{background:#f6f8fc;padding:4px 10px 12px 18px}
+.rel-dias{display:flex;flex-direction:column;gap:6px}
+.rel-dia{border:1px solid #e5e8ee;border-left:4px solid #94a3b8;border-radius:8px;background:#fff;padding:6px 10px;text-align:left}
+.rel-dia-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:12.5px;color:#475569}.rel-dia-top b{color:#111;font-size:13px}
+.rel-dia ul{margin:4px 0 0 18px;padding:0;font-size:13px}
+.rel-erro{border-left-color:#b91c1c}.rel-atencao{border-left-color:#d97706}.rel-esq{color:#b45309}.rel-esqd{border-left-color:#eab308;background:#fffbea}
+.rel-aus{border-left-color:#2563eb}.rel-mais{border-left-color:#1f8a4c}.rel-menos{border-left-color:#b91c1c}
+.rel-ok{margin:4px 0;font-size:13px;color:#1f8a4c}
+.rel-esq-td{background:#fff4cc}
+.rel-total td{background:#eef3fb;font-weight:700;border-top:2px solid #cbd5e1}
+.rel-legenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:12.5px;color:#475569}
+.rel-bar{display:inline-block;width:4px;height:14px;vertical-align:-2px;margin-right:5px;border-radius:2px}.rel-bar.erro{background:#b91c1c}.rel-bar.atencao{background:#d97706}

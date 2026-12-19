@@ -567,6 +567,8 @@
      As batidas ficam guardadas em sector().ponto (até 90 dias) e, para cada dia completo já conferido, um retrato do
      resultado em sector().confDia (até 400 dias) — assim o mês continua certo mesmo depois que o ciclo da escala muda. */
   const CONF_MAX = 400;
+  /* build 300: atraso de 2h ou mais num dia quase sempre é ponto esquecido (bateu só na volta do almoço, por ex.) */
+  const ATRASO_GRANDE = 120;
   function retrato(r) {
     const o = {};
     r.linhas.forEach((l) => {
@@ -641,7 +643,9 @@
         if (!sec || !sec.weeks) return;
         const afd = afdDoPonto(sec),
           ult = afd.dias[afd.dias.length - 1];
-        const P = (n) => (pessoas[k + '|' + n] = pessoas[k + '|' + n] || { nome: n, k, setor: SECTORS[k], dias: 0, faltas: new Set(), atestado: new Set(), ferias: new Set(), outro: new Set(), atrasos: 0, atrasoMin: 0, extra: 0, menos: 0, saldo: 0 });
+        const P = (n) => (pessoas[k + '|' + n] = pessoas[k + '|' + n] || { nome: n, k, setor: SECTORS[k], dias: 0, faltas: new Set(), atestado: new Set(), ferias: new Set(), outro: new Set(), atrasos: 0, atrasoMin: 0, atrasosGrandes: 0, extra: 0, menos: 0, saldo: 0, det: {} });
+        /* build 300: o que aconteceu em cada dia, para abrir ao clicar no nome */
+        const D = (p, d) => (p.det[d] = p.det[d] || { d, prev: '', bat: null, alertas: [], saldo: null, aus: '' });
         /* dias do mês: ao vivo (ciclo atual com batidas) ou pelo retrato guardado */
         const ini = mes + '-01',
           fimMes = mes + '-31';
@@ -659,6 +663,7 @@
             const p = P(n);
             const v = afd.punches[d] && afd.punches[d][n];
             if ((v && v.length) || (x.s !== null && x.s !== undefined)) p.dias++;
+            const al2 = [];
             x.a.forEach((al) => {
               const t = al[1];
               if (/^Sem nenhuma batida/.test(t)) p.faltas.add(d);
@@ -666,12 +671,25 @@
               if (m) {
                 p.atrasos++;
                 p.atrasoMin += +m[1];
+                if (+m[1] >= ATRASO_GRANDE) {
+                  p.atrasosGrandes++;
+                  al2.push([al[0], t, 'esquecido']);
+                  return;
+                }
               }
+              al2.push(al);
             });
             if (typeof x.s === 'number') {
               p.saldo += x.s;
               if (x.s > TOL) p.extra += x.s;
               if (x.s < -TOL) p.menos += -x.s;
+            }
+            if (al2.length || (typeof x.s === 'number' && Math.abs(x.s) > TOL)) {
+              const o = D(p, d);
+              o.prev = x.p || '';
+              o.bat = v && v.length ? v : null;
+              o.alertas = al2;
+              o.saldo = typeof x.s === 'number' ? x.s : null;
             }
           });
         });
@@ -683,6 +701,7 @@
               if (d < ini || d > hoje) continue;
               const p = P(rp.name);
               (a.tipo === 'falta' ? p.faltas : p[a.tipo]).add(d);
+              D(p, d).aus = AUS_TIPOS[a.tipo] || 'Afastamento';
             }
           }),
         );
@@ -738,7 +757,98 @@
     return [...s].sort().reverse();
   }
   let relMes = null,
-    relSetor = null;
+    relSetor = null,
+    relOrdem = null /* build 300: { k: coluna, dir: 1 crescente | -1 decrescente }; null = por setor e nome */,
+    relAbertos = new Set(); /* pessoas com os dias abertos (setor|nome) */
+  const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const vazio = '<span class="rel-zero">—</span>';
+  function colunasRel(todos) {
+    return [
+      { k: 'nome', t: 'Colaboradora', v: (p) => p.nome, txt: 1 },
+      todos && { k: 'setor', t: 'Setor', v: (p) => p.setor, txt: 1 },
+      { k: 'saldo', t: 'Saldo', v: (p) => p.saldo },
+      { k: 'dias', t: 'Dias c/ ponto', v: (p) => p.dias },
+      { k: 'faltas', t: 'Faltas', v: (p) => p.faltas.size },
+      { k: 'atestado', t: 'Atestado', v: (p) => p.atestado.size },
+      { k: 'ferias', t: 'Férias', v: (p) => p.ferias.size },
+      { k: 'atrasos', t: 'Atrasos', v: (p) => p.atrasoMin },
+      { k: 'extra', t: 'Hora extra', v: (p) => p.extra },
+      { k: 'menos', t: 'Horas a menos', v: (p) => p.menos },
+    ].filter(Boolean);
+  }
+  const saldoHtml = (x) => (x > TOL ? '<b class="afd-mais">+' + dur(x) + '</b>' : x < -TOL ? '<b class="afd-menos">' + dur(x) + '</b>' : '<span class="rel-zero">0h00</span>');
+  function totaisRel(ls) {
+    const t = { faltas: 0, atestado: 0, ferias: 0, atrasos: 0, atrasoMin: 0, extra: 0, menos: 0, saldo: 0 };
+    ls.forEach((p) => {
+      t.faltas += p.faltas.size;
+      t.atestado += p.atestado.size;
+      t.ferias += p.ferias.size;
+      t.atrasos += p.atrasos;
+      t.atrasoMin += p.atrasoMin;
+      t.extra += p.extra;
+      t.menos += p.menos;
+      t.saldo += p.saldo;
+    });
+    return t;
+  }
+  function linhaTotal(rotulo, t, todos) {
+    const n = (x) => x || vazio;
+    return `<tr class="rel-total"><td>${esc(rotulo)}</td>${todos ? '<td></td>' : ''}<td>${saldoHtml(t.saldo)}</td><td></td><td>${n(t.faltas)}</td><td>${n(t.atestado)}</td><td>${n(t.ferias)}</td><td>${t.atrasos ? t.atrasos + ' <small>(' + dur(t.atrasoMin) + ')</small>' : vazio}</td><td>${t.extra ? '<b class="afd-mais">' + dur(t.extra) + '</b>' : vazio}</td><td>${t.menos ? '<b class="afd-menos">' + dur(t.menos) + '</b>' : vazio}</td></tr>`;
+  }
+  /* os dias com algum problema (ou ausência lançada) daquela pessoa no mês */
+  function diasHtml(p) {
+    const ds = Object.values(p.det).sort((a, b) => (a.d < b.d ? -1 : 1));
+    if (!ds.length) return '<p class="rel-ok">Nenhum dia com problema neste mês. ✅</p>';
+    return (
+      '<div class="rel-dias">' +
+      ds
+        .map((x) => {
+          const esq = x.alertas.some((a) => a[2] === 'esquecido');
+          const nivel = x.aus ? 'aus' : x.alertas.some((a) => a[0] === 'erro') ? 'erro' : esq ? 'esqd' : x.alertas.length ? 'atencao' : x.saldo > 0 ? 'mais' : 'menos';
+          const itens = [];
+          if (x.aus) itens.push('<li><b>' + esc(x.aus) + '</b> (lançado na escala)</li>');
+          x.alertas.forEach((a) => itens.push('<li>' + esc(a[1]) + (a[2] === 'esquecido' ? ' <b class="rel-esq">⚠ provável ponto esquecido, confira</b>' : '') + '</li>'));
+          if (!x.alertas.length && x.saldo > TOL) itens.push('<li>Hora extra de ' + dur(x.saldo) + '</li>');
+          return `<div class="rel-dia rel-${nivel}"><div class="rel-dia-top"><b>${DSEM[new Date(x.d + 'T12:00:00').getDay()]} ${brD(x.d)}</b>${x.prev ? '<span>Escala: ' + esc(x.prev) + '</span>' : ''}${x.bat ? '<span>Batidas: ' + x.bat.map(hh).join(' · ') + '</span>' : ''}${typeof x.saldo === 'number' ? '<span>Saldo do dia: ' + saldoHtml(x.saldo) + '</span>' : ''}</div><ul>${itens.join('')}</ul></div>`;
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function pintaRel(o, R, cols) {
+    const todos = cols.some((c) => c.k === 'setor'),
+      nc = cols.length;
+    let ls = R.lista;
+    if (relOrdem) {
+      const c = cols.find((x) => x.k === relOrdem.k);
+      if (c) ls = [...ls].sort((a, b) => (c.txt ? String(c.v(a)).localeCompare(String(c.v(b))) : c.v(a) - c.v(b)) * relOrdem.dir || a.nome.localeCompare(b.nome));
+    }
+    o.querySelectorAll('.rel-tbl th[data-ord]').forEach((th) => {
+      const on = relOrdem && relOrdem.k === th.dataset.ord;
+      th.classList.toggle('rel-ord', !!on);
+      th.querySelector('.rel-seta').textContent = on ? (relOrdem.dir > 0 ? ' ▲' : ' ▼') : '';
+    });
+    const n = (x) => x || vazio;
+    o.querySelector('.rel-tbl tbody').innerHTML =
+      ls
+        .map((p) => {
+          const id = p.k + '|' + p.nome,
+            aberto = relAbertos.has(id);
+          return (
+            `<tr class="${p.faltas.size ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}${aberto ? ' rel-aberto' : ''}"><td><button type="button" class="rel-nome" data-rel-abre="${esc(id)}" aria-expanded="${aberto}"><span class="rel-tri">${aberto ? '▾' : '▸'}</span> ${esc(p.nome)}</button></td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${saldoHtml(p.saldo)}</td><td>${n(p.dias)}</td><td title="${[...p.faltas].sort().map(brD).join(', ')}">${n(p.faltas.size)}</td><td>${n(p.atestado.size)}</td><td>${n(p.ferias.size)}</td><td${p.atrasosGrandes ? ' class="rel-esq-td" title="Tem atraso de 2h ou mais num dia: provável ponto esquecido. Clique no nome para ver o dia."' : ''}>${p.atrasos ? p.atrasos + ' <small>(' + dur(p.atrasoMin) + ')</small>' + (p.atrasosGrandes ? ' <b class="rel-esq">⚠</b>' : '') : vazio}</td><td>${p.extra ? '<b class="afd-mais">' + dur(p.extra) + '</b>' : vazio}</td><td>${p.menos ? '<b class="afd-menos">' + dur(p.menos) + '</b>' : vazio}</td></tr>` +
+            (aberto ? `<tr class="rel-det"><td colspan="${nc}">${diasHtml(p)}</td></tr>` : '')
+          );
+        })
+        .join('') || `<tr><td colspan="${nc}">Nada neste mês ainda. Use "Conferir ponto" com o arquivo do relógio para os dias entrarem aqui.</td></tr>`;
+    /* totais: um por setor (quando são vários) e o geral */
+    let f = '';
+    if (R.lista.length) {
+      const ks = [...new Set(R.lista.map((p) => p.k))];
+      if (ks.length > 1) ks.forEach((k) => (f += linhaTotal('Total ' + SECTORS[k], totaisRel(R.lista.filter((p) => p.k === k)), todos)));
+      f += linhaTotal(ks.length > 1 ? 'Total geral' : 'Total', totaisRel(R.lista), todos);
+    }
+    o.querySelector('.rel-tbl tfoot').innerHTML = f;
+  }
   function abreRelatorio() {
     fecha();
     const ms = mesesDisponiveis();
@@ -750,24 +860,33 @@
     const o = document.createElement('div');
     o.id = 'afdOv';
     o.className = 'afd-ov';
-    const n = (x) => (x ? x : '—');
     const kComDado = [...new Set(R.lista.map((p) => p.k))];
+    const cols = colunasRel(todos);
     o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Relatório do mês"><div class="afd-top"><h3>📊 Relatório do mês</h3><button type="button" class="button outline" id="afdFechar">Fechar</button></div>
       <div class="afd-filtros"><label>Mês <select id="relMes">${ms.map((m) => `<option value="${m}" ${m === relMes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></label>${
         ks.length > 1 ? `<label>Setor <select id="relSetor"><option value="__todos" ${todos ? 'selected' : ''}>Todos os setores</option>${ks.map((k) => `<option value="${k}" ${relSetor === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>` : ''
       }<span class="afd-acoes"><button type="button" class="button outline" id="relCsv">⬇ Planilha (Excel)</button><button type="button" class="button outline" id="relImp">🖨 Imprimir</button></span></div>
       <p class="afd-coleta">Dias conferidos no mês: <b>${R.diasConf.length}</b>${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''}. Entram os dias cujo ponto foi conferido no app (botão "Conferir ponto"). Férias, atestados e faltas lançados contam mesmo sem ponto.</p>
       ${kComDado.length ? `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${kComDado.map((k) => `<button type="button" class="button outline" data-rel-copia="${k}">${esc(SECTORS[k])}</button>`).join('')}${kComDado.length > 1 ? '<button type="button" class="button outline" data-rel-copia="">Todos</button>' : ''}</div>` : ''}
-      <div class="afd-scroll"><table class="afd-tbl afd-resumo"><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Dias c/ ponto</th><th>Faltas</th><th>Atestado</th><th>Férias</th><th>Atrasos</th><th>Hora extra</th><th>Horas a menos</th><th>Saldo</th></tr></thead><tbody>${
-        R.lista
-          .map(
-            (p) =>
-              `<tr class="${p.faltas.size ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}"><td>${esc(p.nome)}</td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${n(p.dias)}</td><td title="${[...p.faltas].sort().map(brD).join(', ')}">${n(p.faltas.size)}</td><td>${n(p.atestado.size)}</td><td>${n(p.ferias.size)}</td><td>${p.atrasos ? p.atrasos + ' <small>(' + dur(p.atrasoMin) + ')</small>' : '—'}</td><td>${p.extra ? '<b class="afd-mais">' + dur(p.extra) + '</b>' : '—'}</td><td>${p.menos ? '<b class="afd-menos">' + dur(p.menos) + '</b>' : '—'}</td><td>${p.saldo > TOL ? '<b class="afd-mais">+' + dur(p.saldo) + '</b>' : p.saldo < -TOL ? '<b class="afd-menos">' + dur(p.saldo) + '</b>' : '0h00'}</td></tr>`,
-          )
-          .join('') || `<tr><td colspan="${todos ? 10 : 9}">Nada neste mês ainda. Use "Conferir ponto" com o arquivo do relógio para os dias entrarem aqui.</td></tr>`
-      }</tbody></table></div></div>`;
+      ${R.lista.length ? '<p class="rel-legenda"><span><i class="rel-bar erro"></i>teve falta</span><span><i class="rel-bar atencao"></i>teve atraso</span><span><b class="rel-esq">⚠</b> atraso de 2h ou mais num dia: provável ponto esquecido</span><span>Clique no <b>nome</b> para ver os dias · clique no <b>título da coluna</b> para ordenar</span></p>' : ''}
+      <div class="afd-scroll rel-scroll"><table class="afd-tbl afd-resumo rel-tbl"><thead><tr>${cols.map((c) => `<th data-ord="${c.k}" title="Ordenar por ${c.t.toLowerCase()}">${c.t}<span class="rel-seta"></span></th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>`;
     document.body.appendChild(o);
     window.__relatorio = R;
+    pintaRel(o, R, cols);
+    o.querySelector('.rel-tbl').addEventListener('click', (ev) => {
+      const th = ev.target.closest('th[data-ord]');
+      if (th) {
+        const c = cols.find((x) => x.k === th.dataset.ord);
+        relOrdem = relOrdem && relOrdem.k === c.k ? { k: c.k, dir: -relOrdem.dir } : { k: c.k, dir: c.txt ? 1 : -1 };
+        return pintaRel(o, R, cols);
+      }
+      const bt = ev.target.closest('[data-rel-abre]');
+      if (bt) {
+        const id = bt.dataset.relAbre;
+        relAbertos.has(id) ? relAbertos.delete(id) : relAbertos.add(id);
+        pintaRel(o, R, cols);
+      }
+    });
     o.querySelector('#afdFechar').onclick = fecha;
     o.addEventListener('click', (ev) => ev.target === o && fecha());
     o.querySelector('#relMes').onchange = (ev) => {
@@ -803,8 +922,15 @@
         )
         .join('');
     }
+    /* build 300: total por setor e geral também na folha impressa */
+    function totPrint() {
+      if (!R.lista.length) return '';
+      const ks = [...new Set(R.lista.map((p) => p.k))],
+        l = (rot, t) => `<tr class="tot"><td>${esc(rot)}</td>${todos ? '<td></td>' : ''}<td></td><td>${t.faltas || '—'}</td><td>${t.atestado || '—'}</td><td>${t.ferias || '—'}</td><td>${t.atrasos ? t.atrasos + ' (' + dur(t.atrasoMin) + ')' : '—'}</td><td>${t.extra ? dur(t.extra) : '—'}</td><td>${t.menos ? dur(t.menos) : '—'}</td><td>${(t.saldo >= 0 ? '+' : '') + dur(t.saldo)}</td></tr>`;
+      return (ks.length > 1 ? ks.map((k) => l('Total ' + SECTORS[k], totaisRel(R.lista.filter((p) => p.k === k)))).join('') : '') + l(ks.length > 1 ? 'Total geral' : 'Total', totaisRel(R.lista));
+    }
     const tit = (typeof comCidade === 'function' ? comCidade : (x) => x)('Relatório do mês · ' + (todos ? 'Todos os setores' : SECTORS[relSetor]) + ' · ' + nomeMes(R.mes));
-    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><style>@page{size:A4 landscape;margin:10mm}body{font:12px Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:18px;color:#173766;margin:0 0 4px}p{margin:0 0 10px;color:#333}table{width:100%;border-collapse:collapse}th{background:#173766;color:#fff;font-size:11px;padding:5px;text-align:left}td{border-bottom:1px solid #999;padding:5px;font-weight:bold}td small{font-weight:normal}tr:nth-child(even) td{background:#f3f5f9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><h1>${esc(tit)}</h1><p>Dias conferidos: ${R.diasConf.length}${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''} · gerado em ${new Date().toLocaleString('pt-BR')}</p><table><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Dias c/ ponto</th><th>Faltas</th><th>Atestado</th><th>Férias</th><th>Atrasos</th><th>Hora extra</th><th>Horas a menos</th><th>Saldo</th></tr></thead><tbody>${tb}</tbody></table><script>addEventListener('load',()=>setTimeout(()=>print(),300))<\/script></body></html>`;
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><style>@page{size:A4 landscape;margin:10mm}body{font:12px Arial,Helvetica,sans-serif;color:#111;margin:0}h1{font-size:18px;color:#173766;margin:0 0 4px}p{margin:0 0 10px;color:#333}table{width:100%;border-collapse:collapse}th{background:#173766;color:#fff;font-size:11px;padding:5px;text-align:left}td{border-bottom:1px solid #999;padding:5px;font-weight:bold}td small{font-weight:normal}tr:nth-child(even) td{background:#f3f5f9}tr.tot td{background:#e8edf5;border-top:2px solid #173766}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><h1>${esc(tit)}</h1><p>Dias conferidos: ${R.diasConf.length}${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''} · gerado em ${new Date().toLocaleString('pt-BR')}</p><table><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Dias c/ ponto</th><th>Faltas</th><th>Atestado</th><th>Férias</th><th>Atrasos</th><th>Hora extra</th><th>Horas a menos</th><th>Saldo</th></tr></thead><tbody>${tb}</tbody><tfoot>${totPrint()}</tfoot></table><script>addEventListener('load',()=>setTimeout(()=>print(),300))<\/script></body></html>`;
     window.__ultimaImpressaoRel = html;
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0';
