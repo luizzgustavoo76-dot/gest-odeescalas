@@ -1,7 +1,8 @@
 /* ===== Login + dados 100% na nuvem (Supabase) =====
-   - Nada de escala, nome ou folga é lido ou gravado no aparelho: tudo vem e vai para o Supabase.
-   - No aparelho ficam só preferências visuais (painéis recolhidos, setor/semana abertos) e o login.
-   - Sem conexão com a nuvem o app NÃO abre.
+   - A escala é editada só na nuvem: tudo vem e vai para o Supabase.
+   - No aparelho ficam as preferências visuais, o login e (build 296) uma CÓPIA SÓ DE CONSULTA da última versão da nuvem
+     da própria conta, para abrir sem internet. Ela é apagada ao sair da conta.
+   - Sem conexão o app abre só para consulta: qualquer alteração é desfeita na hora e nada é salvo.
    - Antes de salvar, confere a versão: se outra pessoa alterou o setor, recarrega a versão nova em vez de sobrescrever. */
 (function(){
   const BUILD='build '+((document.querySelector('meta[name=build]')||{}).content||'?');
@@ -49,7 +50,7 @@
      canon() compara com as chaves em ordem; voando guarda o que está sendo salvo agora (o eco pode chegar antes da resposta). */
   const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
   const voando={};
-  let blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
+  let offline=false,blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
   window.souAdmin=ehAdmin;
   // cada conta tem os próprios dados; o administrador pode abrir e editar os de qualquer conta
@@ -189,7 +190,7 @@
       }
       try{render()}catch(e){console.warn(e);status('Erro ao mostrar os dados da nuvem: '+e.message,'err')}
     }finally{applying=false}
-    zeraDesfazer();
+    zeraDesfazer();guardaOffline();
   }
   function pendentes(){
     const out=[];
@@ -238,13 +239,13 @@
         if(error)throw error;
         aplicar(data);travaSetor();
       }
-      status('Sincronizado com a nuvem · '+hora(),'ok');mostraNova();
+      status('Sincronizado com a nuvem · '+hora(),'ok');mostraNova();guardaOffline();
     }catch(e){
       console.warn(e);pronto=false;registraErro((e&&e.message)||e,'ao salvar na nuvem');
       erro('Conexão perdida','Não foi possível salvar na nuvem. As últimas alterações não foram salvas. Reconecte e carregue de novo a versão da nuvem.',()=>carregar(true));
     }finally{pushing=false;if(again){again=false;agendar()}}
   }
-  function agendar(){if(!me||!pronto||applying)return;clearTimeout(timer);status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
+  function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
   /* atualização automática: confere se saiu versão nova e recarrega sozinho */
   const meuBuild=(document.querySelector('meta[name=build]')||{}).content;
   let verificando=false,novaVersao=null;
@@ -288,7 +289,9 @@
   async function carregar(primeira){
     painel('load','Buscando as escalas na nuvem.');
     const {data,error}=await sb.from('escalas').select('*').eq('dono',alvo);
-    if(error){pronto=false;erro('Sem conexão','Não foi possível buscar as escalas na nuvem. O app só abre com conexão. Verifique a internet e tente de novo.',()=>carregar(primeira));return false}
+    if(error){pronto=false;
+      {const snap=primeira!==false&&me&&alvo===me.id?leOffline(me.id):null;if(snap){abreOffline(snap);return false}}
+      erro('Sem conexão','Não foi possível buscar as escalas na nuvem. Verifique a internet e tente de novo.',()=>carregar(primeira));return false}
     clearTimeout(timer);timer=null;
     try{if(typeof window.defineCidade==='function'){if(perfil&&alvo===me.id)window.defineCidade(perfil.cidade);else{const {data:pc}=await sb.from('perfis').select('cidade').eq('id',alvo).maybeSingle();window.defineCidade(pc&&pc.cidade)}}}catch(e){}
     for(const k of Object.keys(ver))delete ver[k];
@@ -312,7 +315,7 @@
     mostraNova();
     painel(null);
     await enviar();
-    status('Sincronizado com a nuvem · '+hora(),'ok');
+    status('Sincronizado com a nuvem · '+hora(),'ok');guardaOffline();
     return true;
   }
   function tempoReal(){
@@ -559,11 +562,59 @@
   }
   $('verComoVolta').addEventListener('click',()=>{if(me)trocarAlvo(me.id)});
 
+  /* ---------- build 296: sem internet = só consulta ---------- */
+  const OFF='escalas-offline-v1';
+  let offTimer=null,offSnap=null;
+  /* guarda a última versão da NUVEM (não o que está sendo editado) da própria conta, para abrir sem internet */
+  function guardaOffline(){
+    if(offline||!me||alvo!==me.id)return;
+    clearTimeout(offTimer);
+    offTimer=setTimeout(()=>{
+      if(offline||!me||alvo!==me.id)return;
+      try{
+        const linhas=Object.keys(synced).filter(k=>typeof synced[k]==='string').map(k=>({setor:k,dados:JSON.parse(synced[k]),atualizado_em:ver[k]}));
+        if(!linhas.length)return;
+        localStorage.setItem(OFF,JSON.stringify({uid:me.id,perfil,linhas,em:Date.now()}));
+      }catch(e){/* sem espaço no aparelho: segue sem a cópia */}
+    },1500);
+  }
+  /* usuário do último login guardado pelo Supabase neste aparelho (só para achar a cópia de consulta sem internet) */
+  function usuarioGuardado(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){const o=JSON.parse(localStorage.getItem(k)||'null');const u=o&&(o.user||(o.currentSession&&o.currentSession.user));if(u&&u.id)return{id:u.id,email:u.email}}}}catch(e){}return null}
+  function leOffline(uid){try{const o=JSON.parse(localStorage.getItem(OFF)||'null');return o&&o.uid===uid&&Array.isArray(o.linhas)&&o.linhas.length?o:null}catch(e){return null}}
+  function apagaOffline(){clearTimeout(offTimer);try{localStorage.removeItem(OFF)}catch(e){}}
+  function abreOffline(snap){
+    offline=true;offSnap=snap;pronto=false;perfil=snap.perfil||perfil;
+    for(const k of Object.keys(ver))delete ver[k];
+    for(const k of Object.keys(synced))delete synced[k];
+    const sel0=state.selectedSector,sem0=state.selectedWeek;
+    state=newState();if(sel0&&state.sectors[sel0]){state.selectedSector=sel0;state.selectedWeek=sem0}
+    aplicar(JSON.parse(JSON.stringify(snap.linhas)));travaSetor();restauraUi(); // cópia: a tela não pode mexer na versão guardada
+    try{normalize();render()}catch(e){console.warn(e)}
+    try{const n=(perfil&&perfil.nome)||(me&&me.email)||'';$('userWho').textContent=n;const av=$('userAv');if(av)av.textContent=(n.trim().charAt(0)||'?').toUpperCase();const mw=$('userMenuWho');if(mw)mw.textContent=n}catch(e){}
+    $('adminBtn').hidden=true;bar.hidden=false;
+    window.dadosProntos=true;try{window.dispatchEvent(new Event('dados-prontos'))}catch(e){}
+    let b=document.getElementById('offlineAviso');
+    if(!b){b=document.createElement('div');b.id='offlineAviso';b.className='outros-aviso offline-aviso';b.setAttribute('role','status');(mainEl||document.body).insertBefore(b,(mainEl||document.body).firstChild)}
+    const d=new Date(snap.em||Date.now());
+    b.textContent='📴 Sem internet: mostrando a escala salva neste aparelho em '+d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. É só para consulta: nada do que mudar agora é salvo. Quando a internet voltar, o app recarrega sozinho.';
+    b.hidden=false;
+    painel(null);status('Sem internet · só consulta','err');
+  }
+  let avisouOff=0;
+  function desfazOffline(){
+    if(Date.now()-avisouOff>4000){avisouOff=Date.now();warn('Sem internet: não dá para alterar a escala agora. Desfiz a mudança. Tente de novo quando a conexão voltar.')}
+    if(offSnap)setTimeout(()=>{try{aplicar(JSON.parse(JSON.stringify(offSnap.linhas)));travaSetor()}catch(e){console.warn(e)}},0);
+  }
+  window.addEventListener('online',()=>{if(offline)location.reload()});
+
   /* ---------- sessão ---------- */
   async function entrou(user){
     me=user;painel('load','Entrando…');
     const {data:p,error}=await sb.from('perfis').select('*').eq('id',user.id).maybeSingle();
-    if(error){me=null;erro('Sem conexão','Não foi possível verificar seu acesso. Verifique a internet e tente de novo.',()=>entrou(user));return}
+    if(error){
+      const snap=leOffline(user.id);
+      if(snap){perfil=snap.perfil;const u=lsUso();if(!(u&&Date.now()-u>inatLimite())){alvo=user.id;alvoNome='';abreOffline(snap);return}perfil=null}
+      me=null;erro('Sem conexão','Não foi possível verificar seu acesso. Verifique a internet e tente de novo.',()=>entrou(user));return}
     if(!p){me=null;await sb.auth.signOut();painel('login');loginErr('Esta sessão não é mais válida. Entre novamente com seu e-mail e senha.');return}
     perfil=p;if(!alvo||alvo!==user.id){alvo=user.id;alvoNome=''}
     {const u=lsUso();if(u&&Date.now()-u>inatLimite()){try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}saindoInat=true;sair();return}
@@ -591,6 +642,7 @@
         try{toast(m,'aviso')}catch(_){warn(m)}}}catch(e){}
   }
   function saiu(){
+    apagaOffline();
     presSai();    me=null;alvo=null;perfil=null;pronto=false;window.dadosProntos=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
     if(channel){sb.removeChannel(channel);channel=null}
     painel('login');status('Entre para ver as escalas','');
@@ -602,7 +654,13 @@
     else if(sess&&ev==='SIGNED_IN'&&!me&&!recuperando)setTimeout(()=>entrou(sess.user),0);
   });
   (async()=>{
-    let s;try{s=(await sb.auth.getSession()).data.session}catch(e){erro('Sem conexão','Não foi possível verificar o login. Verifique a internet e tente de novo.');return}
+    let s,eSess=null,falhou=false;try{const r=await sb.auth.getSession();s=r.data.session;eSess=r.error}catch(e){eSess=e;falhou=true}
+    /* build 296: sem internet o login vencido não renova; se este aparelho tem a cópia de consulta da mesma conta, abre só para consulta */
+    if(!s&&(eSess||!navigator.onLine)){
+      const u=usuarioGuardado(),snap=u&&leOffline(u.id);
+      if(snap){perfil=snap.perfil;const uso=lsUso();if(!(uso&&Date.now()-uso>inatLimite())){me=u;alvo=u.id;alvoNome='';abreOffline(snap);return}perfil=null}
+      if(falhou){erro('Sem conexão','Não foi possível verificar o login. Verifique a internet e tente de novo.');return}
+    }
     if(s&&recuperando)mostraSenha(true);
     else if(s)await entrou(s.user);
     else{painel('login');avisaInat();if(linkRuim)loginErr('Este link é inválido ou já expirou. Clique em "Esqueci minha senha" para receber outro.')}
