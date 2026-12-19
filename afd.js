@@ -38,35 +38,56 @@
     }
     return [];
   }
+  /* build 301: lê linha por linha sem quebrar o arquivo inteiro de uma vez; a data só é montada quando muda
+     (o AFD traz anos de batidas, centenas de milhares de linhas) */
+  const num2 = (l, i) => +l.slice(i, i + 2);
   function parseAfd(text) {
     const names = {},
       punches = {}; /* iso -> pis -> [min] */
-    let empresa = '';
-    String(text)
-      .split(/\r?\n/)
-      .forEach((l) => {
-        if (l.length < 10) return;
-        const t = l[9],
-          novo = l.length > 14 && l[14] === '-' && l.slice(10, 12) === '20';
-        if (t === '1' && !empresa) empresa = l.slice(37, 187).trim();
-        else if (t === '5') {
-          if (novo) names[l.slice(35, 47)] = l.slice(47, 99).trim();
-          else names[l.slice(23, 35)] = l.slice(35, 87).trim();
-        } else if (t === '3') {
-          let d, hr, pis;
-          if (novo) {
-            d = l.slice(10, 20);
-            hr = +l.slice(21, 23) * 60 + +l.slice(24, 26);
-            pis = l.slice(34, 46);
-          } else {
-            d = l.slice(14, 18) + '-' + l.slice(12, 14) + '-' + l.slice(10, 12);
-            hr = +l.slice(18, 20) * 60 + +l.slice(20, 22);
-            pis = l.slice(22, 34);
-          }
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isFinite(hr)) return;
-          ((punches[d] = punches[d] || {})[pis] = punches[d][pis] || []).push(hr);
+    let empresa = '',
+      rawD = null,
+      d = null,
+      dia = null;
+    text = String(text);
+    const n = text.length;
+    for (let i = 0; i < n; ) {
+      let j = text.indexOf('\n', i);
+      if (j < 0) j = n;
+      const fim = j > i && text.charCodeAt(j - 1) === 13 ? j - 1 : j,
+        len = fim - i;
+      const ini = i;
+      i = j + 1;
+      if (len < 10) continue;
+      const t = text[ini + 9];
+      if (t !== '3' && t !== '5' && t !== '1') continue;
+      const l = text.slice(ini, fim),
+        novo = len > 14 && l[14] === '-' && l.slice(10, 12) === '20';
+      if (t === '1') {
+        if (!empresa) empresa = l.slice(37, 187).trim();
+      } else if (t === '5') {
+        if (novo) names[l.slice(35, 47)] = l.slice(47, 99).trim();
+        else names[l.slice(23, 35)] = l.slice(35, 87).trim();
+      } else {
+        let hr, pis, r;
+        if (novo) {
+          r = l.slice(10, 20);
+          hr = num2(l, 21) * 60 + num2(l, 24);
+          pis = l.slice(34, 46);
+        } else {
+          r = l.slice(10, 18);
+          hr = num2(l, 18) * 60 + num2(l, 20);
+          pis = l.slice(22, 34);
         }
-      });
+        if (r !== rawD) {
+          rawD = r;
+          d = novo ? r : r.slice(4, 8) + '-' + r.slice(2, 4) + '-' + r.slice(0, 2);
+          dia = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+        }
+        if (!dia || !Number.isFinite(hr)) continue;
+        const o = (punches[dia] = punches[dia] || {});
+        (o[pis] = o[pis] || []).push(hr);
+      }
+    }
     Object.values(punches).forEach((o) => Object.keys(o).forEach((k) => (o[k] = [...new Set(o[k])].sort((a, b) => a - b))));
     nomesPonto = [...new Set(Object.values(names).map(norm))];
     return { names, punches, empresa, dias: Object.keys(punches).sort() };
@@ -130,12 +151,17 @@
   }
 
   /* data (aaaa-mm-dd) -> {wi, key} dentro do ciclo de 4 semanas */
+  /* build 301: as 28 datas do ciclo são montadas uma vez por data inicial (antes: até 28 contas de data para cada dia do arquivo,
+     e o AFD traz anos de histórico) */
+  let cicloDias = { base: null, m: null };
   function diaNaEscala(isoD) {
-    for (let wi = 0; wi < 4; wi++) {
-      const d = DAYS.find((x) => iso(date(x[0], wi)) === isoD);
-      if (d) return { wi, key: d[0] };
+    if (cicloDias.base !== state.baseMonday) {
+      const m = new Map();
+      for (let wi = 3; wi >= 0; wi--) DAYS.forEach((x) => m.set(iso(date(x[0], wi)), { wi, key: x[0] }));
+      cicloDias = { base: state.baseMonday, m };
     }
-    return null;
+    const r = cicloDias.m.get(isoD);
+    return r ? { ...r } : null;
   }
 
   /* build 272: a conferência escolhe o setor (ou todos). Roda com o setor k como ativo e volta ao de antes */
@@ -918,6 +944,9 @@
     const t = ev.target;
     if (!t || t.id !== 'afdFile' || !t.files || !t.files[0]) return;
     try {
+      /* build 301: avisa na hora e deixa a tela mostrar o aviso antes de ler (arquivo de anos de ponto) */
+      if (typeof toast === 'function') toast('Lendo o arquivo do ponto…', true);
+      await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
       const txt = await t.files[0].text();
       afdAtual = parseAfd(txt);
       t.value = '';
@@ -1019,11 +1048,32 @@
     const sec = sector(),
       emps = sec.weeks[0].employees,
       h = sec.ponto && typeof sec.ponto === 'object' ? sec.ponto : {};
+    /* build 301: o AFD traz anos de histórico, mas só os últimos HIST_MAX_DIAS dias ficam. Vai do dia mais novo para o
+       mais velho e para quando já há HIST_MAX_DIAS dias guardados mais novos (os mais velhos seriam apagados logo abaixo) */
+    if (!afd.diasPorPis) {
+      const m = new Map();
+      Object.entries(afd.punches).forEach(([d, o]) => Object.keys(o).forEach((pis) => (m.get(pis) || m.set(pis, []).get(pis)).push(d)));
+      Object.defineProperty(afd, 'diasPorPis', { value: m }); /* calculado uma vez por arquivo, para todos os setores */
+    }
+    const porPis = new Map(),
+      comBatida = new Set();
+    afd.diasPorPis.forEach((ds, pis) => {
+      const e = acha(afd.names[pis] || '', emps);
+      porPis.set(pis, e);
+      if (e) ds.forEach((d) => comBatida.add(d));
+    });
+    const antigos = Object.keys(h),
+      usa = new Set();
+    for (const d of [...comBatida].sort().reverse()) {
+      if (antigos.filter((x) => x > d).length + usa.size >= HIST_MAX_DIAS) break;
+      usa.add(d);
+    }
+    /* grava na ordem do arquivo, como antes */
     Object.entries(afd.punches).forEach(([d, o]) => {
+      if (!usa.has(d)) return;
       Object.entries(o).forEach(([pis, v]) => {
-        const e = acha(afd.names[pis] || '', emps);
-        if (!e) return;
-        (h[d] = h[d] || {})[e.name] = v;
+        const e = porPis.get(pis);
+        if (e) (h[d] = h[d] || {})[e.name] = v;
       });
     });
     const dias = Object.keys(h).sort();
