@@ -40,7 +40,7 @@ await A.click('#histPontoBtn');await A.waitForTimeout(300);
 const h=await A.evaluate(()=>document.getElementById('afdOv').innerText);
 T('histórico mostra Maria',/Maria da Silva/.test(h)&&/Histórico do ponto/.test(h));
 await A.click('#afdFecha');
-await A.click('#undoTopBtn');await A.waitForTimeout(300);if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(300)}
+await A.click('#undoMais');await A.click('#undoTopBtn');await A.waitForTimeout(300);if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(300)}
 const dis=await A.evaluate(()=>document.getElementById('undoTopBtn').disabled);const u=await A.evaluate(()=>week().employees[0].shift);console.log('undo disabled',dis);
 T('desfazer volta o turno',u===0,String(u));
 T('sem erros de página',errs.length===0,errs.join(';'));

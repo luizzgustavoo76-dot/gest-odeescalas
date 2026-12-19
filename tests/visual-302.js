@@ -10,8 +10,8 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2200);
 await A.evaluate(()=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-13';state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(8)}state.selectedWeek=0;render()});
 await A.waitForTimeout(400);
-const menor=await A.evaluate(()=>{let m=99,q='';document.querySelectorAll('main *').forEach(e=>{if(!e.getBoundingClientRect().width)return;if(![...e.childNodes].some(n=>n.nodeType==3&&n.textContent.trim()))return;const f=parseFloat(getComputedStyle(e).fontSize);if(f<m){m=f;q=e.className||e.tagName}});return {m,q}});
-T('nenhum texto abaixo de 8px na tela da escala',menor.m>=8,JSON.stringify(menor));
+const menor=await A.evaluate(()=>{let m=99,q='';document.querySelectorAll('main *').forEach(e=>{if(!e.getBoundingClientRect().width||e.closest('.off-chip,.off-count'))return;if(![...e.childNodes].some(n=>n.nodeType==3&&n.textContent.trim()))return;const f=parseFloat(getComputedStyle(e).fontSize);if(f<m){m=f;q=e.className||e.tagName}});return {m,q}});
+T('nenhum texto abaixo de 8px na tela da escala (fora os botões de folga, que voltaram ao tamanho antigo no build 306)',menor.m>=8,JSON.stringify(menor));
 T('abas com letra de 13px',await A.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('.tab')).fontSize)>=13));
 T('Restaurar semana com altura para o dedo',await A.evaluate(()=>document.getElementById('resetButton').getBoundingClientRect().height>=30));
 T('Períodos críticos sem "provisórios" e sem "Sáb.."',await A.evaluate(()=>{const t=document.querySelector('.alerts-panel').innerText;return !/provisórios/.test(t)&&!/\.\./.test(t)}));

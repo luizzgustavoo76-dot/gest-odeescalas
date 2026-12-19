@@ -97,7 +97,9 @@
   const bar=document.createElement('div');bar.id='userBar';bar.hidden=true;
   bar.innerHTML='<button type="button" class="user-chip" id="userMenuBtn" aria-haspopup="true" aria-expanded="false" title="Menu da conta"><span class="user-av" id="userAv" aria-hidden="true"></span><span class="user-txt"><span id="userWho"></span></span><span class="user-car" aria-hidden="true">▾</span></button><div id="userMenu" role="menu" hidden><div class="user-head" id="userMenuWho"></div><button type="button" class="user-item" id="adminBtn" role="menuitem" hidden>🛠 Painel ADM</button><button type="button" class="user-item" id="histBtn" role="menuitem">🕘 Histórico de alterações</button><button type="button" class="user-item" id="linkEqBtn" role="menuitem">📱 Link da escala para a equipe</button><button type="button" class="user-item" id="bkMeuBtn" role="menuitem">💾 Baixar backup da minha conta</button><button type="button" class="user-item" id="pwBtn" role="menuitem">🔑 Trocar senha</button><button type="button" class="user-item sair" id="logoutBtn" role="menuitem">Sair</button></div>';
   const tb=document.querySelector('.top-actions');
-  if(tb){const g=document.createElement('span');g.className='top-undo';g.innerHTML='<button type="button" class="button outline icone" id="undoBtn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button><button type="button" class="button outline icone" id="redoBtn" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled>↷</button>';tb.insertBefore(g,tb.firstChild)}
+  if(tb){const g=document.createElement('span');g.className='top-undo';g.innerHTML='<button type="button" class="button outline undo-main" id="undoBtn" title="Desfazer a última alteração (Ctrl+Z)" disabled>↶ Desfazer</button><button type="button" class="button outline undo-mais" id="undoMais" aria-haspopup="true" aria-expanded="false" title="Ver o que dá para desfazer">▾</button><div class="undo-menu" id="undoMenu" role="menu" hidden><div class="undo-tit">Desfazer</div><div class="undo-lista" id="undoLista"></div><button type="button" class="undo-item" id="redoBtn" role="menuitem" disabled>↷ Refazer o que foi desfeito <small>Ctrl+Y</small></button></div>';tb.insertBefore(g,tb.firstChild);
+    /* build 307: um botão de desfazer só; o "Desfazer em lote" vai para a lista */
+    const ut=document.getElementById('undoTopBtn');if(ut){ut.classList.remove('button','outline');ut.classList.add('undo-item');ut.setAttribute('role','menuitem');g.querySelector('#undoMenu').insertBefore(ut,g.querySelector('#redoBtn'))}}
   {const fecha=()=>{const m=document.getElementById('userMenu'),bt=document.getElementById('userMenuBtn');if(m){m.hidden=true}if(bt)bt.setAttribute('aria-expanded','false')};
    document.addEventListener('click',ev=>{const bt=ev.target.closest&&ev.target.closest('#userMenuBtn'),m=document.getElementById('userMenu');
      if(bt){const abre=m.hidden;fecha();if(abre){m.hidden=false;bt.setAttribute('aria-expanded','true')}return}
@@ -147,7 +149,12 @@
   $('pwBtn').addEventListener('click',()=>mostraSenha(false));
   /* build 229: qualquer gerente baixa o backup da própria conta (arquivo vai para a pasta Downloads do computador/celular) */
   $('bkMeuBtn').addEventListener('click',()=>{try{window.exportBackup((perfil&&perfil.nome)||(me&&me.email)||'')}catch(e){status('Não consegui gerar o backup: '+e.message,'err')}});
-  $('undoBtn').addEventListener('click',()=>desfazer());$('redoBtn').addEventListener('click',()=>refazer());
+  $('undoBtn').addEventListener('click',()=>desfazer());$('redoBtn').addEventListener('click',()=>{fechaUndo();refazer()});
+  {const ut=$('undoTopBtn');if(ut)ut.addEventListener('click',()=>fechaUndo())}
+  $('undoMais').addEventListener('click',ev=>{ev.stopPropagation();const m=$('undoMenu');if(m.hidden){montaUndo();m.hidden=false;$('undoMais').setAttribute('aria-expanded','true')}else fechaUndo()});
+  $('undoLista').addEventListener('click',ev=>{const b=ev.target.closest('[data-undo-n]');if(!b)return;const n=+b.dataset.undoN;fechaUndo();for(let i=0;i<=n;i++)desfazer()});
+  document.addEventListener('click',ev=>{const m=$('undoMenu');if(m&&!m.hidden&&!ev.target.closest('#undoMenu,#undoMais'))fechaUndo()});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('undoMenu')&&!$('undoMenu').hidden)fechaUndo()});
   $('histBtn').addEventListener('click',()=>abreHistorico());
   $('linkEqBtn').addEventListener('click',()=>{try{$('userMenu').hidden=true}catch(e){}if(typeof window.abreLinkEscala==='function')window.abreLinkEscala()});
   $('adminBtn').addEventListener('click',()=>{if(window.abrirAdmin)window.abrirAdmin({sb,eu:me,abrirComo:trocarAlvo,alvo:()=>alvo})});
@@ -442,6 +449,28 @@
   const pilha=[],refaz=[];let ultimo=null,ultimaTela='',desfazendo=false;
   const retrato=()=>JSON.stringify({sectors:state.sectors,roster:state.roster||{},baseMonday:state.baseMonday,settings:state.settings});
   const tela=()=>state.selectedSector+'/'+state.selectedWeek;
+  /* build 307: o que cada passo da lista mudou (setor, semana e quem) */
+  function descreveMudanca(a,b){
+    try{const A=JSON.parse(a),B=JSON.parse(b),out=[];
+      const ks=[...new Set([...Object.keys(A.sectors||{}),...Object.keys(B.sectors||{})])];
+      ks.forEach(k=>{const sa=(A.sectors||{})[k]||{},sb=(B.sectors||{})[k]||{};const ra=JSON.stringify((A.roster||{})[k]||[]),rb=JSON.stringify((B.roster||{})[k]||[]);
+        if(JSON.stringify(sa)===JSON.stringify(sb)&&ra===rb)return;
+        const wa=sa.weeks||[],wb=sb.weeks||[],sem=[],nomes=new Set();
+        for(let i=0;i<Math.max(wa.length,wb.length);i++){const x=wa[i]||{},y=wb[i]||{};if(JSON.stringify(x)===JSON.stringify(y))continue;sem.push(i+1);
+          const ea=x.employees||[],eb=y.employees||[];for(let j=0;j<Math.max(ea.length,eb.length);j++)if(JSON.stringify(ea[j])!==JSON.stringify(eb[j]))nomes.add(((eb[j]||ea[j]||{}).name||'').trim().split(/\s+/).slice(0,2).join(' ')||'colaboradora '+(j+1));
+          if(JSON.stringify(x.shifts)!==JSON.stringify(y.shifts))nomes.add('turnos')}
+        const n=[...nomes];out.push((typeof SECTORS!=='undefined'&&SECTORS[k]||k)+(sem.length?' · '+(sem.length===4?'4 semanas':'Semana '+sem.join(', ')):'')+(n.length?' · '+(n.length>3?n.slice(0,3).join(', ')+' e mais '+(n.length-3):n.join(', ')):''))});
+      if(A.baseMonday!==B.baseMonday)out.push('data do ciclo');
+      return out.join(' | ')||'ajuste geral';
+    }catch(e){return 'alteração'}
+  }
+  function fechaUndo(){const m=$('undoMenu');if(m)m.hidden=true;const b=$('undoMais');if(b)b.setAttribute('aria-expanded','false')}
+  function montaUndo(){
+    const l=$('undoLista');if(!l)return;const atual=retrato(),it=[];
+    for(let i=pilha.length-1,n=0;i>=0&&n<10;i--,n++){const depois=i===pilha.length-1?atual:pilha[i+1].r;const h=new Date(pilha[i].t);
+      it.push('<button type="button" class="undo-item" role="menuitem" data-undo-n="'+n+'"><b>'+String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0')+'</b> '+escH(descreveMudanca(pilha[i].r,depois))+(n?' <small>(desfaz '+(n+1)+' passos)</small>':'')+'</button>')}
+    l.innerHTML=it.join('')||'<p class="undo-vazio">Nada para desfazer nesta sessão.</p>';
+  }
   function botoesDesfazer(){const d=$('undoBtn'),r=$('redoBtn');if(d)d.disabled=!pilha.length;if(r)r.disabled=!refaz.length}
   function zeraDesfazer(){pilha.length=0;refaz.length=0;try{ultimo=retrato();ultimaTela=tela()}catch(e){ultimo=null}botoesDesfazer()}
   function anotaDesfazer(){
@@ -449,13 +478,13 @@
     const agora=retrato();
     if(agora===ultimo){ultimaTela=tela();return}
     // só trocar de setor/semana pode ajustar detalhes internos: isso não conta como alteração a desfazer
-    if(ultimo!==null&&tela()===ultimaTela){pilha.push(ultimo);if(pilha.length>40)pilha.shift();refaz.length=0}
+    if(ultimo!==null&&tela()===ultimaTela){pilha.push({r:ultimo,t:Date.now()});if(pilha.length>40)pilha.shift();refaz.length=0}
     ultimo=agora;ultimaTela=tela();botoesDesfazer();
   }
   function volta(de,para,msg){
     if(!me||!pronto)return;
     if(!de.length){warn(msg);return}
-    para.push(retrato());const d=JSON.parse(de.pop());
+    para.push({r:retrato(),t:Date.now()});const d=JSON.parse(de.pop().r);
     desfazendo=true;
     try{state.sectors=d.sectors;state.roster=d.roster;state.baseMonday=d.baseMonday;state.settings=d.settings;state.notice='';
       if(!state.sectors[state.selectedSector])state.selectedSector=Object.keys(state.sectors)[0];

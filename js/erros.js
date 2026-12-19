@@ -334,6 +334,12 @@ function errosQueSobraram() {
   const ws = sector().weeks;
   return [...new Set(errosUnicos(errosPorSemana()).flatMap((l, k) => l.map((x) => 'Semana ' + (k + 1) + (ws[k] && ws[k].realizada ? ' (já aconteceu, veio do ponto)' : '') + ': ' + x.t.replace(/^Semana \d+: /, ''))))];
 }
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest || !ev.target.closest('[data-clt-ver]')) return;
+  ev.stopImmediatePropagation();
+  errPainelAberto = true;
+  renderErrChip();
+});
 function issuesTotal() {
   return errosUnicos(errosPorSemana()).reduce((t, l) => t + l.length, 0);
 }
@@ -797,6 +803,7 @@ function renderCompliance() {
     dur = workDuration(w.model),
     days = 5,
     list = compliance(),
+    outrosErros = Math.max(0, issuesTotal() - list.filter((x) => x.level === 'erro').length),
     order = { erro: 0, atenção: 1, info: 2 },
     label = { erro: 'Erro', atenção: 'Atenção', info: 'Informação' };
   const phase =
@@ -816,9 +823,10 @@ function renderCompliance() {
         .join('')
     : '<p class="empty-alert">Nenhuma pendência encontrada nas quatro semanas deste setor.</p>';
   document.getElementById('compliancePanel').innerHTML =
-    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') : 'Sem erros'}</span></div>
+    `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') + ' de lei' : 'Sem erros de lei'}</span></div>
   <div class="legal-cards"><div><strong>${hm(dur * days)}</strong><span>Jornada semanal do modelo ${w.model} (limite ${limit}h)</span></div><div><strong>${hm(dur)}</strong><span>Jornada diária${dur > 480 ? ' — acima de 8h, exige compensação em norma coletiva (art. 59 da CLT)' : ''}</span></div><div><strong>${neededOff()}</strong><span>Dia${neededOff() === 1 ? '' : 's'} de folga por semana neste modelo</span></div><div><strong>${hm(dur + EXTRA_MAX)}</strong><span>Jornada máxima por dia com até 1h30 de hora extra (limite legal: 10h)</span></div></div>
   ${state.notice ? `<p class="notice-line">${escape(state.notice)}</p>` : ''}
+  ${outrosErros ? `<p class="clt-outros">⚠ A escala ainda tem <b>${outrosErros} erro${outrosErros === 1 ? '' : 's'} de montagem</b> nas 4 semanas (folgas, domingos, PDVs), que não são de lei. <button type="button" class="link-btn" data-clt-ver="1">Ver os erros</button></p>` : ''}
   <div class="findings">${items}</div>
   <details class="rules"><summary>Regras consideradas e fontes</summary><ul>
   <li><strong>CLT art. 71:</strong> intervalo de 1h a 2h em jornadas acima de 6h; mais de 2h só por acordo escrito ou norma coletiva; sem trabalho contínuo acima de 6h.</li>

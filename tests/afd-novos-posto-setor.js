@@ -23,6 +23,8 @@ T('posto começa em "Não definido" (não em Operadora Caixa)',def.length>0&&def
 T('tem opção "+ Criar posto…"',await A.evaluate(()=>[...document.querySelector('[data-nm-post]').options].some(o=>o.value==='__novo')));
 // crediarista: criar posto
 await A.check('[data-nm-add="CREDI ARISTA"]');await A.selectOption('[data-nm-post="CREDI ARISTA"]','__novo');await A.waitForTimeout(200);
+T('pede o nome num balão do app (não na janelinha do navegador)',await A.evaluate(()=>!!document.querySelector('.ask-overlay input.ask-texto')));
+await A.fill('.ask-overlay input.ask-texto','Crediarista');await A.click('.ask-overlay [data-a="1"]');await A.waitForTimeout(200);
 T('mostra "Novo posto: Crediarista"',await A.evaluate(()=>document.querySelector('[data-nm-post="CREDI ARISTA"]').selectedOptions[0].textContent==='Novo posto: Crediarista'));
 // sem posto: fica Não definido
 await A.check('[data-nm-add="NOVA SEM POSTO"]');
