@@ -635,7 +635,7 @@
       const computador=!matchMedia('(pointer:coarse)').matches&&innerWidth>=900;
       if(data&&data.usuarios&&(dias===null||dias>7)&&computador&&typeof window.backupCompletoAuto==='function'){
         try{const r=await window.backupCompletoAuto(sb);try{localStorage.setItem('bd_lembrete_backup',hoje)}catch(_){}
-          try{toast('Backup semanal baixado automaticamente: '+r.nome+' (pasta Downloads). Guarde em local seguro.')}catch(_){}
+          try{toast('Backup semanal baixado automaticamente: '+r.nome+' (pasta Downloads). Guarde em local seguro.',true)}catch(_){}
           return}catch(_){/* se falhar, cai no lembrete abaixo */}}
       if(data&&data.usuarios&&(dias===null||dias>7)&&ja!==hoje){try{localStorage.setItem('bd_lembrete_backup',hoje)}catch(_){}
         const m=dias===null?'Lembrete: você ainda não baixou nenhum backup. Abra Painel ADM → Backup.':'Lembrete: faz '+Math.floor(dias)+' dias que você não baixa o backup. Abra Painel ADM → Backup.';
