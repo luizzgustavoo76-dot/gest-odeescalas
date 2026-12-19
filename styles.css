@@ -1179,3 +1179,8 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 @media(max-width:760px){.hoje-slot{order:20;width:100%;grid-column:1/-1}.hoje-slot .hoje-btn{width:100%}}
 .hoje-slot{gap:8px}.hoje-slot .mes-btn{min-height:40px;padding:0 12px;border-radius:10px;background:transparent;border:1px solid #6b6760;color:#fff;font-weight:700}
 @media(max-width:760px){.hoje-slot .hoje-btn{flex:2}.hoje-slot .mes-btn{flex:1}}
+/* build 295: topo cabendo numa linha em telas de 1280–1500 px (ex.: notebook 1366) */
+@media(min-width:761px) and (max-width:1500px){
+  .top-main{gap:12px}.hoje-slot{gap:6px}.hoje-slot .tx-mes{display:none}.hoje-slot .mes-btn{padding:0 10px}.hoje-slot .hoje-btn{padding:0 12px}
+  .user-chip{max-width:230px}.user-chip .user-txt{min-width:0;overflow:hidden}.user-chip #userWho{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

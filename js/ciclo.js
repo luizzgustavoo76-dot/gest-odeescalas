@@ -359,6 +359,9 @@ function fotoSemana(w) {
     emp: w.employees.map((e) => ({ shift: e.shift, sundayWork: !!e.sundayWork, offDays: [...e.offDays], pdv: e.pdv, station: e.station })),
   };
 }
+/* build 295: compara sem depender da ordem das chaves (o banco devolve os objetos com as chaves em outra ordem,
+   e isso fazia aparecer "Semana travada: nada foi alterado" sem ninguém ter mexido) */
+const estavel = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => ((o[c] = x[c]), o), {}) : x));
 let avisoTravaEm = 0;
 /* volta cada semana travada exatamente como estava; avisa se alguma rotina tentou mudar */
 function restauraTravadas() {
@@ -381,7 +384,7 @@ function restauraTravadas() {
       });
     }
     const f = t.foto,
-      antes = JSON.stringify(fotoSemana(w));
+      antes = estavel(fotoSemana(w));
     w.model = f.model;
     w.shifts = clone(f.shifts);
     w.sunday = clone(f.sunday);
@@ -395,7 +398,7 @@ function restauraTravadas() {
       e.pdv = x.pdv;
       if (x.station && roster()[i] && roster()[i].station === x.station) e.station = x.station;
     });
-    if (JSON.stringify(fotoSemana(w)) !== antes) mexeu.push(wi + 1);
+    if (estavel(fotoSemana(w)) !== antes) mexeu.push(wi + 1);
   });
   /* build 247: só avisa quando a semana travada é a que está aberta na tela. Se você está mexendo em outra semana
      (ex.: turno da Semana 2) e uma rotina automática tentou mexer na travada, ela volta como estava em silêncio. */
