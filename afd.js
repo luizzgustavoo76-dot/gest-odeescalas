@@ -38,7 +38,7 @@
     }
     return [];
   }
-  /* build 299: lê linha por linha sem quebrar o arquivo inteiro de uma vez; a data só é montada quando muda
+  /* build 301: lê linha por linha sem quebrar o arquivo inteiro de uma vez; a data só é montada quando muda
      (o AFD traz anos de batidas, centenas de milhares de linhas) */
   const num2 = (l, i) => +l.slice(i, i + 2);
   function parseAfd(text) {
@@ -151,7 +151,7 @@
   }
 
   /* data (aaaa-mm-dd) -> {wi, key} dentro do ciclo de 4 semanas */
-  /* build 299: as 28 datas do ciclo são montadas uma vez por data inicial (antes: até 28 contas de data para cada dia do arquivo,
+  /* build 301: as 28 datas do ciclo são montadas uma vez por data inicial (antes: até 28 contas de data para cada dia do arquivo,
      e o AFD traz anos de histórico) */
   let cicloDias = { base: null, m: null };
   function diaNaEscala(isoD) {
@@ -818,7 +818,7 @@
     const t = ev.target;
     if (!t || t.id !== 'afdFile' || !t.files || !t.files[0]) return;
     try {
-      /* build 299: avisa na hora e deixa a tela mostrar o aviso antes de ler (arquivo de anos de ponto) */
+      /* build 301: avisa na hora e deixa a tela mostrar o aviso antes de ler (arquivo de anos de ponto) */
       if (typeof toast === 'function') toast('Lendo o arquivo do ponto…', true);
       await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
       const txt = await t.files[0].text();
@@ -922,7 +922,7 @@
     const sec = sector(),
       emps = sec.weeks[0].employees,
       h = sec.ponto && typeof sec.ponto === 'object' ? sec.ponto : {};
-    /* build 299: o AFD traz anos de histórico, mas só os últimos HIST_MAX_DIAS dias ficam. Vai do dia mais novo para o
+    /* build 301: o AFD traz anos de histórico, mas só os últimos HIST_MAX_DIAS dias ficam. Vai do dia mais novo para o
        mais velho e para quando já há HIST_MAX_DIAS dias guardados mais novos (os mais velhos seriam apagados logo abaixo) */
     if (!afd.diasPorPis) {
       const m = new Map();

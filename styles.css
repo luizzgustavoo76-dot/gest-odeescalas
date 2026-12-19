@@ -1170,6 +1170,15 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 .hj-bts{display:flex;gap:6px}.hj-bts .button,.hj-top-bt .button{padding:5px 10px;min-height:0;font-size:13px}.hj-auto{font-size:13px;color:#555}
 .hoje-btn{background:#173766;color:#fff;border-color:#173766}
 @media(max-width:600px){.hj-t{grid-template-columns:1fr}}
+/* build 299: tela Hoje — uma pessoa por linha (2 colunas no computador), nome em negrito, função em cinza e bolinha de situação */
+.hj-t+.hj-t{border-top:1px solid #eef1f6;padding-top:6px}
+.hj-ps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 18px}
+.hj-p{display:flex;align-items:center;gap:6px;min-width:0;line-height:1.35}
+.hj-p b{color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hj-p small{color:#6b7280;font-size:12px;white-space:nowrap}
+.hj-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:#cbd5e1}.hj-dot.loja{background:#22c55e}.hj-dot.alm{background:#f59e0b}
+.hj-leg{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:#697386;margin-top:3px}.hj-leg .hj-dot{margin-left:6px}.hj-leg .hj-dot:first-child{margin-left:0}
+@media(max-width:600px){.hj-ps{grid-template-columns:1fr}}
 /* build 292: link da escala para a equipe */
 .link-box{max-width:540px}.link-url{width:100%;font-size:13px;padding:8px;border:1px solid #b8c3d4;border-radius:8px;margin:6px 0}
 .link-bts{display:flex;gap:6px;flex-wrap:wrap}.link-bts .button{text-decoration:none}.link-obs{margin:6px 0 0;color:#555}
