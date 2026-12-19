@@ -194,12 +194,21 @@ end $$;
 drop trigger if exists historico_escala on public.escalas;
 create trigger historico_escala before update on public.escalas for each row execute function public.guarda_historico();
 
--- apaga versões com mais de 90 dias (roda todo dia pelo pg_cron, item 10)
+-- afina o histórico (roda todo dia pelo pg_cron, item 10):
+--   últimos 3 dias: guarda todas as versões;
+--   de 3 a 30 dias: guarda só a última versão de cada dia (horário de Brasília);
+--   mais de 30 dias: apaga (o backup semanal, item 9, cobre as 8 últimas semanas).
+-- Só mexe em versões antigas do histórico; a escala atual (tabela escalas) e as semanas travadas não mudam.
 create or replace function public.limpa_historico_antigo() returns integer
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  delete from public.escalas_historico where salvo_em < now() - interval '90 days';
+  delete from public.escalas_historico h
+   where h.salvo_em < now() - interval '3 days'
+     and (h.salvo_em < now() - interval '30 days'
+          or exists (select 1 from public.escalas_historico o
+                      where o.dono is not distinct from h.dono and o.setor = h.setor and o.id > h.id
+                        and (o.salvo_em at time zone 'America/Sao_Paulo')::date = (h.salvo_em at time zone 'America/Sao_Paulo')::date));
   get diagnostics n = row_count;
   return n;
 end $$;
