@@ -1405,3 +1405,8 @@ body.need-login .topbar{visibility:hidden}
 @media(max-width:1100px){.settings [data-panel="shifts"]>.turnos-topo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.settings [data-panel="shifts"]>.turnos-topo>.carga-box{grid-column:1/-1}}
 @media(max-width:760px){.settings [data-panel="shifts"]>.turnos-topo,.settings [data-panel="shifts"] .shifts-top{grid-template-columns:1fr}.settings [data-panel="shifts"] .sunday-card .time-grid{grid-template-columns:1fr 1fr}.settings [data-panel="shifts"] .sunday-card .dom-tipo{grid-column:1/-1}.settings [data-panel="shifts"] .sunday-card .time-grid.dom-dia>label:nth-child(4){grid-column:auto}}
 @media(max-width:760px){.settings [data-panel="shifts"] .auto-flags .check-row{flex-wrap:wrap;row-gap:0}.settings [data-panel="shifts"] .auto-flags .check-row small{flex-basis:100%;padding-left:24px}}
+/* build 310: rascunho da cobertura por hora */
+.board-bar .rasc-bar{flex:1 1 100%;margin:0}
+#coverageBoard td.cov-draft{outline:2px dashed #1d4ed8;outline-offset:-3px}
+.cov-era{display:block;font-size:11px;font-weight:normal;color:#1d4ed8}
+.cob-mud{color:inherit}

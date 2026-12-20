@@ -811,7 +811,9 @@ function renderBoard() {
     `<div class="board-chips board-passo" role="group" aria-label="Intervalo"><span class="bp-rot">Intervalo:</span>${BOARD_PASSOS.map(([v, r]) => `<button type="button" class="chip${passo === v ? ' on' : ''}" data-bpasso="${v}">${r}</button>`).join('')}</div>` +
     `<button type="button" class="button ${modoAjuste ? 'secondary' : 'outline'} adj-toggle" data-ajuste>${modoAjuste ? 'Ajuste ligado: use + e − nas células' : 'Ajustar escala por aqui'}</button>` +
     podeTrocarPainel();
-  const rows = bands.map(([label, start, end]) => ({
+  const calcRows = () => {
+    cobMinCache = null;
+    const rs = bands.map(([label, start, end]) => ({
       label,
       start,
       end,
@@ -820,9 +822,22 @@ function renderBoard() {
           ? null
           : coverDetalhe(d, start, d[0] === 'domingo' && mins(end) > sc() ? fechaDom() : end, emps),
       ),
-    })),
-    _c = rows.forEach((r) => (r.counts = r.det.map((x) => (x ? x.n : null)))),
-    all = rows.flatMap((r) => r.counts.filter(Number.isFinite)),
+    }));
+    rs.forEach((r) => (r.counts = r.det.map((x) => (x ? x.n : null))));
+    return rs;
+  };
+  /* build 310: com rascunho, o quadro mostra como vai ficar (e "era N" onde muda); a escala só muda no Aplicar */
+  const eraRows = calcRows(),
+    temRasc = modoAjuste && cobRascAtivo();
+  let rows = eraRows;
+  const sim = temRasc ? cobRascSimula(() => (rows = calcRows())) : null;
+  cobMinCache = null;
+  bar.insertAdjacentHTML('beforeend', modoAjuste ? cobRascPainel(sim || { erros: [], mud: [] }) : '');
+  const pendDe = (d, r) => {
+    const g = temRasc && cobRasc.g[(boardPosto || '') + '|' + r.start + '|' + r.end];
+    return g && g.delta[d[0]] ? g.delta[d[0]] : 0;
+  };
+  const all = rows.flatMap((r) => r.counts.filter(Number.isFinite)),
     low = Math.min(...all),
     high = Math.max(...all),
     cls = (n) =>
@@ -847,7 +862,7 @@ function renderBoard() {
     };
   document.getElementById('coverageBoardHead').innerHTML =
     `<tr><th>Período</th>${DAYS.map((d) => `<th>${d[1]}<br>${short(date(d[0]))}${holidayTag(d[0])}</th>`).join('')}</tr>`;
-  const pdvTag = pdvsDaFaixaFn(emps);
+  const pdvTag = rows !== eraRows ? Object.assign(() => '', { avisos: new Set() }) : pdvsDaFaixaFn(emps);
   document.getElementById('coverageBoardBody').innerHTML = rows
     .map(
       (r) =>
@@ -858,7 +873,12 @@ function renderBoard() {
               buraco = ehBuraco(x, rows.indexOf(r), i),
               nota = x && x.min !== undefined ? `<small class="cov-nota${buraco ? ' baixa' : ''}" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${buraco ? '⚠ ' : ''}${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
             const pv = n ? pdvTag(d, r.start, r.end) : '';
-            return `<td class="${cls(n)}">${n === null ? '—' : n}${nota}${pv}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
+            /* build 310: rascunho da cobertura: "era N" onde o número muda; "+1/−1 no rascunho" onde clicou e ainda não fecha a conta */
+            const era = eraRows[rows.indexOf(r)].counts[i],
+              mudou = rows !== eraRows && n !== era,
+              pend = rows === eraRows ? pendDe(d, r) : 0,
+              rascTxt = mudou ? `<small class="cov-era">era ${era}</small>` : pend ? `<small class="cov-era">${pend > 0 ? '+' : '−'}${Math.abs(pend)} no rascunho</small>` : '';
+            return `<td class="${cls(n)}${mudou || pend ? ' cov-draft' : ''}">${n === null ? '—' : n}${nota}${rascTxt}${pv}${modoAjuste && n !== null && d[0] !== 'domingo' ? ctlBtns(`data-oa="faixa" data-day="${d[0]}" data-ini="${r.start}" data-fim="${r.end}" data-post="${boardPosto}"`) : ''}</td>`;
           })
           .join('')}</tr>`,
     )

@@ -36,24 +36,37 @@ T('+ na cobertura por hora dá retorno',await A.evaluate(()=>{const t=document.g
 // varredura: todas as células/dias, + e −, nas 4 áreas; sucesso tem que mudar de fato e o total de folgas não pode mudar
 await A.evaluate(()=>{replicate('team');state.selectedWeek=0;week().employees.forEach((e,i)=>e.sundayWork=i<5);suggestOffFor(week());render()});
 const varre=await A.evaluate(()=>{
-  const dias=['segunda','terça','quarta','quinta','sexta','sábado'],out={ok:0,bloq:0,bug:[],semRetorno:[],btn:0};
+  /* build 309: na cobertura por hora o + e − anotam num rascunho; a escala só muda no Aplicar. Varre os pares "− num dia, + em outro" */
+  const dias=['segunda','terça','quarta','quinta','sexta','sábado'],out={ok:0,bloq:0,bug:[],semRetorno:[],btn:0,mudouAntes:[]};
   const tot=()=>week().employees.reduce((t,e)=>t+e.offDays.length,0);
-  const sels=[];
-  dias.forEach(d=>[1,-1].forEach(dl=>sels.push(['#coverageBoardBody .oa-b[data-day="'+d+'"][data-dl="'+dl+'"]','faixa '+d+' '+dl])));
-  for(const [sel,nome] of sels){
-    const el=document.querySelector(sel);if(!el){out.bug.push(nome+' sem botão');continue}out.btn++;
+  const b0=document.querySelector('#coverageBoardBody .oa-b[data-day="segunda"][data-dl="-1"]');const ini=b0.dataset.ini;
+  dias.forEach(d=>[1,-1].forEach(dl=>{if(document.querySelector('#coverageBoardBody .oa-b[data-day="'+d+'"][data-dl="'+dl+'"]'))out.btn++}));
+  const faixas=[...new Set([...document.querySelectorAll('#coverageBoardBody .oa-b[data-day="segunda"]')].map(x=>x.dataset.ini))];
+  for(const fi of faixas.slice(0,4))for(const d1 of dias)for(const d2 of dias){
+    if(d1===d2)continue;const nome=fi+' −'+d1+' +'+d2;
+    const snap=JSON.stringify(week().employees.map(e=>e.offDays)),t0=tot();
     document.getElementById('toast').hidden=true;toastErroEm=0;
-    const snap=JSON.stringify(week().employees.map(e=>e.offDays)),t0=tot();el.click();
-    const t=document.getElementById('toast'),dep=JSON.stringify(week().employees.map(e=>e.offDays));
-    if(t.hidden){out.semRetorno.push(nome);continue}
-    if(/^Erro/.test(t.textContent)){out.bloq++;if(dep!==snap)out.bug.push(nome+' erro mas mudou')}
-    else{out.ok++;if(dep===snap||tot()!==t0)out.bug.push(nome+' sucesso sem mudança ou total alterado')}
-    const o=JSON.parse(snap);week().employees.forEach((e,i)=>e.offDays=o[i]);render();
+    const q=(d,dl)=>document.querySelector('#coverageBoardBody .oa-b[data-day="'+d+'"][data-ini="'+fi+'"][data-dl="'+dl+'"]');
+    q(d1,-1).click();const e1=document.getElementById('toast');let erro=!e1.hidden&&/^Erro/.test(e1.textContent);
+    if(!erro){q(d2,1).click();erro=!e1.hidden&&/^Erro/.test(e1.textContent)}
+    if(JSON.stringify(week().employees.map(e=>e.offDays))!==snap)out.mudouAntes.push(nome);
+    if(erro){out.bloq++}
+    else{
+      const ap=document.getElementById('cobAplicar');
+      if(!ap){out.semRetorno.push(nome)}
+      else if(ap.disabled){out.bloq++}
+      else{e1.hidden=true;toastErroEm=0;ap.click();
+        if(e1.hidden)out.semRetorno.push(nome);
+        else if(/^Erro/.test(e1.textContent)){out.bloq++;if(JSON.stringify(week().employees.map(e=>e.offDays))!==snap)out.bug.push(nome+' erro mas mudou')}
+        else{out.ok++;if(JSON.stringify(week().employees.map(e=>e.offDays))===snap||tot()!==t0)out.bug.push(nome+' sucesso sem mudança ou total alterado')}}
+    }
+    cobRasc=null;const o=JSON.parse(snap);week().employees.forEach((e,i)=>e.offDays=o[i]);render();
   }
   return out});
-T('varredura: todas as células responderam (botões: '+varre.btn+', aplicadas: '+varre.ok+', bloqueadas com erro: '+varre.bloq+')',varre.btn===12&&varre.semRetorno.length===0,JSON.stringify(varre.semRetorno));
+T('varredura: todas as células têm + e − e respondem (botões: '+varre.btn+', aplicadas: '+varre.ok+', bloqueadas com erro: '+varre.bloq+')',varre.btn===12&&varre.semRetorno.length===0,JSON.stringify(varre.semRetorno));
+T('varredura: + e − não mudam a escala antes do Aplicar',varre.mudouAntes.length===0,varre.mudouAntes.slice(0,5).join('; '));
 T('varredura: nenhuma "falsa confirmação" nem total de folgas alterado',varre.bug.length===0,varre.bug.join('; '));
-T('varredura: a maioria das ações é aplicada em todos os dias',varre.ok>=8,String(varre.ok));
+T('varredura: a maioria das trocas de dia é aplicada',varre.ok>=varre.bloq,varre.ok+' x '+varre.bloq);
 // vermelho prevalece: sugerir folgas sem domingos escolhidos
 await A.evaluate(()=>{toastErroEm=0;toastEm=0;document.getElementById('toast').hidden=true;week().employees.forEach(e=>e.sundayWork=false);render()});
 await A.evaluate(()=>document.querySelector('[data-suggest-off]').click());await A.waitForTimeout(400);

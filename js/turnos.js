@@ -857,6 +857,9 @@ function trocaTurnoFaixa(dKey, ini, fim, post) {
   );
   return tentaVarias(ops, (r) => 'Mais 1 em ' + dKey + ' ' + ini + '–' + fim + ': ' + r.e.name + ' passou do ' + r.de + ' para o ' + r.para + ' nesta semana (Semana ' + (wi + 1) + '). Ela era marcada como "pode trocar de turno".', 'não encontrei troca possível.');
 }
+/* build 310: o quadro abre/fecha só quando o gerente clica; começa recolhido e não abre sozinho depois de mudar folga ou cobertura */
+let ptAberto = false;
+document.addEventListener('toggle', (ev) => { if (ev.target && ev.target.classList && ev.target.classList.contains('pt-box')) ptAberto = ev.target.open; }, true);
 function podeTrocarPainel() {
   if (!modoAjuste) return '';
   const w = week(),
@@ -864,7 +867,7 @@ function podeTrocarPainel() {
     grupos = w.shifts
       .map((s, q) => ({ s, q, l: w.employees.filter((e) => e.shift === q && e.name && !foraSemana(e, state.selectedWeek)) }))
       .filter((g) => g.l.length);
-  return `<details class="pt-box" ${ids.length ? '' : 'open'}><summary><b>Quem pode trocar de turno</b> <small>${ids.length ? ids.length + ' marcada' + (ids.length === 1 ? '' : 's') : 'ninguém marcado'}</small></summary><p class="helper">Marque quem pode mudar de turno (ou o turno inteiro). No <b>+</b> da cobertura, se não houver folga para trazer, o app passa uma dessas pessoas para um turno que cubra o horário, só nesta semana e sem quebrar regra. No <b>+</b> do rodízio por posto, o turno que cede gente é um turno com pessoas marcadas. Um "Gerar" refaz os turnos pelo rodízio.</p><div class="pt-grupos">${grupos
+  return `<details class="pt-box" ${ptAberto ? 'open' : ''}><summary><b>Quem pode trocar de turno</b> <small>${ids.length ? ids.length + ' marcada' + (ids.length === 1 ? '' : 's') : 'ninguém marcado'}</small></summary><p class="helper">Marque quem pode mudar de turno (ou o turno inteiro). No <b>+</b> da cobertura, se não houver folga para trazer, o app passa uma dessas pessoas para um turno que cubra o horário, só nesta semana e sem quebrar regra. No <b>+</b> do rodízio por posto, o turno que cede gente é um turno com pessoas marcadas. Um "Gerar" refaz os turnos pelo rodízio.</p><div class="pt-grupos">${grupos
     .map(
       (g) =>
         `<div class="pt-grupo"><label class="pt-turno"><input type="checkbox" data-pt-turno="${g.q}" ${g.l.every((e) => ids.includes(e.id)) ? 'checked' : ''}/> <i class="shift-pill" style="background:${g.s.color}"></i><b>${escape((g.s.posto ? (POST_NAMES[g.s.posto] || g.s.posto) + ' · ' : '') + g.s.name)}</b> <small>${g.s.start}–${g.s.end}</small></label>${g.l
@@ -886,6 +889,7 @@ document.addEventListener('change', (ev) => {
   if (!sec.podeTrocar.length) delete sec.podeTrocar;
   save();
   renderBoard();
+  ptAberto = true;
   const d = document.querySelector('.pt-box');
   if (d) d.open = true;
 });
@@ -983,11 +987,8 @@ document.addEventListener('click', (e) => {
     return moveFolga(w.employees.filter((x) => x.shift === +id), w.shifts[+id].name, t.dataset.day, -dl);
   }
   if (t.dataset.oa === 'faixa') {
-    const G = w.employees.filter((x) => (!t.dataset.post || x.station === t.dataset.post) && cobreFaixa(x, t.dataset.ini, t.dataset.fim)),
-      troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
-    if (!G.length && troca) return troca();
-    if (G.length) return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl, troca);
-    if (!G.length) return toast('Erro: nenhuma colaboradora' + (t.dataset.post ? ' de ' + POST_NAMES[t.dataset.post] : '') + ' tem turno que cubra ' + t.dataset.ini + '–' + t.dataset.fim + '.');
-    return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl);
+    /* build 310: + e − só anotam no rascunho da cobertura; a escala muda no "Aplicar alterações" */
+    const troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
+    return cobRascClique(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post, dl, troca);
   }
 });
