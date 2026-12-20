@@ -1,4 +1,4 @@
-/* build 309: cobertura por hora no formato das folgas: + e − anotam num rascunho, o quadro mostra como fica e só muda no "Aplicar" */
+/* build 310: cobertura por hora no formato das folgas: + e − anotam num rascunho, o quadro mostra como fica e só muda no "Aplicar" */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

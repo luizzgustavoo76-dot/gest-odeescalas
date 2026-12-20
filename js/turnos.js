@@ -857,7 +857,7 @@ function trocaTurnoFaixa(dKey, ini, fim, post) {
   );
   return tentaVarias(ops, (r) => 'Mais 1 em ' + dKey + ' ' + ini + '–' + fim + ': ' + r.e.name + ' passou do ' + r.de + ' para o ' + r.para + ' nesta semana (Semana ' + (wi + 1) + '). Ela era marcada como "pode trocar de turno".', 'não encontrei troca possível.');
 }
-/* build 309: o quadro abre/fecha só quando o gerente clica; começa recolhido e não abre sozinho depois de mudar folga ou cobertura */
+/* build 310: o quadro abre/fecha só quando o gerente clica; começa recolhido e não abre sozinho depois de mudar folga ou cobertura */
 let ptAberto = false;
 document.addEventListener('toggle', (ev) => { if (ev.target && ev.target.classList && ev.target.classList.contains('pt-box')) ptAberto = ev.target.open; }, true);
 function podeTrocarPainel() {
@@ -987,7 +987,7 @@ document.addEventListener('click', (e) => {
     return moveFolga(w.employees.filter((x) => x.shift === +id), w.shifts[+id].name, t.dataset.day, -dl);
   }
   if (t.dataset.oa === 'faixa') {
-    /* build 309: + e − só anotam no rascunho da cobertura; a escala muda no "Aplicar alterações" */
+    /* build 310: + e − só anotam no rascunho da cobertura; a escala muda no "Aplicar alterações" */
     const troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
     return cobRascClique(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post, dl, troca);
   }

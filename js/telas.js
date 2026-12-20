@@ -292,8 +292,11 @@ function renderWeekSticky() {
   if (bar.confere) requestAnimationFrame(bar.confere);
 }
 function renderShifts() {
+  /* build 309: carga horária fica na primeira linha, ao lado de "Quantidade de turnos" e "Domingo com vários turnos" */
+  const ci = document.getElementById('cargaInfo');
+  if (ci) ci.innerHTML = loadInfo();
   document.getElementById('shiftsEditor').innerHTML =
-    loadInfo() +
+    (ci ? '' : loadInfo()) +
     '<div class="shifts-top">' +
     `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>(os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min)</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>(entrada + jornada + 2h de almoço)</small></label>${hasPosts() ? `<label class="check-row pp-toggle"><input type="checkbox" data-porposto="1" ${porPosto() ? 'checked' : ''} /> <b>Turnos por posto</b> <small>(cada posto com os seus horários e almoços; os turnos gerais ficam guardados e voltam ao desmarcar)</small></label>` : ''}</div>` +
     sundayCard() +
@@ -823,7 +826,7 @@ function renderBoard() {
     rs.forEach((r) => (r.counts = r.det.map((x) => (x ? x.n : null))));
     return rs;
   };
-  /* build 309: com rascunho, o quadro mostra como vai ficar (e "era N" onde muda); a escala só muda no Aplicar */
+  /* build 310: com rascunho, o quadro mostra como vai ficar (e "era N" onde muda); a escala só muda no Aplicar */
   const eraRows = calcRows(),
     temRasc = modoAjuste && cobRascAtivo();
   let rows = eraRows;
@@ -870,7 +873,7 @@ function renderBoard() {
               buraco = ehBuraco(x, rows.indexOf(r), i),
               nota = x && x.min !== undefined ? `<small class="cov-nota${buraco ? ' baixa' : ''}" title="Dentro desta hora o número muda: ${x.min} das ${x.de} às ${x.ate}">${buraco ? '⚠ ' : ''}${x.min} ${x.de === r.start ? 'até ' + x.ate : 'das ' + x.de + (x.ate === r.end ? '' : ' às ' + x.ate)}</small>` : '';
             const pv = n ? pdvTag(d, r.start, r.end) : '';
-            /* build 309: rascunho da cobertura: "era N" onde o número muda; "+1/−1 no rascunho" onde clicou e ainda não fecha a conta */
+            /* build 310: rascunho da cobertura: "era N" onde o número muda; "+1/−1 no rascunho" onde clicou e ainda não fecha a conta */
             const era = eraRows[rows.indexOf(r)].counts[i],
               mudou = rows !== eraRows && n !== era,
               pend = rows === eraRows ? pendDe(d, r) : 0,

@@ -621,7 +621,7 @@ function rascPainel() {
     av = rascAvisos();
   return `<div class="rasc-bar ${err.length ? 'tem-erro' : av.length ? 'tem-aviso' : 'ok'}"><div class="rasc-msgs">${err.length ? `<ul class="rasc-erros">${err.map((x) => '<li>' + escape(x) + '</li>').join('')}</ul>` : `<p><b>Quantidades conferidas.</b> ${av.length ? 'Dá para aplicar, mas atenção:' : 'Clique em Aplicar para refazer as folgas da semana.'}</p>`}${av.length ? `<ul class="rasc-avisos">${av.map((x) => '<li>' + escape(x) + '</li>').join('')}</ul>` : ''}</div><div class="rasc-acoes"><button type="button" class="button outline" id="rascDescartar">Descartar</button><button type="button" class="button" id="rascAplicar" ${err.length ? 'disabled title="Corrija os erros em vermelho primeiro"' : ''}>Aplicar alterações</button></div></div>`;
 }
-/* ===== build 309: rascunho da Cobertura por hora (igual ao das folgas).
+/* ===== build 310: rascunho da Cobertura por hora (igual ao das folgas).
    No modo ajuste, + e − nas células só anotam a mudança ("−1 na segunda", "+1 na sexta") e o quadro mostra como vai ficar.
    Nada muda na escala até clicar em "Aplicar": aí as folgas de quem cobre aquela faixa são trocadas de dia.
    Cada faixa precisa fechar a conta: quem sai de um dia entra em outro (a folga só muda de dia). ===== */

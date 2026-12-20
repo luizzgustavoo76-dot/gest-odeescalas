@@ -487,11 +487,11 @@ function sundayCard() {
     (turnosDomingo()
       ? `<div class="shift-card sunday-card dom-multi"><h3>Domingo ${short(date('domingo')).slice(0, 5)} · vários turnos</h3><p>${turnosDomingo().map((t) => `<b>${escape(t.nome)}</b> ${t.ini}–${t.fim}${t.alm ? ' (almoço ' + t.alm + ')' : ''}`).join('<br>')}</p><button type="button" class="button outline" data-dom-turnos="1">Editar turnos deste domingo</button></div>`
       : '') +
-    `<div class="shift-card sunday-card"${turnosDomingo() ? ' hidden' : ''}><h3>Domingo</h3><div class="time-grid"><label style="grid-column:1/-1">Tipo de domingo<select data-sunday="mode"><option value="meio" ${full ? '' : 'selected'}>Até o meio-dia (direto, sem intervalo)</option><option value="dia" ${full ? 'selected' : ''}>Dia todo (com almoço)</option></select></label>` +
+    `<div class="shift-card sunday-card"${turnosDomingo() ? ' hidden' : ''}><h3>Domingo</h3><div class="time-grid${full ? ' dom-dia' : ''}"><label class="dom-tipo">Tipo de domingo<select data-sunday="mode"><option value="meio" ${full ? '' : 'selected'}>Até o meio-dia (direto, sem intervalo)</option><option value="dia" ${full ? 'selected' : ''}>Dia todo (com almoço)</option></select></label>` +
     (full
       ? `<label>Entrada<input data-sunday="start" type="time" value="${sd.start}" /></label><label>Saída<input data-sunday="end" type="time" value="${sd.end}" /></label><label>Saída para almoço<input data-sunday="lunchStart" type="time" value="${sd.lunchStart}" /></label><label>Retorno automático (+2h)<input type="time" value="${sd.lunchEnd}" disabled /></label>`
       : `<label>Entrada<input data-sunday="start" type="time" value="${sd.start}" /></label><label>Saída<input data-sunday="end" type="time" value="${sd.end}" /></label>`) +
-    `</div><p class="helper">${full ? 'Sugestão inicial pela carga do modelo (${hm(workDuration(w.model,state.selectedWeek))} + 2h de almoço), mas você pode alterar a saída livremente.' : 'Trabalho direto até ' + sd.end + ', sem intervalo. Se passar de 6h seguidas, use "Dia todo".'}</p>${betaDomTurnos() ? `<button type="button" class="button outline dom-usa-turnos" data-dom-turnos="1">Dividir este domingo em turnos</button>` : ''}</div>`
+    `</div><p class="helper">${full ? 'Sugestão inicial pela carga do modelo (' + hm(workDuration(w.model, state.selectedWeek)) + ' + 2h de almoço), mas você pode alterar a saída livremente.' : 'Trabalho direto até ' + sd.end + ', sem intervalo. Se passar de 6h seguidas, use "Dia todo".'}</p>${betaDomTurnos() ? `<button type="button" class="button outline dom-usa-turnos" data-dom-turnos="1">Dividir este domingo em turnos</button>` : ''}</div>`
   );
 }
 function weekMin(e, w = week(), wi = state.selectedWeek) {
