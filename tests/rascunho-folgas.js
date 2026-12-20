@@ -21,7 +21,7 @@ await A.waitForTimeout(200);
 T('− muda só o rascunho (a escala não mexe)',(await snap())===s0);
 T('o número aparece no rascunho e não fica negativo',await A.evaluate(g=>rascAtivo().g[g].v.segunda===0,G0));
 T('mostra a célula alterada (era X)',await A.evaluate(()=>/era/.test(document.querySelector('#offAnalysis td.oa-draft').innerText)));
-const errTxt=await A.evaluate(()=>document.querySelector('.rasc-bar').innerText);
+const errTxt=await A.evaluate(()=>document.querySelector('#offAnalysis .rasc-bar').innerText);
 T('acusa o erro na hora (faltam folgas)',/faltam/.test(errTxt),errTxt);
 T('Aplicar fica bloqueado com erro',await A.evaluate(()=>document.getElementById('rascAplicar').disabled));
 // coloca as folgas que faltaram em outro dia (quinta), até bater
@@ -47,7 +47,7 @@ await A.click('#rascDescartar');await A.waitForTimeout(150);
 T('Descartar limpa o rascunho sem mexer na escala',(await snap())===s1&&await A.evaluate(()=>!rascAtivo()));
 // posto com poucas pessoas: todo o 1º turno folga na terça (com a soma certa) → só alerta, Aplicar libera
 await A.evaluate(()=>{const x=gruposFolga().find(q=>q.g==='pt:caixa:0');rascIniciar();const v=rascAtivo().g[x.g].v;const tot=Object.values(v).reduce((a,b)=>a+b,0);const dias=Object.keys(v);dias.forEach(d=>v[d]=0);v['terça']=x.mem.length;let rest=tot-x.mem.length;for(const d of dias){if(d==='terça')continue;const p=Math.min(rest,x.mem.length-1);v[d]=p;rest-=p}render()});
-const st=await A.evaluate(()=>({err:rascErros(),av:rascAvisos(),dis:document.getElementById('rascAplicar').disabled,txt:document.querySelector('.rasc-bar').innerText}));
+const st=await A.evaluate(()=>({err:rascErros(),av:rascAvisos(),dis:document.getElementById('rascAplicar').disabled,txt:document.querySelector('#offAnalysis .rasc-bar').innerText}));
 T('ninguém trabalhando vira só alerta (não erro)',st.err.length===0&&st.av.some(x=>/ninguém trabalhando/.test(x)),JSON.stringify(st));
 T('com só o alerta, Aplicar libera',!st.dis);
 await A.click('#rascAplicar');await A.waitForTimeout(300);

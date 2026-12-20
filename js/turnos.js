@@ -983,11 +983,8 @@ document.addEventListener('click', (e) => {
     return moveFolga(w.employees.filter((x) => x.shift === +id), w.shifts[+id].name, t.dataset.day, -dl);
   }
   if (t.dataset.oa === 'faixa') {
-    const G = w.employees.filter((x) => (!t.dataset.post || x.station === t.dataset.post) && cobreFaixa(x, t.dataset.ini, t.dataset.fim)),
-      troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
-    if (!G.length && troca) return troca();
-    if (G.length) return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl, troca);
-    if (!G.length) return toast('Erro: nenhuma colaboradora' + (t.dataset.post ? ' de ' + POST_NAMES[t.dataset.post] : '') + ' tem turno que cubra ' + t.dataset.ini + '–' + t.dataset.fim + '.');
-    return moveFolga(G, (t.dataset.post ? POST_NAMES[t.dataset.post] + ' · ' : '') + t.dataset.ini + '–' + t.dataset.fim, t.dataset.day, dl);
+    /* build 309: + e − só anotam no rascunho da cobertura; a escala muda no "Aplicar alterações" */
+    const troca = dl > 0 && podeTrocarIds().length ? () => trocaTurnoFaixa(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post) : null;
+    return cobRascClique(t.dataset.day, t.dataset.ini, t.dataset.fim, t.dataset.post, dl, troca);
   }
 });

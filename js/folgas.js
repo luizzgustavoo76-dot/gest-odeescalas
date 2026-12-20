@@ -416,34 +416,35 @@ function rascAvisos() {
   );
   return out;
 }
+/* erros de um grupo com estas quantidades de folga por dia (v); usado pelo rascunho de folgas e pelo da cobertura por hora */
+function errosGrupo(x, v, semSoma) {
+  const out = [],
+    inf = rascInfo(x),
+    soma = inf.dias.reduce((t, d) => t + (v[d[0]] || 0), 0);
+  if (!semSoma && soma !== inf.precisa)
+    out.push(x.rot + ': ' + soma + ' folga' + (soma === 1 ? '' : 's') + ' de segunda a sábado, mas precisa de ' + inf.precisa + ' (' + (soma < inf.precisa ? 'faltam ' + (inf.precisa - soma) : 'sobram ' + (soma - inf.precisa)) + ').');
+  inf.ponto.forEach((dk) => {
+    const real = folgaReal(x.mem, dk);
+    if (inf.dias.some((d) => d[0] === dk) && (v[dk] || 0) !== real)
+      out.push(x.rot + ' em ' + dk + ': esse dia já aconteceu (veio do ponto), ficam ' + real + ' de folga.');
+  });
+  inf.dias.forEach((d) => {
+    const n = v[d[0]] || 0;
+    if (n < inf.ausDia[d[0]] + inf.fixoDia[d[0]])
+      out.push(x.rot + ' em ' + d[0] + ': no mínimo ' + (inf.ausDia[d[0]] + inf.fixoDia[d[0]]) + ' de folga (férias/atestado ou folga fixa nesse dia).');
+  });
+  /* cada pessoa folga no máximo 1 vez por dia: com poucas pessoas não dá para concentrar tudo em poucos dias */
+  inf.dias.forEach((d) => {
+    const n = (v[d[0]] || 0) - inf.ausDia[d[0]];
+    const cabe = x.mem.filter((e) => !ausente(e, d[0]) && folgasDaPessoa(e, inf.dias) > 0).length;
+    if (n > cabe) out.push(x.rot + ' em ' + d[0] + ': ' + (v[d[0]] || 0) + ' de folga não cabe (só ' + (cabe + inf.ausDia[d[0]]) + ' pessoa(s) podem folgar nesse dia).');
+  });
+  return out;
+}
 function rascErros() {
   const r = rascAtivo();
   if (!r) return [];
-  const out = [];
-  gruposFolga().forEach((x) => {
-    const v = r.g[x.g].v,
-      inf = rascInfo(x),
-      soma = inf.dias.reduce((t, d) => t + (v[d[0]] || 0), 0);
-    if (soma !== inf.precisa)
-      out.push(x.rot + ': ' + soma + ' folga' + (soma === 1 ? '' : 's') + ' de segunda a sábado, mas precisa de ' + inf.precisa + ' (' + (soma < inf.precisa ? 'faltam ' + (inf.precisa - soma) : 'sobram ' + (soma - inf.precisa)) + ').');
-    inf.ponto.forEach((dk) => {
-      const real = folgaReal(x.mem, dk);
-      if (inf.dias.some((d) => d[0] === dk) && (v[dk] || 0) !== real)
-        out.push(x.rot + ' em ' + dk + ': esse dia já aconteceu (veio do ponto), ficam ' + real + ' de folga.');
-    });
-    inf.dias.forEach((d) => {
-      const n = v[d[0]] || 0;
-      if (n < inf.ausDia[d[0]] + inf.fixoDia[d[0]])
-        out.push(x.rot + ' em ' + d[0] + ': no mínimo ' + (inf.ausDia[d[0]] + inf.fixoDia[d[0]]) + ' de folga (férias/atestado ou folga fixa nesse dia).');
-    });
-    /* cada pessoa folga no máximo 1 vez por dia: com poucas pessoas não dá para concentrar tudo em poucos dias */
-    inf.dias.forEach((d) => {
-      const n = (v[d[0]] || 0) - inf.ausDia[d[0]];
-      const cabe = x.mem.filter((e) => !ausente(e, d[0]) && folgasDaPessoa(e, inf.dias) > 0).length;
-      if (n > cabe) out.push(x.rot + ' em ' + d[0] + ': ' + (v[d[0]] || 0) + ' de folga não cabe (só ' + (cabe + inf.ausDia[d[0]]) + ' pessoa(s) podem folgar nesse dia).');
-    });
-  });
-  return out;
+  return gruposFolga().flatMap((x) => errosGrupo(x, r.g[x.g].v));
 }
 /* maior sequência de dias trabalhados da pessoa i com estas folgas na semana wi, contando antes e depois da semana */
 function seqComFolgas(e, wi, folgas) {
@@ -515,6 +516,69 @@ function melhoraSequencias(P, dias, wi, pode) {
       }
   }
 }
+/* monta as folgas de seg-sáb do grupo x para bater com as quantidades v (por dia). Devolve a lista P (pessoa → folgas) ou uma mensagem de erro */
+function planoGrupo(x, v, wi = state.selectedWeek) {
+  const inf = rascInfo(x, wi),
+    dias = inf.dias.map((d) => d[0]);
+  /* todo mundo entra, inclusive quem tem férias/atestado em parte da semana (só nos dias fora do afastamento);
+     folga fixa e folga de dia que já veio do ponto não mudam */
+  const livres = x.mem;
+  const need = {};
+  dias.forEach((d) => (need[d] = (v[d] || 0) - inf.ausDia[d] - inf.fixoDia[d]));
+  const P = livres.map((e) => {
+    const fixos = e.offDays.filter((d) => dias.includes(d) && !ausente(e, d, wi) && (travada(e, d) || inf.ponto.includes(d)));
+    return { e, fixos, q: Math.max(0, folgasDaPessoa(e, inf.dias, wi) - fixos.length), tem: new Set() };
+  });
+  const pode = (p, d) => !p.fixos.includes(d) && !closedDay(d, wi) && !ausente(p.e, d, wi) && !inf.ponto.includes(d);
+  /* 1º: mantém as folgas atuais que cabem */
+  P.forEach((p) =>
+    p.e.offDays.forEach((d) => {
+      if (dias.includes(d) && pode(p, d) && p.tem.size < p.q && need[d] > 0) {
+        p.tem.add(d);
+        need[d]--;
+      }
+    }),
+  );
+  /* 2º: completa com caminhos de aumento (troca em cadeia quando precisa) */
+  const aumenta = (pi, visto) => {
+    const p = P[pi];
+    for (const d of dias) {
+      if (!pode(p, d) || p.tem.has(d) || visto.has(d)) continue;
+      visto.add(d);
+      if (need[d] > 0) {
+        p.tem.add(d);
+        need[d]--;
+        return true;
+      }
+      for (let j = 0; j < P.length; j++)
+        if (j !== pi && P[j].tem.has(d)) {
+          P[j].tem.delete(d);
+          if (aumenta(j, visto)) {
+            p.tem.add(d);
+            return true;
+          }
+          P[j].tem.add(d);
+        }
+    }
+    return false;
+  };
+  for (let pi = 0; pi < P.length; pi++) while (P[pi].tem.size < P[pi].q) if (!aumenta(pi, new Set())) break;
+  if (P.some((p) => p.tem.size < p.q) || dias.some((d) => need[d] !== 0))
+    return 'Erro: não consegui montar as folgas de ' + x.rot + ' com essas quantidades (cada pessoa só folga 1 vez por dia). Mude os números e tente de novo.';
+  /* 3º: escolhe QUEM muda olhando os dias seguidos (com o fim da semana anterior e o começo da seguinte):
+     troca folgas entre duas pessoas do grupo (as quantidades por dia não mudam) enquanto diminuir a sequência acima do limite;
+     no empate, mexe em quem tem mais folga de dias (sequência menor) e muda o mínimo possível */
+  melhoraSequencias(P, dias, wi, pode);
+  return P;
+}
+/* grava as folgas do plano nas pessoas (os dias fora de seg-sáb úteis ficam como estão) */
+function gravaPlano(P, wi = state.selectedWeek) {
+  const ord = (s) => DAYS.findIndex((d) => d[0] === s);
+  P.forEach((p) => {
+    const fora = p.e.offDays.filter((d) => !diasUteis(wi).some((y) => y[0] === d));
+    p.e.offDays = [...new Set([...fora, ...p.fixos, ...p.tem])].sort((a, b) => ord(a) - ord(b));
+  });
+}
 /* distribui as folgas: mantém o que já está certo e completa por caminhos de aumento (fluxo), sem mexer em folga fixa nem em quem tem férias/atestado */
 function rascAplicar() {
   const r = rascAtivo();
@@ -526,68 +590,12 @@ function rascAplicar() {
     wi = state.selectedWeek;
   const planos = [];
   for (const x of gruposFolga()) {
-    const v = r.g[x.g].v,
-      inf = rascInfo(x),
-      dias = inf.dias.map((d) => d[0]);
-    /* todo mundo entra, inclusive quem tem férias/atestado em parte da semana (só nos dias fora do afastamento);
-       folga fixa e folga de dia que já veio do ponto não mudam */
-    const livres = x.mem;
-    const need = {};
-    dias.forEach((d) => (need[d] = (v[d] || 0) - inf.ausDia[d] - inf.fixoDia[d]));
-    const P = livres.map((e) => {
-      const fixos = e.offDays.filter((d) => dias.includes(d) && !ausente(e, d, wi) && (travada(e, d) || inf.ponto.includes(d)));
-      return { e, fixos, q: Math.max(0, folgasDaPessoa(e, inf.dias, wi) - fixos.length), tem: new Set() };
-    });
-    const pode = (p, d) => !p.fixos.includes(d) && !closedDay(d, wi) && !ausente(p.e, d, wi) && !inf.ponto.includes(d);
-    /* 1º: mantém as folgas atuais que cabem */
-    P.forEach((p) =>
-      p.e.offDays.forEach((d) => {
-        if (dias.includes(d) && pode(p, d) && p.tem.size < p.q && need[d] > 0) {
-          p.tem.add(d);
-          need[d]--;
-        }
-      }),
-    );
-    /* 2º: completa com caminhos de aumento (troca em cadeia quando precisa) */
-    const aumenta = (pi, visto) => {
-      const p = P[pi];
-      for (const d of dias) {
-        if (!pode(p, d) || p.tem.has(d) || visto.has(d)) continue;
-        visto.add(d);
-        if (need[d] > 0) {
-          p.tem.add(d);
-          need[d]--;
-          return true;
-        }
-        for (let j = 0; j < P.length; j++)
-          if (j !== pi && P[j].tem.has(d)) {
-            P[j].tem.delete(d);
-            if (aumenta(j, visto)) {
-              p.tem.add(d);
-              return true;
-            }
-            P[j].tem.add(d);
-          }
-      }
-      return false;
-    };
-    for (let pi = 0; pi < P.length; pi++) while (P[pi].tem.size < P[pi].q) if (!aumenta(pi, new Set())) break;
-    if (P.some((p) => p.tem.size < p.q) || dias.some((d) => need[d] !== 0))
-      return toast('Erro: não consegui montar as folgas de ' + x.rot + ' com essas quantidades (cada pessoa só folga 1 vez por dia). Mude os números e tente de novo.');
-    /* 3º: escolhe QUEM muda olhando os dias seguidos (com o fim da semana anterior e o começo da seguinte):
-       troca folgas entre duas pessoas do grupo (as quantidades por dia não mudam) enquanto diminuir a sequência acima do limite;
-       no empate, mexe em quem tem mais folga de dias (sequência menor) e muda o mínimo possível */
-    melhoraSequencias(P, dias, wi, pode);
+    const P = planoGrupo(x, r.g[x.g].v, wi);
+    if (typeof P === 'string') return toast(P);
     planos.push(P);
   }
   snapDesfazer();
-  const ord = (s) => DAYS.findIndex((d) => d[0] === s);
-  planos.forEach((P) =>
-    P.forEach((p) => {
-      const fora = p.e.offDays.filter((d) => !diasUteis(wi).some((y) => y[0] === d));
-      p.e.offDays = [...new Set([...fora, ...p.fixos, ...p.tem])].sort((a, b) => ord(a) - ord(b));
-    }),
-  );
+  planos.forEach((P) => gravaPlano(P, wi));
   if (hasPdv()) assignPdvs(w, wi, true);
   rascunho = null;
   render();
@@ -612,6 +620,149 @@ function rascPainel() {
   const err = rascErros(),
     av = rascAvisos();
   return `<div class="rasc-bar ${err.length ? 'tem-erro' : av.length ? 'tem-aviso' : 'ok'}"><div class="rasc-msgs">${err.length ? `<ul class="rasc-erros">${err.map((x) => '<li>' + escape(x) + '</li>').join('')}</ul>` : `<p><b>Quantidades conferidas.</b> ${av.length ? 'Dá para aplicar, mas atenção:' : 'Clique em Aplicar para refazer as folgas da semana.'}</p>`}${av.length ? `<ul class="rasc-avisos">${av.map((x) => '<li>' + escape(x) + '</li>').join('')}</ul>` : ''}</div><div class="rasc-acoes"><button type="button" class="button outline" id="rascDescartar">Descartar</button><button type="button" class="button" id="rascAplicar" ${err.length ? 'disabled title="Corrija os erros em vermelho primeiro"' : ''}>Aplicar alterações</button></div></div>`;
+}
+/* ===== build 309: rascunho da Cobertura por hora (igual ao das folgas).
+   No modo ajuste, + e − nas células só anotam a mudança ("−1 na segunda", "+1 na sexta") e o quadro mostra como vai ficar.
+   Nada muda na escala até clicar em "Aplicar": aí as folgas de quem cobre aquela faixa são trocadas de dia.
+   Cada faixa precisa fechar a conta: quem sai de um dia entra em outro (a folga só muda de dia). ===== */
+let cobRasc = null;
+const cobChave = () => state.selectedSector + '/' + state.selectedWeek;
+const cobRot = (g) => (g.post ? (POST_NAMES[g.post] || g.post) + ' · ' : '') + g.ini + '–' + g.fim;
+function cobMembros(post, ini, fim, w = week(), wi = state.selectedWeek) {
+  return w.employees.filter((x) => !foraSemana(x, wi) && (!post || x.station === post) && cobreFaixa(x, ini, fim));
+}
+function cobRascAtivo() {
+  if (!cobRasc || cobRasc.chave !== cobChave()) return null;
+  Object.keys(cobRasc.g).forEach((k) => {
+    const g = cobRasc.g[k],
+      ids = cobMembros(g.post, g.ini, g.fim).map((e) => e.id).join();
+    /* equipe ou turnos mudaram: essa parte do rascunho perde o sentido */
+    if (ids !== g.ids || !Object.keys(g.delta).length) delete cobRasc.g[k];
+  });
+  if (!Object.keys(cobRasc.g).length) return (cobRasc = null);
+  return cobRasc;
+}
+/* clique em + ou − numa célula da cobertura por hora (modo ajuste) */
+function cobRascClique(dKey, ini, fim, post, dl, troca) {
+  const w = week(),
+    wi = state.selectedWeek,
+    D = DAYS.find((d) => d[0] === dKey);
+  if (w.travada) return toast('Semana ' + (wi + 1) + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.');
+  if (!D || D[0] === 'domingo') return toast('Erro: o domingo se ajusta pela lista de quem trabalha no domingo, não por aqui.');
+  if (closedDay(D[0], wi)) return toast('Erro: a loja está fechada nesse dia.');
+  if (diaFeriado(D[0], wi)) return toast('Erro: ' + D[0] + ' é feriado com a loja fechada. Escolha outro dia.');
+  if (diasDoPonto(wi).includes(D[0])) return toast('Erro: ' + D[0] + ' já aconteceu (veio do ponto): as folgas desse dia não mudam.');
+  const mem = cobMembros(post, ini, fim),
+    rot = cobRot({ post, ini, fim });
+  if (!mem.length) {
+    if (troca) return troca();
+    return toast('Erro: nenhuma colaboradora' + (post ? ' de ' + POST_NAMES[post] : '') + ' tem turno que cubra ' + ini + '–' + fim + '.');
+  }
+  const r = cobRascAtivo() || (cobRasc = { chave: cobChave(), g: {} }),
+    k = (post || '') + '|' + ini + '|' + fim,
+    g = r.g[k] || { post, ini, fim, ids: mem.map((e) => e.id).join(), delta: {} },
+    agora = (g.delta[D[0]] || 0) + mem.filter((e) => worksOn(e, D[0], wi)).length,
+    podem = mem.filter((e) => !ausente(e, D[0], wi)).length;
+  if (dl > 0 && agora + 1 > podem) {
+    /* sem folga nesse dia para trazer: tenta trocar o turno de quem foi marcada em "Quem pode trocar de turno" (aplica na hora) */
+    if (troca && !(g.delta[D[0]] > 0)) return troca();
+    return toast('Erro: todas (' + rot + ') já trabalham em ' + D[0] + ': não há folga nesse dia para trazer para cá.');
+  }
+  if (dl < 0 && agora - 1 < 0) return toast('Erro: ninguém (' + rot + ') trabalha em ' + D[0] + ' para tirar.');
+  g.delta[D[0]] = (g.delta[D[0]] || 0) + dl;
+  if (!g.delta[D[0]]) delete g.delta[D[0]];
+  r.g[k] = g;
+  if (!Object.keys(g.delta).length) delete r.g[k];
+  if (!Object.keys(r.g).length) cobRasc = null;
+  render();
+}
+/* monta as folgas do rascunho em cima da escala (de verdade). Com fn: roda fn com a escala já mudada e depois desfaz.
+   Sem fn e sem erros: a escala fica mudada (é o Aplicar). Devolve os erros e quem muda. */
+function cobRascSimula(fn) {
+  const r = cobRascAtivo(),
+    w = week(),
+    wi = state.selectedWeek,
+    guarda = w.employees.map((e) => e.offDays.slice()),
+    erros = [];
+  if (!r) return { erros, mud: [] };
+  const desfaz = () => w.employees.forEach((e, i) => (e.offDays = guarda[i]));
+  try {
+    Object.values(r.g).forEach((g) => {
+      const mem = cobMembros(g.post, g.ini, g.fim),
+        x = { mem, rot: cobRot(g) },
+        soma = Object.values(g.delta).reduce((t, n) => t + n, 0);
+      if (soma < 0) return erros.push(x.rot + ': você tirou ' + -soma + ' pessoa' + (soma === -1 ? '' : 's') + ' e falta escolher o dia que ganha (use + nesse dia). A folga só muda de dia.');
+      if (soma > 0) return erros.push(x.rot + ': você colocou ' + soma + ' pessoa' + (soma === 1 ? '' : 's') + ' e falta escolher o dia que perde (use − nesse dia). A folga só muda de dia.');
+      const v = {};
+      diasUteis(wi).forEach((d) => (v[d[0]] = folgaReal(mem, d[0], wi) - (g.delta[d[0]] || 0)));
+      const e1 = errosGrupo(x, v, true);
+      if (e1.length) return erros.push(...e1);
+      const P = planoGrupo(x, v, wi);
+      if (typeof P === 'string') return erros.push(P.replace(/^Erro: /, ''));
+      gravaPlano(P, wi);
+    });
+    const mud = [];
+    w.employees.forEach((e, i) => {
+      const a = guarda[i].filter((d) => !e.offDays.includes(d)),
+        b = e.offDays.filter((d) => !guarda[i].includes(d));
+      if (a.length || b.length) mud.push({ e, de: a, para: b });
+    });
+    if (fn && !erros.length) fn();
+    if (fn || erros.length) desfaz();
+    return { erros, mud };
+  } catch (err) {
+    desfaz();
+    throw err;
+  }
+}
+function cobRascAplicar() {
+  const r = cobRascAtivo();
+  if (!r) return toast('Nada para aplicar.', true);
+  if (week().travada) return toast('Semana ' + (state.selectedWeek + 1) + ' está travada 🔒: nada foi alterado nela. Para mudar, clique no cadeado da semana e destrave.');
+  const prev = cobRascSimula(() => {});
+  if (prev.erros.length) return toast('Erro: corrija antes de aplicar — ' + prev.erros[0]);
+  const sec = sector(),
+    wi = state.selectedWeek,
+    antes = errosAtuais(),
+    snap = clone(sec.weeks),
+    undo = state.undo && state.undo[state.selectedSector];
+  snapDesfazer();
+  const res = cobRascSimula();
+  if (hasPdv()) assignPdvs(week(), wi, true);
+  const novos = [...errosAtuais()].filter((t) => !antes.has(t));
+  if (res.erros.length || novos.length) {
+    sec.weeks = snap;
+    if (undo) state.undo[state.selectedSector] = undo;
+    else delete state.undo[state.selectedSector];
+    render();
+    return toast('Erro: a mudança quebraria uma regra e não foi aplicada. ' + (res.erros[0] || novos[0]));
+  }
+  cobRasc = null;
+  render();
+  atualizaDesfazer();
+  const txt = res.mud.map((m) => m.e.name + ' (folga ' + (m.de.join(', ') || '—') + ' → ' + (m.para.join(', ') || '—') + ')').join('; ');
+  toast('Cobertura aplicada na Semana ' + (wi + 1) + (txt ? ': ' + txt : '') + '. Se não gostou, use Desfazer.', true);
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest && ev.target.closest('#cobAplicar,#cobDescartar');
+  if (!t) return;
+  if (t.id === 'cobAplicar') cobRascAplicar();
+  else {
+    cobRasc = null;
+    render();
+    toast('Alterações descartadas.', true);
+  }
+});
+const DIA_CURTO = (dk) => (DAYS.find((d) => d[0] === dk) || [dk, dk])[1].replace('.', '');
+function cobRascPainel(sim) {
+  const r = cobRascAtivo();
+  if (!r) return '<p class="rasc-bar">Use <b>+</b> e <b>−</b> nas células para tirar a pessoa de um dia e colocar em outro (ex.: − na segunda e + na sexta). Nada muda até você clicar em <b>Aplicar</b>.</p>';
+  const err = sim.erros,
+    pend = Object.values(r.g)
+      .map((g) => cobRot(g) + ': ' + DAYS.filter((d) => g.delta[d[0]]).map((d) => (g.delta[d[0]] > 0 ? '+' : '−') + Math.abs(g.delta[d[0]]) + ' ' + DIA_CURTO(d[0])).join(', '))
+      .join(' · '),
+    mud = sim.mud.map((m) => '<li>' + escape(m.e.name) + ': folga de <b>' + (m.de.join(', ') || '—') + '</b> passa para <b>' + (m.para.join(', ') || '—') + '</b></li>').join('');
+  return `<div class="rasc-bar cob-rasc ${err.length ? 'tem-erro' : 'ok'}"><div class="rasc-msgs"><p><b>Rascunho:</b> ${escape(pend)}</p>${err.length ? `<ul class="rasc-erros">${err.map((x) => '<li>' + escape(x) + '</li>').join('')}</ul>` : `<p>O quadro já mostra como vai ficar (contorno azul = muda). Clique em Aplicar para gravar:</p><ul class="rasc-avisos cob-mud">${mud}</ul>`}</div><div class="rasc-acoes"><button type="button" class="button outline" id="cobDescartar">Descartar</button><button type="button" class="button" id="cobAplicar" ${err.length ? 'disabled title="Corrija os erros em vermelho primeiro"' : ''}>Aplicar alterações</button></div></div>`;
 }
 function renderOffAnalysis() {
   const el = document.getElementById('offAnalysis');
