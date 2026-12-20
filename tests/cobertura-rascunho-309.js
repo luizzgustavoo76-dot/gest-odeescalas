@@ -60,5 +60,14 @@ await A.evaluate(()=>{delete week().travada;render()});
 /* rascunho é da semana: trocar de semana não leva junto */
 await A.click(`#coverageBoardBody .oa-b[data-day="segunda"][data-ini="${alvo.ini}"][data-dl="-1"]`);await A.waitForTimeout(100);
 T('trocar de semana não leva o rascunho',await A.evaluate(()=>{state.selectedWeek=1;render();const r=!cobRascAtivo();state.selectedWeek=0;render();return r&&!!cobRascAtivo()}));
+/* "Quem pode trocar de turno" fica recolhido: não abre sozinho ao mexer na cobertura ou nas folgas */
+T('"Quem pode trocar de turno" começa recolhido',await A.evaluate(()=>!document.querySelector('.pt-box').open));
+await A.click(`#coverageBoardBody .oa-b[data-day="sexta"][data-ini="${alvo.ini}"][data-dl="-1"]`);await A.waitForTimeout(150);
+await A.evaluate(()=>{const b=document.querySelector('#offAnalysis [data-oa="dia"][data-dl="1"]');if(b)b.click()});await A.waitForTimeout(150);
+T('continua recolhido depois de mexer na cobertura e nas folgas',await A.evaluate(()=>!document.querySelector('.pt-box').open));
+await A.evaluate(()=>{const d=document.querySelector('.pt-box');d.open=true});await A.waitForTimeout(100);await A.evaluate(()=>render());
+T('se o gerente abrir, fica aberto',await A.evaluate(()=>document.querySelector('.pt-box').open));
+await A.evaluate(()=>{const d=document.querySelector('.pt-box');d.open=false});await A.waitForTimeout(100);await A.evaluate(()=>render());
+T('se fechar, fica fechado',await A.evaluate(()=>!document.querySelector('.pt-box').open));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
