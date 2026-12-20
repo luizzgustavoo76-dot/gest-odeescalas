@@ -292,8 +292,11 @@ function renderWeekSticky() {
   if (bar.confere) requestAnimationFrame(bar.confere);
 }
 function renderShifts() {
+  /* build 309: carga horária fica na primeira linha, ao lado de "Quantidade de turnos" e "Domingo com vários turnos" */
+  const ci = document.getElementById('cargaInfo');
+  if (ci) ci.innerHTML = loadInfo();
   document.getElementById('shiftsEditor').innerHTML =
-    loadInfo() +
+    (ci ? '' : loadInfo()) +
     '<div class="shifts-top">' +
     `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>(os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min)</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>(entrada + jornada + 2h de almoço)</small></label>${hasPosts() ? `<label class="check-row pp-toggle"><input type="checkbox" data-porposto="1" ${porPosto() ? 'checked' : ''} /> <b>Turnos por posto</b> <small>(cada posto com os seus horários e almoços; os turnos gerais ficam guardados e voltam ao desmarcar)</small></label>` : ''}</div>` +
     sundayCard() +

@@ -287,9 +287,12 @@ function marcaEscopos() {
 }
 const ajudaAberta = new Set();
 function resumeAjudas() {
-  const painel = document.querySelector('[data-panel="rules"]');
-  if (!painel || !painel.offsetParent) return; /* aba fechada: mede quando abrir */
-  painel.querySelectorAll('p.helper').forEach((p) => {
+  /* build 309: também o texto do "Domingo com vários turnos" (aba Turnos) */
+  const ps = [];
+  ['[data-panel="rules"] p.helper', '#domVariosPanel p.helper'].forEach((q) =>
+    document.querySelectorAll(q).forEach((p) => p.offsetParent && ps.push(p)),
+  ); /* aba fechada: mede quando abrir */
+  ps.forEach((p) => {
     const txt = p.textContent.trim();
     if (txt.length < 130) return;
     const chave = txt.slice(0, 60);
