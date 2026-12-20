@@ -1386,3 +1386,6 @@ section.operators.cad-travado #operatorsList .operator-card{background:#fafafa}
 body.need-login .topbar{visibility:hidden}
 .ask-texto{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid #cfd6e0;border-radius:8px;margin:4px 0 12px}
 @media screen{#sectorLabel{display:none!important}}
+
+/* build 308: períodos críticos na aba Regras (mesmo visual do horário de funcionamento) */
+.func-grid.per-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 84px}.per-grid .fc input[type=number]{display:block;width:100%;min-width:0;box-sizing:border-box;text-align:center;font-size:18px;font-weight:700;color:var(--navy);max-width:none!important}.per-padrao{margin-top:10px}@media(max-width:620px){.func-grid.per-grid{gap:6px 8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 64px}.per-grid .fc input{font-size:16px!important;padding:8px 4px!important}}
