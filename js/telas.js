@@ -906,9 +906,11 @@ function renderAlerts() {
     box.innerHTML = '<p class="empty-alert">Alertas de fluxo são usados somente na Frente de Caixa.</p>';
     return;
   }
-  box.innerHTML = TRAFFIC.map(([label, start, end, min]) => {
+  /* build 308: horários e mínimos vêm da aba Regras (padrão em TRAFFIC, base.js) */
+  box.innerHTML = periodosCriticos().map(([label, start, end, min]) => {
+    if (!min) return `<article class="alert-card ok"><strong>${label} · ${start}–${end}</strong><span>Sem mínimo nesta faixa.</span><small>Ajuste na aba Regras.</small></article>`;
     const days = DAYS.filter((d) => d[0] !== 'domingo' && !closedDay(d[0]) && cover(d, start, end) < min);
-    return `<article class="alert-card ${days.length ? 'critical' : 'ok'}"><strong>${label} · ${start}–${end}</strong><span>${days.length ? 'Atenção: ' + days.map((d) => d[1]).join(', ').replace(/\.?$/, '.') : 'Cobertura atende o mínimo de ' + min + '.'}</span><small>Mínimo planejado: ${min} operadoras.</small></article>`;
+    return `<article class="alert-card ${days.length ? 'critical' : 'ok'}"><strong>${label} · ${start}–${end}</strong><span>${days.length ? 'Atenção: ' + days.map((d) => d[1]).join(', ').replace(/\.?$/, '.') : 'Cobertura atende o mínimo de ' + min + '.'}</span><small>Mínimo planejado: ${min} ${min === 1 ? 'operadora' : 'operadoras'}.</small></article>`;
   }).join('');
 }
 function renderWarning() {

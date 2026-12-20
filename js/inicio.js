@@ -123,6 +123,7 @@ afterRender.push(() => {
   }
 });
 afterRender.push(renderSeguidos);
+afterRender.push(renderPeriodos);
 {
   let ag = false;
   const roda = () => {

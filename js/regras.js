@@ -355,3 +355,88 @@ document.addEventListener(
   },
   true,
 );
+
+/* ===== build 308: períodos críticos da Frente de Caixa por conta e setor (aba Regras) =====
+   Guardado em state.settings.rules[setor].periodos = [{de, ate, min}, ...], na ordem de TRAFFIC (base.js).
+   O que não foi mudado continua no padrão (TRAFFIC). */
+const horaOk = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+function periodosCriticos(s = state.selectedSector) {
+  const r = state.settings && state.settings.rules && state.settings.rules[s],
+    p = r && Array.isArray(r.periodos) ? r.periodos : [];
+  return TRAFFIC.map(([nome, de, ate, min], i) => {
+    const x = p[i] || {};
+    return [nome, horaOk(x.de) ? x.de : de, horaOk(x.ate) ? x.ate : ate, Number.isInteger(x.min) && x.min >= 0 ? x.min : min];
+  });
+}
+const periodosPadrao = (s) => periodosCriticos(s).every((x, i) => x.slice(1).join('|') === TRAFFIC[i].slice(1).join('|'));
+function renderPeriodos() {
+  const el = document.getElementById('periodosPanel');
+  if (!el) return;
+  if (!ehCaixa()) {
+    el.innerHTML = '';
+    return;
+  }
+  const ps = periodosCriticos(),
+    padrao = TRAFFIC.map(([n, de, ate, m]) => `${n} ${de}–${ate}: ${m}`).join(' · ');
+  el.innerHTML =
+    `<label>Períodos críticos · ${escape(SECTORS[state.selectedSector])}</label><div class="func-grid per-grid">${ps
+      .map(
+        ([nome, de, ate, min], i) =>
+          `<span class="fr">${nome}</span><label class="fc">Início<input type="time" data-per="${i}" data-per-f="de" value="${de}" aria-label="${nome}: início" /></label><label class="fc">Fim<input type="time" data-per="${i}" data-per-f="ate" value="${ate}" aria-label="${nome}: fim" /></label><label class="fc">Mínimo<input type="number" min="0" max="50" inputmode="numeric" data-per="${i}" data-per-f="min" value="${min}" aria-label="${nome}: mínimo de operadoras" /></label>`,
+      )
+      .join('')}</div>` +
+    `<p class="helper">Mínimo de operadoras em cada faixa, de segunda a sábado. Vale só para esta conta e aparece em “Períodos críticos”, abaixo da escala. Mínimo 0 desliga o alerta da faixa. Não muda a escala.</p>` +
+    `<p class="helper">Padrão: ${padrao}.</p>` +
+    (periodosPadrao() ? '' : '<button type="button" class="button outline per-padrao" data-per-padrao>Voltar ao padrão</button>');
+}
+document.addEventListener(
+  'change',
+  (e) => {
+    const t = e.target;
+    if (!t || !t.dataset || t.dataset.per === undefined) return;
+    e.stopImmediatePropagation();
+    const i = +t.dataset.per,
+      f = t.dataset.perF,
+      atual = periodosCriticos(),
+      [nome, de, ate] = atual[i];
+    let v = t.value;
+    if (f === 'min') {
+      v = Math.round(Number(v));
+      if (!Number.isFinite(v) || v < 0 || v > 50 || String(t.value).trim() === '') {
+        toast('Mínimo de ' + nome + ': use um número de 0 a 50.');
+        return render();
+      }
+    } else {
+      if (!horaOk(v)) {
+        toast(nome + ': horário inválido.');
+        return render();
+      }
+      const ini = f === 'de' ? v : de,
+        fim = f === 'ate' ? v : ate;
+      if (mins(fim) <= mins(ini)) {
+        toast(nome + ': o fim precisa ser depois do início (' + ini + '–' + fim + ').');
+        return render();
+      }
+    }
+    const r = regraDoSetor();
+    r.periodos = atual.map(([, a, b, m]) => ({ de: a, ate: b, min: m }));
+    r.periodos[i][f] = v;
+    render();
+  },
+  true,
+);
+document.addEventListener('click', (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  if (t.closest('[data-per-padrao]')) {
+    delete regraDoSetor().periodos;
+    render();
+    toast('Períodos críticos de volta ao padrão.', true);
+  } else if (t.closest('[data-ir-periodos]')) {
+    const tg = document.getElementById('toggleSettings');
+    if (tg && tg.getAttribute('aria-expanded') === 'false') tg.click();
+    activateTab('rules');
+    const el = document.getElementById('periodosPanel');
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }
+});
