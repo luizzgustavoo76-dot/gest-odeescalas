@@ -1410,3 +1410,12 @@ body.need-login .topbar{visibility:hidden}
 #coverageBoard td.cov-draft{outline:2px dashed #1d4ed8;outline-offset:-3px}
 .cov-era{display:block;font-size:11px;font-weight:normal;color:#1d4ed8}
 .cob-mud{color:inherit}
+
+/* build 311: impressão da tela Hoje — só a lista do dia, em A4 em pé, sem botões */
+@media print{body.imprimindo-hoje>*:not(#hojeOv){display:none!important}body.imprimindo-hoje{background:#fff!important}
+body.imprimindo-hoje #hojeOv{position:static;inset:auto;background:none;padding:0;overflow:visible;display:block}
+body.imprimindo-hoje .hj-box{max-width:none;width:auto;box-shadow:none;padding:0;gap:6px;border-radius:0}
+body.imprimindo-hoje .hj-top-bt,body.imprimindo-hoje .hj-bts,body.imprimindo-hoje .hj-auto{display:none!important}
+body.imprimindo-hoje .hj-box h2{font-size:17px}body.imprimindo-hoje .hj-box header small{font-size:12px}body.imprimindo-hoje .hj-set{break-inside:avoid;page-break-inside:avoid;padding:6px 9px}
+body.imprimindo-hoje .hj-t{font-size:12.5px}body.imprimindo-hoje .hj-l,body.imprimindo-hoje .hj-pe{font-size:12px}body.imprimindo-hoje .hj-pe{margin-top:3px}
+body.imprimindo-hoje #hojeOv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
