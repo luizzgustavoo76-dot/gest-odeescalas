@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 308 (dez/2026)
+## Builds 296 a 309 (dez/2026)
 
+- **Build 309:** aba Turnos mais compacta, sem espaço sobrando: na primeira linha ficam a carga horária (primeiro), a quantidade de turnos e o "Domingo com vários turnos" (texto longo resumido, com "Saiba mais"); na segunda, os cálculos automáticos ao lado do cartão Domingo, que agora tem tipo, entrada e saída na mesma linha. No celular continua um cartão embaixo do outro, com as explicações dos cálculos embaixo de cada opção. Corrigida a dica do domingo "Dia todo", que mostrava texto de código no lugar da carga (8h24). Não mexe na escala.
 - **Build 308:** períodos críticos da Frente de Caixa (Manhã, Almoço, Tarde e Fechamento) agora são de cada conta: na aba Regras dá para mudar o início, o fim e o mínimo de operadoras de cada faixa (mínimo 0 desliga o alerta da faixa). Sem mudança, continua o padrão de antes (3, 4, 6 e 6). O quadro "Períodos críticos" ganhou o botão "Ajustar períodos", que abre a aba Regras. Não mexe na escala.
 - **Build 307:** a parte de CLT agora diz "erros de lei" e avisa quantos erros de montagem ainda existem, com botão para ver (antes o topo mostrava "1 erro" e a CLT "Sem erros"); os três botões de desfazer viraram um só ("↶ Desfazer" com ▾ que lista as últimas mudanças com horário, refazer e voltar o setor antes do último Gerar/Completar/Copiar/Importar); textos explicativos longos ficam atrás de um "?" no título; cabeçalho "Limite c/ extras" virou "Saída máx." (explicação ao passar o mouse); domingo vazio mostra uma linha em vez de tabela; login com fundo próprio, sem o app aparecendo atrás; nome de posto novo na conferência do ponto é pedido numa janela do app; saíram "Configuração individual" e "Painel gerencial".
 - **Build 306:** botões de folga com data da prévia voltam ao tamanho de letra de antes do build 302 (Luiz preferiu como era).
