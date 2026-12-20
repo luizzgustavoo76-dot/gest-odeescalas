@@ -57,6 +57,10 @@ await A.click('.rel-nome:has-text("Ana Pereira")');
 T('dias da Ana: falta',await A.evaluate(()=>[...document.querySelectorAll('.rel-det')].some(r=>/Sem nenhuma batida/.test(r.innerText)&&/dom|seg 14\/12/.test(r.innerText))));
 T('Joana: 30 min de hora extra e 1 dia de atestado',R.Joana&&R.Joana.e===30&&R.Joana.at===1,JSON.stringify(R.Joana));
 T('Ana: 1 falta',R.Ana&&R.Ana.f===1,JSON.stringify(R.Ana));
+/* build 311: copiar os alertas de um funcionário só */
+await A.click('[data-rel-copia-p]:has-text("Joana")');await A.waitForTimeout(200);
+const cj=await A.evaluate(()=>window.__ultimaCopia||'');
+T('copiar alertas de uma pessoa só',/^\*Joana[^\n]*dezembro de 2026/.test(cj)&&/Saldo do mês/.test(cj)&&/\*qua 16\/12\*/.test(cj)&&/Hora extra de 0h30/.test(cj)&&!/Ana Pereira/.test(cj),cj);
 await A.click('[data-rel-copia="frente-caixa"]');await A.waitForTimeout(200);
 const cp=await A.evaluate(()=>window.__ultimaCopia||'');
 T('copiar por setor',/Relatório do mês · Frente de Caixa · dezembro de 2026/.test(cp)&&/Ana Pereira: 1 falta\(s\) \(14\/12\)/.test(cp),cp);

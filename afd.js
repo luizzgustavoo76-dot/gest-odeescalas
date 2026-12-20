@@ -728,14 +728,7 @@
         g = p.setor;
         t += '\n*' + g + '*\n';
       }
-      const it = [];
-      if (p.faltas.size) it.push(p.faltas.size + ' falta(s) (' + [...p.faltas].sort().map(brD).join(', ') + ')');
-      if (p.atestado.size) it.push(p.atestado.size + ' dia(s) de atestado');
-      if (p.ferias.size) it.push(p.ferias.size + ' dia(s) de férias');
-      if (p.outro.size) it.push(p.outro.size + ' dia(s) de afastamento');
-      if (p.atrasos) it.push(p.atrasos + ' atraso(s) (' + dur(p.atrasoMin) + ')');
-      if (p.extra) it.push('hora extra ' + dur(p.extra));
-      if (p.menos) it.push('horas a menos ' + dur(p.menos));
+      const it = itensPessoa(p);
       t += '• ' + p.nome + ': ' + (it.length ? it.join('; ') : 'sem ocorrências') + ' · saldo ' + (p.saldo >= 0 ? '+' : '') + dur(p.saldo) + '\n';
     });
     return t.trim();
@@ -795,11 +788,44 @@
     const n = (x) => x || vazio;
     return `<tr class="rel-total"><td>${esc(rotulo)}</td>${todos ? '<td></td>' : ''}<td>${saldoHtml(t.saldo)}</td><td></td><td>${n(t.faltas)}</td><td>${n(t.atestado)}</td><td>${n(t.ferias)}</td><td>${t.atrasos ? t.atrasos + ' <small>(' + dur(t.atrasoMin) + ')</small>' : vazio}</td><td>${t.extra ? '<b class="afd-mais">' + dur(t.extra) + '</b>' : vazio}</td><td>${t.menos ? '<b class="afd-menos">' + dur(t.menos) + '</b>' : vazio}</td></tr>`;
   }
+  /* build 311: itens do resumo de uma pessoa (mesmos do texto para o encarregado) */
+  function itensPessoa(p) {
+    const it = [];
+    if (p.faltas.size) it.push(p.faltas.size + ' falta(s) (' + [...p.faltas].sort().map(brD).join(', ') + ')');
+    if (p.atestado.size) it.push(p.atestado.size + ' dia(s) de atestado');
+    if (p.ferias.size) it.push(p.ferias.size + ' dia(s) de férias');
+    if (p.outro && p.outro.size) it.push(p.outro.size + ' dia(s) de afastamento');
+    if (p.atrasos) it.push(p.atrasos + ' atraso(s) (' + dur(p.atrasoMin) + ')');
+    if (p.extra) it.push('hora extra ' + dur(p.extra));
+    if (p.menos) it.push('horas a menos ' + dur(p.menos));
+    return it;
+  }
+  /* build 311: os alertas de uma pessoa só, dia a dia, para colar no WhatsApp */
+  function textoPessoa(p, mes) {
+    const sal = (x) => (x > 0 ? '+' : '') + dur(x);
+    let t = '*' + p.nome + '*' + (p.setor ? ' · ' + p.setor : '') + ' · ' + nomeMes(mes) + '\n';
+    const it = itensPessoa(p);
+    t += 'Saldo do mês: ' + sal(p.saldo) + (it.length ? ' · ' + it.join('; ') : '') + '\n';
+    Object.values(p.det)
+      .sort((a, b) => (a.d < b.d ? -1 : 1))
+      .forEach((x) => {
+        t += '\n*' + DSEM[new Date(x.d + 'T12:00:00').getDay()] + ' ' + brD(x.d) + '*';
+        if (x.prev) t += ' · Escala: ' + x.prev;
+        if (x.bat) t += ' · Batidas: ' + x.bat.map(hh).join(' ');
+        if (typeof x.saldo === 'number') t += ' · Saldo do dia: ' + sal(x.saldo);
+        t += '\n';
+        if (x.aus) t += '• ' + x.aus + ' (lançado na escala)\n';
+        x.alertas.forEach((a) => (t += '• ' + a[1] + (a[2] === 'esquecido' ? ' ⚠ provável ponto esquecido, confira' : '') + '\n'));
+        if (!x.alertas.length && x.saldo > TOL) t += '• Hora extra de ' + dur(x.saldo) + '\n';
+      });
+    return t.trim();
+  }
   /* os dias com algum problema (ou ausência lançada) daquela pessoa no mês */
-  function diasHtml(p) {
+  function diasHtml(p, id) {
     const ds = Object.values(p.det).sort((a, b) => (a.d < b.d ? -1 : 1));
     if (!ds.length) return '<p class="rel-ok">Nenhum dia com problema neste mês. ✅</p>';
     return (
+      `<div class="rel-copia-p"><button type="button" class="button outline" data-rel-copia-p="${esc(id)}">📋 Copiar alertas de ${esc(p.nome.split(' ')[0])}</button></div>` +
       '<div class="rel-dias">' +
       ds
         .map((x) => {
@@ -836,7 +862,7 @@
             aberto = relAbertos.has(id);
           return (
             `<tr class="${p.faltas.size ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}${aberto ? ' rel-aberto' : ''}"><td><button type="button" class="rel-nome" data-rel-abre="${esc(id)}" aria-expanded="${aberto}"><span class="rel-tri">${aberto ? '▾' : '▸'}</span> ${esc(p.nome)}</button></td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${saldoHtml(p.saldo)}</td><td>${n(p.dias)}</td><td title="${[...p.faltas].sort().map(brD).join(', ')}">${n(p.faltas.size)}</td><td>${n(p.atestado.size)}</td><td>${n(p.ferias.size)}</td><td${p.atrasosGrandes ? ' class="rel-esq-td" title="Tem atraso de 2h ou mais num dia: provável ponto esquecido. Clique no nome para ver o dia."' : ''}>${p.atrasos ? p.atrasos + ' <small>(' + dur(p.atrasoMin) + ')</small>' + (p.atrasosGrandes ? ' <b class="rel-esq">⚠</b>' : '') : vazio}</td><td>${p.extra ? '<b class="afd-mais">' + dur(p.extra) + '</b>' : vazio}</td><td>${p.menos ? '<b class="afd-menos">' + dur(p.menos) + '</b>' : vazio}</td></tr>` +
-            (aberto ? `<tr class="rel-det"><td colspan="${nc}">${diasHtml(p)}</td></tr>` : '')
+            (aberto ? `<tr class="rel-det"><td colspan="${nc}">${diasHtml(p, id)}</td></tr>` : '')
           );
         })
         .join('') || `<tr><td colspan="${nc}">Nada neste mês ainda. Use "Conferir ponto" com o arquivo do relógio para os dias entrarem aqui.</td></tr>`;
@@ -883,6 +909,12 @@
         const c = cols.find((x) => x.k === th.dataset.ord);
         relOrdem = relOrdem && relOrdem.k === c.k ? { k: c.k, dir: -relOrdem.dir } : { k: c.k, dir: c.txt ? 1 : -1 };
         return pintaRel(o, R, cols);
+      }
+      const cp = ev.target.closest('[data-rel-copia-p]');
+      if (cp) {
+        const p = R.lista.find((x) => x.k + '|' + x.nome === cp.dataset.relCopiaP);
+        if (p) copia(textoPessoa(p, R.mes), p.nome);
+        return;
       }
       const bt = ev.target.closest('[data-rel-abre]');
       if (bt) {
@@ -942,7 +974,7 @@
     f.srcdoc = html;
     setTimeout(() => f.remove(), 60000);
   }
-  window.afdRelatorio = { relatorio, abreRelatorio, textoRelatorio, csvRelatorio, guardaConferencia };
+  window.afdRelatorio = { relatorio, abreRelatorio, textoRelatorio, textoPessoa, csvRelatorio, guardaConferencia };
   document.addEventListener('click', (ev) => ev.target.closest && ev.target.closest('#relMesBtn') && abreRelatorio());
   document.addEventListener('change', async (ev) => {
     const t = ev.target;

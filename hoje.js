@@ -131,9 +131,10 @@
     else corpo = setores().map((k) => bloco(k, pos, agoraMin)).join('') || '<p class="hist-vazio">Nenhum setor com escala.</p>';
     const o = document.createElement('div');
     o.id = 'hojeOv';
-    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small>${pos ? '<span class="hj-leg"><i class="hj-dot loja"></i>na loja <i class="hj-dot alm"></i>no almoço <i class="hj-dot antes"></i>fora do horário</span>' : ''}</div><div class="hj-top-bt"><label class="button outline hj-ponto">Conferir ponto…<input type="file" accept=".txt,.afd,text/plain" hidden id="hjAfd"></label><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
+    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small>${pos ? '<span class="hj-leg"><i class="hj-dot loja"></i>na loja <i class="hj-dot alm"></i>no almoço <i class="hj-dot antes"></i>fora do horário</span>' : ''}</div><div class="hj-top-bt"><button type="button" class="button outline" id="hojeImprimir">🖨️ Imprimir</button><label class="button outline hj-ponto">Conferir ponto…<input type="file" accept=".txt,.afd,text/plain" hidden id="hjAfd"></label><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
     document.body.appendChild(o);
     o.querySelector('#hojeFechar').onclick = fecha;
+    o.querySelector('#hojeImprimir').onclick = imprime;
     o.addEventListener('click', (e) => {
       if (e.target === o) return fecha();
       const a = e.target.closest('[data-hj-abre]'),
@@ -167,6 +168,27 @@
     };
     ls.set(VISTO, agoraIso());
   }
+  /* build 311: imprime só a tela Hoje (folha A4 em pé, sem botões). O resto do app some só durante a impressão. */
+  function imprime() {
+    const st = document.createElement('style');
+    st.id = 'hjPrintPage';
+    st.textContent = '@page{size:A4 portrait;margin:9mm}';
+    document.head.appendChild(st);
+    document.body.classList.add('imprimindo-hoje');
+    const fim = () => {
+      document.body.classList.remove('imprimindo-hoje');
+      st.remove();
+      window.removeEventListener('afterprint', fim);
+    };
+    window.addEventListener('afterprint', fim);
+    try {
+      window.print();
+    } finally {
+      /* alguns navegadores não avisam o afterprint; o print() já terminou aqui */
+      setTimeout(fim, 500);
+    }
+  }
+  window.imprimeHoje = imprime;
   function fecha() {
     const o = document.getElementById('hojeOv');
     if (o) o.remove();
