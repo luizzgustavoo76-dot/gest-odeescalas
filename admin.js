@@ -240,6 +240,7 @@
     const box=ov.querySelector('#admConteudo');aviso('');
     if(aba==='resumo')box.innerHTML=resumo();
     else if(aba==='usuarios'){box.innerHTML=usuarios();ligaUsuarios();desenhaLista()}
+    else if(aba==='turnos'){const o=ov;window.turnosLojas.mostra(box,ctx.sb,lista,()=>ov===o&&aba==='turnos')} /* build 312: turnos-lojas.js */
     else if(aba==='atividade')atividade();
     else if(aba==='backup')backup();
     else historico();
@@ -313,7 +314,7 @@
   function monta(){
     ov=document.createElement('div');ov.id='adminOverlay';
     ov.innerHTML=`<div class="adm-box"><header class="adm-head"><div><h2>Painel ADM</h2><small id="admTotal"></small></div><button type="button" class="button outline" id="admFechar">Fechar</button></header>
-      <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
+      <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="turnos">Todos os turnos</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
       <p id="admMsg" class="adm-msg" hidden></p>
       <div id="admConteudo"><p class="adm-vazio">Carregando…</p></div>
       <p class="adm-ajuda">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
