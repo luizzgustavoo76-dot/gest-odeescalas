@@ -1420,3 +1420,32 @@ body.imprimindo-hoje .hj-box h2{font-size:17px}body.imprimindo-hoje .hj-box head
 body.imprimindo-hoje .hj-t{font-size:12.5px}body.imprimindo-hoje .hj-l,body.imprimindo-hoje .hj-pe{font-size:12px}body.imprimindo-hoje .hj-pe{margin-top:3px}
 body.imprimindo-hoje #hojeOv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .rel-copia-p{margin:2px 0 6px}.rel-copia-p .button{padding:5px 10px;min-height:0;font-size:13px}
+/* build 312: Painel ADM → Todos os turnos */
+#admConteudo,.adm-box{min-width:0}.adm-box>*{min-width:0;max-width:100%}.tl{display:flex;flex-direction:column;gap:12px;min-width:0}.tl>*{min-width:0}.tl-print{display:none}.tl-sub{margin:0;font-weight:700;color:var(--navy)}
+.tl .adm-filtros{align-items:center}.tl .adm-filtros .button{margin-left:auto}
+.tl-contas{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--wash)}.tl-contas summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--navy)}
+.tl-contas>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin:10px 0}.tl-contas .adm-chk{align-items:flex-start}.tl-contas small{color:var(--red)}
+.tl-rola{overflow-x:auto}.tl-quadro{width:100%;border-collapse:collapse;font-size:13px}.tl-quadro th,.tl-quadro td{border-bottom:1px solid var(--line);padding:6px;text-align:center}
+.tl-quadro thead th{font-size:11px;text-transform:uppercase;color:var(--muted)}.tl-quadro th:first-child{text-align:left}.tl-quadro small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.tl-quadro button{border:0;background:none;font:inherit;color:var(--navy);cursor:pointer;padding:4px 6px;border-radius:8px;white-space:nowrap}.tl-quadro button:hover{background:#e8eef7}
+.tl-loja{border:1px solid var(--line);border-radius:12px;background:#fff}.tl-loja>summary{cursor:pointer;padding:12px 14px;display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.tl-loja>summary::before{content:"▸";color:var(--muted)}.tl-loja[open]>summary::before{content:"▾"}
+.tl-loja>summary b{font-size:16px;color:var(--navy)}.tl-loja>summary small{color:var(--muted);font-size:13px}.tl-corpo{padding:0 14px 14px;display:flex;flex-direction:column;gap:16px}.tl-abrir{align-self:flex-start}
+.tl-setor{scroll-margin-top:12px}.tl-setor h4{margin:0 0 4px;font-size:15px;color:var(--red)}.tl-setor h4 small{font-weight:400;font-size:13px;color:var(--muted)}
+.tl-tab{width:100%;border-collapse:collapse;font-size:13px}.tl-tab th{font-size:11px;text-transform:uppercase;color:var(--muted);text-align:center;padding:5px 6px;border-bottom:1px solid #cfd5de}.tl-tab th:first-child,.tl-tab th:nth-child(6){text-align:left}
+.tl-tab td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top;text-align:center;white-space:nowrap}.tl-tab .tl-n{text-align:left}.tl-n small{display:block;color:var(--muted);font-size:12px}
+.tl-tab .tl-q{text-align:left;white-space:normal;width:60%;line-height:1.45}.tl-q p{margin:0}.tl-z{color:var(--muted)}.tl-pe{margin:6px 0 0;font-size:13px;line-height:1.45}
+@media screen and (max-width:640px){.tl .adm-filtros select,.tl .adm-filtros .button{width:100%;margin:0}
+.tl-tab,.tl-tab tbody{display:block}.tl-tab thead{display:none}.tl-tab tr{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 8px;padding:9px 0;border-bottom:1px solid var(--line)}.tl-tab td{border:0;padding:0;text-align:left}
+.tl-tab .tl-n,.tl-tab .tl-q{grid-column:1/-1;width:auto}.tl-n small{display:inline;margin-left:6px}.tl-tab td[data-r]::before{content:attr(data-r);display:block;font-size:11px;color:var(--muted)}}
+@media print{body.imprimindo-turnos>*:not(#adminOverlay){display:none!important}body.imprimindo-turnos{background:#fff!important;overflow:visible!important}
+body.imprimindo-turnos #adminOverlay{position:static;display:block;background:none;padding:0;overflow:visible}body.imprimindo-turnos .adm-box{display:block;max-width:none;box-shadow:none;padding:0;border-radius:0}
+body.imprimindo-turnos .adm-box>*:not(#admConteudo),body.imprimindo-turnos .tl .adm-filtros,body.imprimindo-turnos .tl-contas,body.imprimindo-turnos .tl-abrir{display:none!important}
+body.imprimindo-turnos #admConteudo,body.imprimindo-turnos .tl,body.imprimindo-turnos .tl-corpo,body.imprimindo-turnos .tl-print{display:block}body.imprimindo-turnos .tl-print h2{margin:0 0 4px;font-size:22px;color:var(--navy)}
+body.imprimindo-turnos .tl-rola{overflow:visible;margin:10px 0}body.imprimindo-turnos .tl-quadro{font-size:11px}body.imprimindo-turnos .tl-quadro small{font-size:10px}body.imprimindo-turnos .tl-quadro button{padding:0}
+body.imprimindo-turnos .tl-loja{border:0;break-before:page;page-break-before:always}body.imprimindo-turnos .tl-loja>summary{padding:0 0 6px;border-bottom:2px solid var(--red);margin-bottom:8px}body.imprimindo-turnos .tl-loja>summary::before{content:none}
+body.imprimindo-turnos .tl-corpo{padding:0}body.imprimindo-turnos .tl-setor{margin-bottom:14px}body.imprimindo-turnos .tl-setor h4{break-after:avoid;page-break-after:avoid}body.imprimindo-turnos .tl-tab{font-size:12px}body.imprimindo-turnos .tl-tab thead{display:table-header-group}
+body.imprimindo-turnos .tl-tab tr,body.imprimindo-turnos .tl-pe{break-inside:avoid;page-break-inside:avoid}body.imprimindo-turnos .tl-tab td{padding:5px 6px}body.imprimindo-turnos .tl-pe{font-size:12px}
+body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.tl .adm-filtros input[type=checkbox]{flex:none;min-width:0}.tl .tl-tab{min-width:0}
+.tl .tl-quadro tbody th{font-size:14px;text-transform:none;letter-spacing:0;color:var(--navy)}body.imprimindo-turnos .tl .tl-quadro tbody th{font-size:12px}
+@media print{body.imprimindo-turnos .tl-corpo>.tl-pe{margin:0 0 10px}}
