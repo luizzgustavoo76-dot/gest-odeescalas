@@ -1449,6 +1449,9 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 .tl .adm-filtros input[type=checkbox]{flex:none;min-width:0}.tl .tl-tab{min-width:0}
 .tl .tl-quadro tbody th{font-size:14px;text-transform:none;letter-spacing:0;color:var(--navy)}body.imprimindo-turnos .tl .tl-quadro tbody th{font-size:12px}
 @media print{body.imprimindo-turnos .tl-corpo>.tl-pe{margin:0 0 10px}}
+/* build 315: janela da escala individual e lista de ciência */
+.fic-op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer}.fic-op input{width:18px;height:18px;margin:1px 0 0;flex:none}.fic-op small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px}
+.fic-quem{display:block;margin:12px 0 16px;font-weight:700;font-size:13px}.fic-quem select{display:block;width:100%;margin-top:4px;min-height:40px;padding:0 10px;border:1px solid #b8c3d4;border-radius:8px;background:#fff;font-size:14px}
 /* build 314: conferência do ponto no formato do Metas da Loja */
 .pt-box{max-width:1240px}.pt-top-bt,.pt-lado{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pt-top-bt .button,.pt-f2 .button{padding:6px 12px;min-height:36px;font-size:13px}.pt-lado{justify-content:flex-end;flex:none;max-width:45%}
 .pt-f2{margin-top:0}.pt-f2 #ptBusca{flex:1 1 220px;max-width:360px}.pt-box input[type=search],.pt-box input[type=time],.pt-cor-box input[type=time],.pt-cor-box select{font:inherit;border:1px solid #cfd6e0;border-radius:8px;padding:7px 10px;min-height:36px}

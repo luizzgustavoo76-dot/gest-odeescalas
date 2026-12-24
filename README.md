@@ -43,6 +43,7 @@ Valem para qualquer mudança no código:
 | `js/dia.js` | Escala do dia. |
 | `js/telas.js` | Desenho das telas (`render`) e painéis. |
 | `js/impressao.js` | Impressão e texto do WhatsApp. |
+| `js/fichas.js` | Escala individual do ciclo e lista de ciência (impressão). |
 | `js/eventos.js` | Cliques e mudanças nos campos. |
 | `js/inicio.js` | Início do app (roda por último). |
 | `afd.js` | Lê o ponto (arquivo AFD do relógio), compara com a escala e faz o relatório do mês. |
