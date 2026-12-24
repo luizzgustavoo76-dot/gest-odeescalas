@@ -8,7 +8,8 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2000);
 const N=['Ana Paula Ribeiro','Beatriz Souza','Camila Ferreira','Daiane Lopes','Elisângela Martins','Fernanda Alves','Gabriela Nunes','Helena Castro','Isabela Rocha','Juliana Prado'];
-await A.evaluate(N=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';
+/* sem a pergunta de volta de férias/atestado: ela abre 400 ms depois do render e cobriria o botão */
+await A.evaluate(N=>{window.SEM_POPUP_RETORNO=true;document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';
  for(let i=0;i<4;i++){state.selectedWeek=i;setActive(N.length)}
  const D=['segunda','terça','quarta','quinta','sexta'];
  sector().weeks.forEach((w,wi)=>w.employees.forEach((e,j)=>{e.name=N[j];e.sundayWork=(j+wi)%2===0;e.offDays=[D[(j+wi)%5],D[(j+wi+1)%5]]}));
@@ -40,8 +41,7 @@ T('não muda a escala nem a semana aberta',await A.evaluate(()=>state.selectedWe
 /* janela: com erro na escala não abre; sem erro abre e imprime */
 await A.evaluate(()=>{window.__ep=errosPorSemana;errosPorSemana=()=>[[],[{t:'x'}],[],[]];document.getElementById('fichasButton').click()});
 T('com erro na escala não imprime e mostra a semana',await A.evaluate(()=>!document.getElementById('fichasOv')&&state.selectedWeek===1));
-/* tira o aviso de volta de férias/atestado do próprio app, que fica por cima */
-await A.evaluate(()=>{errosPorSemana=()=>[[],[],[],[]];document.querySelectorAll('.ask-overlay').forEach(o=>o.remove())});
+await A.evaluate(()=>{errosPorSemana=()=>[[],[],[],[]]});
 await A.click('#fichasButton');
 T('abre a janela com as duas marcadas e todos',await A.evaluate(()=>ficFichas.checked&&ficCiencia.checked&&ficQuem.value===''&&ficQuem.options.length===10));
 if(process.env.TELA)await A.screenshot({path:process.env.TELA});
