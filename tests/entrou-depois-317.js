@@ -20,13 +20,13 @@ const d=await est();T('sai só ela e nada muda nos outros',JSON.stringify(d)===J
 /* adicionar pelo arquivo do ponto */
 const pad=(s,n)=>String(s).padEnd(n,' '),P=i=>String(i).padStart(12,'0');let n=0;const L=[pad(('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('MERCADO TESTE LTDA',150),220)+'241220261703'];
 ['ANA RIBEIRO','RITA MELO','OLGA DIAS'].forEach((x,i)=>{L.push(String(++n).padStart(9,'0')+'5'+'22122026'+'0800'+'I'+P(i+1)+pad(x,52));['0700','1200','1400','1724'].forEach(h=>L.push(String(++n).padStart(9,'0')+'3'+'23122026'+h+P(i+1)))});
-fs.writeFileSync('/tmp/afd-317.txt',L.join('\r\n')+'\r\n');
-await A.setInputFiles('#xlsxFile','/tmp/afd-317.txt');await A.waitForSelector('#nmOk');const ofer=await A.locator('[data-nm-add="OLGA DIAS"]').count();await A.check('[data-nm-add="RITA MELO"]');await A.click('#nmOk');await A.waitForTimeout(500);
+fs.writeFileSync('/tmp/afd-317b.txt',L.join('\r\n')+'\r\n');
+await A.setInputFiles('#xlsxFile','/tmp/afd-317b.txt');await A.waitForSelector('#nmOk');const ofer=await A.locator('[data-nm-add="OLGA DIAS"]').count();await A.check('[data-nm-add="RITA MELO"]');await A.click('#nmOk');await A.waitForTimeout(500);
 const c=await A.locator('.ask-overlay [data-a="0"]');if(await c.count())await c.click();await A.waitForTimeout(300);
 const f=await est();T('entrou pelo ponto só na semana aberta, sem mudar a folga dos outros',f[3].some(x=>/^Rita Melo/.test(x))&&JSON.stringify(f.map(x=>x.filter(y=>!/^Rita/.test(y))))===JSON.stringify(d),f[3].join(' | '));
 T('quem já está na escala não é oferecida de novo (Olga)',ofer===0);
 await A.evaluate(()=>{sector().weeks[2].employees.push(JSON.parse(JSON.stringify(sector().weeks[3].employees[3])),JSON.parse(JSON.stringify(sector().weeks[3].employees[4])));sector().weeks[2].activeCount=5});const g=await est();
-await A.evaluate(()=>pontoPainel.abre());await A.setInputFiles('#afdFile','/tmp/afd-317.txt');await A.waitForTimeout(700);const cf=await A.evaluate(()=>{const S=pontoPainel.estado,X=S._ptCache.A;return Object.values(X.nomes).join()+'|'+X.semPar.map(e=>e.nome)});
+await A.evaluate(()=>pontoPainel.abre());await A.setInputFiles('#afdFile','/tmp/afd-317b.txt');await A.waitForTimeout(700);const cf=await A.evaluate(()=>{const S=pontoPainel.estado,X=S._ptCache.A;return Object.values(X.nomes).join()+'|'+X.semPar.map(e=>e.nome)});
 T('conferência reconhece quem entrou depois da Semana 1',/Olga Dias/.test(cf)&&!/OLGA DIAS/.test(cf),cf);
 T('abrir a conferência não muda a escala',JSON.stringify(await est())===JSON.stringify(g));
 T('sem erros de página',!errs.length,errs.join('; '));

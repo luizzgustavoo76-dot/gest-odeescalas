@@ -63,24 +63,29 @@ function carregarPonto(dia, ini0){
   const ini=ini0||ptAddDia(dia,-10);
   const A={ nomes:{}, apr:{}, bat:{}, man:{}, rem:{}, just:{}, esc:{}, setor:{}, maxDia:'', semPar:[], naEscala:0 };
   const poe=(o,p,d,v)=>{ (o[p]=o[p]||{})[d]=v; };
-  const junta=(o,pre,nomeDe,vale=()=>true)=>{ if(!o) return;
+  /* build 319: a mesma pessoa conta uma vez só, mesmo com o nome guardado de outro jeito em dias antigos (maiúsculas, "Da", espaço a mais)
+     ou em dois setores: a chave é o nome e o setor que estão na escala do dia; todas as batidas dela são somadas ali */
+  const dono={}, chave=(k,n)=>{ const x=ptNorm(n); return dono[x]=dono[x]||k+'|'+n; };
+  window.afdConferir.escalaDoDia(dia).forEach(e=>chave(e.k,e.nome));
+  for(const k of setores()) for(const r of (state.roster?.[k]||[])) if(r&&r.name) chave(k,r.name);
+  const soma={}; // pessoa → dia → batidas do relógio, lançadas e tiradas
+  const junta=(o,chaveDe,nomeDe)=>{ if(!o) return;
     const dias=new Set([...Object.keys(o.ponto||{}), ...Object.keys(o.pontoAj||{})]);
     for(const d of dias){ if(d<ini || d>dia) continue; const P=o.ponto?.[d]||{}, J=o.pontoAj?.[d]||{};
-      for(const n of new Set([...Object.keys(P), ...Object.keys(J)])){ if(!vale(n)) continue; const p=pre+n, mais=J[n]?.mais||{}, menos=J[n]?.menos||{};
-        const v=[...new Set([...(P[n]||[]).filter(h=>!(h in menos)), ...Object.keys(mais).map(Number)])].sort((a,b)=>a-b);
-        A.nomes[p]=nomeDe(n);
-        if(v.length){ poe(A.bat,p,d,v); if(d>A.maxDia) A.maxDia=d; }
-        if(Object.keys(mais).length) poe(A.man,p,d,Object.fromEntries(Object.entries(mais).map(([h,m])=>[h,{motivo:m}])));
-        if(Object.keys(menos).length) poe(A.rem,p,d,Object.fromEntries(Object.keys(menos).map(h=>[h,{motivo:'batida errada'}]))); } }
-    for(const d in (o.pontoJust||{})) if(d>=ini && d<=dia) for(const n in o.pontoJust[d])if(vale(n)){ poe(A.just,pre+n,d,{j:o.pontoJust[d][n]}); A.nomes[pre+n]=nomeDe(n); } };
-  /* a mesma pessoa em dois setores conta uma vez só (fica no primeiro) */
-  const dono={}, chave=(k,n)=>{ const x=ptNorm(n); return dono[x]=dono[x]||k+'|'+n; };
+      for(const n of new Set([...Object.keys(P), ...Object.keys(J)])){ const p=chaveDe(n), x=(soma[p]=soma[p]||{}), y=(x[d]=x[d]||{bat:[],mais:{},menos:{}});
+        A.nomes[p]=nomeDe(n,p); y.bat.push(...(P[n]||[])); Object.assign(y.mais,J[n]?.mais); Object.assign(y.menos,J[n]?.menos); } }
+    for(const d in (o.pontoJust||{})) if(d>=ini && d<=dia) for(const n in o.pontoJust[d]){ const p=chaveDe(n); poe(A.just,p,d,{j:o.pontoJust[d][n]}); A.nomes[p]=nomeDe(n,p); } };
   const comPonto=new Set(); // quem o relógio conhece: sem isso, nome não ligado viraria falta todo dia
   for(const k of setores()){ const o=state.sectors[k]; 
     for(const d in (o.ponto||{})) for(const n in o.ponto[d]) if(o.ponto[d][n].length) comPonto.add(chave(k,n));
     for(const d in (o.pontoAj||{})) for(const n in o.pontoAj[d]) comPonto.add(chave(k,n));
-    junta(o, k+'|', n=>n, n=>chave(k,n)===k+'|'+n); }
-  const f=foraDaEscala(); if(f){ junta(f, 'fora|', n=>f.nomes?.[n]||`PIS ${n}`); for(const p in (f.apr||{})) A.apr['fora|'+p]=true; }
+    junta(o, n=>chave(k,n), (n,p)=>p.slice(p.indexOf('|')+1)); }
+  const f=foraDaEscala(); if(f){ junta(f, n=>'fora|'+n, n=>f.nomes?.[n]||`PIS ${n}`); for(const p in (f.apr||{})) A.apr['fora|'+p]=true; }
+  for(const p in soma) for(const d in soma[p]){ const {bat,mais,menos}=soma[p][d];
+    const v=[...new Set([...bat.filter(h=>!(h in menos)), ...Object.keys(mais).map(Number)])].sort((a,b)=>a-b);
+    if(v.length){ poe(A.bat,p,d,v); if(d>A.maxDia) A.maxDia=d; }
+    if(Object.keys(mais).length) poe(A.man,p,d,Object.fromEntries(Object.entries(mais).map(([h,m])=>[h,{motivo:m}])));
+    if(Object.keys(menos).length) poe(A.rem,p,d,Object.fromEntries(Object.keys(menos).map(h=>[h,{motivo:'batida errada'}]))); }
   /* escala do app: folga, domingo, férias e horário de cada dia */
   for(let d=ini; d<=dia; d=ptAddDia(d,1)) { const fech={}; for(const e of window.afdConferir.escalaDoDia(d)){ const p=chave(e.k,e.nome);
     if(!comPonto.has(p)) continue;
