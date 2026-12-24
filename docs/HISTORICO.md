@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 319 (dez/2026)
+## Builds 296 a 320 (dez/2026)
 
+- **Build 320:** na conferência de ponto, os alertas, a tabela de batidas e a lista "quem estoura até" têm botões de ordem (mais ou menos perigoso primeiro) e de tipo (6h sem pausa, hora extra, almoço, falta, perda de horas, CLT). Os alertas já abrem do mais perigoso para o menos. A folha impressa de quem estoura sai sempre completa.
 - **Build 319:** na conferência de ponto, quem tinha o nome escrito de outro jeito em dias antigos ("GENILDA DOS SANTOS", "Da" em vez de "da", espaço a mais) aparecia como "Não chegou" mesmo tendo batido; agora as batidas da mesma pessoa são somadas. Também: o aviso "volta de férias" não aparece mais para quem saiu da escala, para quem ainda vai entrar, para ausência de um dia só nem em semana travada; e diz "afastamento" ou "falta" quando não são férias.
 - **Build 318:** os alertas do Metas da Loja voltam à conferência de ponto, agora num pop-up por cima da escala: 6h sem pausa, almoço, hora extra, quem estoura até a hora escolhida, quem sai a que horas, faltas, CLT, resumo do mês e correção de batida. Quem entrou depois da Semana 1 é reconhecido; nome parecido sem par gera a pergunta "É a mesma pessoa?". A conferência só lê a escala: nenhuma ação dela muda pessoa, turno, folga, domingo ou posto (`semTocarNaEscala`).
 - **Build 317:** a conferência de ponto volta a ser a de antes do build 314 (pedido do Luiz em 24/12/2026: a tela nova não reconhecia quem entrou depois da Semana 1, e "Ligar nomes" recalculava folgas). A escala individual do build 315 continua. Junto, três proteções: adicionar pessoa pelo arquivo do ponto não muda a folga de quem já está; os nomes são procurados nas 4 semanas, para não repetir gente; e "Excluir" funciona para quem não está na Semana 1.

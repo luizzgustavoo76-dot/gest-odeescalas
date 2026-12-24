@@ -76,9 +76,23 @@ T('a escala não mudou',await A.evaluate(()=>state.sectors['loja-deposito'].week
 await A.fill('#ptAgora','13:10');await A.dispatchEvent('#ptAgora','change');await A.waitForTimeout(200);
 T('como se fossem 13:10: Ana passou de 6h',/MAIS DE 6h/.test((await al()).Ana));
 await A.click('#ptAgoraJa');await A.waitForTimeout(100);
+/* build 320: ordem e filtro por gravidade */
+const nomesAl=()=>A.evaluate(()=>[...pontoPagina.shadowRoot.querySelectorAll('#ptAlertas .pp-i')].map(x=>x.querySelector('b').textContent.split(' ')[0]+':'+x.querySelector('.pp-v').textContent));
+const nomesTab=()=>A.evaluate(()=>[...pontoPagina.shadowRoot.querySelectorAll('tr[data-ptnome]')].map(x=>x.dataset.ptnome.split(' ')[0]));
+await A.fill('#ptAgora','15:40');await A.dispatchEvent('#ptAgora','change');await A.waitForTimeout(200);
+const g1=await nomesAl();T('alertas: 6h sem pausa primeiro, quem está há mais tempo na frente (Ana 8h40, Bruno 8h10)',/^Ana:Mais de 6h/.test(g1[0])&&/^Bruno:Mais de 6h/.test(g1[1])&&g1.findIndex(x=>/Mais de 6h/.test(x))<g1.findIndex(x=>/almoço|Não chegou/.test(x)),g1.join(' | '));
+await A.click('[data-ptord="al:menos"]');const g2=await nomesAl();T('menos perigoso primeiro inverte a lista',g2.join()===[...g1].reverse().join());
+await A.click('[data-pttipo="al:6h"]');const g3=await nomesAl();T('filtro 6h sem pausa',g3.length>=2&&g3.length<g1.length&&g3.every(x=>/6h|15 min/.test(x)),g3.join(' | '));
+T('o filtro dos alertas não esconde ninguém nas batidas',(await nomesTab()).length===(await R()).pessoas.length);
+await A.click('[data-pttipo="al:"]');await A.click('[data-ptord="al:mais"]');
+await A.click('[data-ptord="tab:mais"]');const b1=await nomesTab();T('batidas: mais perigoso primeiro',b1[0]==='Ana'&&b1[1]==='Bruno',b1.join());
+await A.click('[data-pttipo="tab:6h"]');const b2=await nomesTab();T('batidas: filtro 6h sem pausa',b2.length>=2&&b2.length<b1.length&&b2.includes('Ana'),b2.join());
+await A.click('[data-pttipo="tab:"]');await A.click('[data-ptord="tab:saida"]');await A.click('#ptAgoraJa');await A.waitForTimeout(100);
 /* quem estoura até 18h */
 await A.click('#ptEstVer');await A.waitForTimeout(100);
 const es=await A.innerText('#ptEstCard');T('quem estoura até 18:00',/Ana Ribeiro/.test(es)&&/Diego Alves/.test(es.split('No almoço')[1]||''),es.slice(0,300));
+const nEst=()=>A.locator('#ptEstCard tbody tr').count(),e0=await nEst();await A.click('[data-pttipo="est:6h"]');const e1=await nEst();await A.click('[data-pttipo="est:"]');await A.click('[data-ptord="est:menos"]');
+T('quem estoura: filtro e ordem',e1>0&&e1<=e0&&/^\s*No almoço|^\s*Perto|^\s*Estoura/.test(await A.innerText('#ptEstCard h3 >> nth=0'))&&await nEst()===e0,e0+'→'+e1);await A.click('[data-ptord="est:mais"]');
 await A.evaluate(()=>{window.print=()=>{window.__imprimiu=getComputedStyle(document.getElementById('folhaImp')).display}});await A.click('#ptEstImp');await A.waitForTimeout(400);
 T('imprime uma folha por setor, com Avisado e Visto',await A.evaluate(()=>!!window.__imprimiu&&/Loja e Depósito: sair até que horas/i.test(__ultimaImpressaoPonto)&&/Avisado/.test(__ultimaImpressaoPonto)));
 if(FOTO){await A.emulateMedia({media:'print'});await A.screenshot({path:FOTO+'-folha.png'});await A.emulateMedia({media:null})}
