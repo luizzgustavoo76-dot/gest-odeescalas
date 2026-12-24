@@ -1,0 +1,24 @@
+/* build 319: o aviso "volta de férias" não vale para quem saiu da escala, ausência de um dia ou semana travada */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900}})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+const caso=(aus,trava)=>A.evaluate(([aus,trava])=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';
+ for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6)}delete sector().retornoTurno;retornoPerguntado.clear();
+ roster().forEach(r=>delete r.aus);roster()[2].aus=aus;sector().weeks.forEach((w,i)=>{if(trava&&i===2)w.travada=true;else delete w.travada});
+ return retornosPendentes().map(r=>r.i+':'+r.ate+':'+r.tipo)},[aus,trava]);
+const S={tipo:'saiu',de:'2026-12-27',ate:'9999-12-31'},F={tipo:'ferias',de:'2026-12-14',ate:'2026-12-23'};
+const l=async(n,aus,q,tr)=>{const r=await caso(aus,tr);T(n,r.length===q,r.join())};
+await l('férias de verdade continuam perguntando',[F],1);
+await l('um dia fora + saiu da escala (o caso real): não pergunta',[{tipo:'outro',de:'2026-12-24',ate:'2026-12-24'},S],0);
+await l('férias que acabam antes de sair: não pergunta',[F,S],0);
+await l('saiu só por umas semanas: não é volta de férias',[{tipo:'saiu',de:'2026-12-13',ate:'2026-12-19'}],0);
+await l('entrou depois da Semana 1: não é volta de férias',[{tipo:'entra',de:'2026-12-06',ate:'2026-12-12'}],0);
+await l('atestado de um dia: não pergunta',[{tipo:'atestado',de:'2026-12-22',ate:'2026-12-22'}],0);
+await l('semana travada: não pergunta',[F],0,true);
+T('sem erros de página',!errs.length,errs.join('; '));
+await b.close()})();
