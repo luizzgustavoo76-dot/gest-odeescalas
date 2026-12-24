@@ -131,7 +131,7 @@
     else corpo = setores().map((k) => bloco(k, pos, agoraMin)).join('') || '<p class="hist-vazio">Nenhum setor com escala.</p>';
     const o = document.createElement('div');
     o.id = 'hojeOv';
-    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small>${pos ? '<span class="hj-leg"><i class="hj-dot loja"></i>na loja <i class="hj-dot alm"></i>no almoço <i class="hj-dot antes"></i>fora do horário</span>' : ''}</div><div class="hj-top-bt"><button type="button" class="button outline" id="hojeImprimir">🖨️ Imprimir</button><button type="button" class="button outline hj-ponto" id="hjPonto">🕒 Conferir ponto</button><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
+    o.innerHTML = `<div class="hj-box" role="dialog" aria-label="Hoje"><header><div><h2>📅 Hoje · ${esc(titulo)}</h2><small>Agora são ${hhmm(agoraMin)}.${pos ? ' Semana ' + (pos.wi + 1) + ' do ciclo.' : ''}</small>${pos ? '<span class="hj-leg"><i class="hj-dot loja"></i>na loja <i class="hj-dot alm"></i>no almoço <i class="hj-dot antes"></i>fora do horário</span>' : ''}</div><div class="hj-top-bt"><button type="button" class="button outline" id="hojeImprimir">🖨️ Imprimir</button><label class="button outline hj-ponto">Conferir ponto…<input type="file" accept=".txt,.afd,text/plain" hidden id="hjAfd"></label><button type="button" class="button" id="hojeFechar">Fechar</button></div></header>${corpo}<label class="check-row hj-auto"><input type="checkbox" id="hjAuto" ${ls.get(KEY) === '0' ? '' : 'checked'}> Mostrar esta tela ao abrir o app (uma vez por dia)</label></div>`;
     document.body.appendChild(o);
     o.querySelector('#hojeFechar').onclick = fecha;
     o.querySelector('#hojeImprimir').onclick = imprime;
@@ -151,10 +151,20 @@
       }
     });
     o.querySelector('#hjAuto').onchange = (e) => ls.set(KEY, e.target.checked ? '1' : '0');
-    /* build 314: abre a conferência do ponto com o que já está guardado; o arquivo novo se abre lá dentro */
-    o.querySelector('#hjPonto').onclick = () => {
+    /* conferir ponto: repassa o arquivo para o campo da conferência */
+    o.querySelector('#hjAfd').onchange = (e) => {
+      const f = e.target.files && e.target.files[0],
+        alvo = document.getElementById('afdFile');
+      if (!f || !alvo) return;
       fecha();
-      window.afdConferir.abre();
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(f);
+        alvo.files = dt.files;
+        alvo.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (x) {
+        toast('Use o botão "Conferir ponto (AFD)…" no topo.', true);
+      }
     };
     ls.set(VISTO, agoraIso());
   }
@@ -191,7 +201,7 @@
   window.addEventListener('dados-prontos', () => {
     if (ls.get(KEY) === '0' || ls.get(VISTO) === agoraIso() || window.SEM_HOJE || (navigator.webdriver && !window.TESTE_HOJE)) return;
     setTimeout(() => {
-      if (!document.querySelector('.ask-overlay,#adminOverlay,#histOverlay,#afdOv,#pontoPagina')) abre();
+      if (!document.querySelector('.ask-overlay,#adminOverlay,#histOverlay,#afdOv')) abre();
     }, 600);
   });
   /* build 302: Esc fecha a tela Hoje e o Relatório do mês (não mexe em nada da escala). Se tiver um balão de pergunta aberto, o Esc fica com ele. */
@@ -199,7 +209,7 @@
     if (ev.key !== 'Escape' || document.querySelector('.ask-overlay')) return;
     const h = document.getElementById('hojeFechar');
     if (h) return h.click();
-    const r = document.querySelector('#afdOv [aria-label="Relatório do mês"] #afdFechar') || (!document.getElementById('afdNomesOv') && document.getElementById('afdFecha'));
+    const r = document.querySelector('#afdOv [aria-label="Relatório do mês"] #afdFechar');
     if (r) r.click();
   });
 })();
