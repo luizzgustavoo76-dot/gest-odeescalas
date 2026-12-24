@@ -6,7 +6,7 @@ window.PONTO_CSS = `:host{
   --good:#1f8a4c; --good-bg:#e5f4ea; --warn:#b26b00; --warn-bg:#fff3d6; --bad:#c62828; --bad-bg:#fde7e7;
   --series:#2f5d8a; --meta:#a39e94;
   --radius:14px;
-  position:fixed;inset:0;z-index:8000;overflow:auto;background:var(--bg);color:var(--ink);font-family:'Barlow',system-ui,sans-serif;font-size:15px;line-height:normal;text-align:left;touch-action:manipulation}
+  position:fixed;inset:0;z-index:8000;display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;background:rgba(15,23,42,.55);color:var(--ink);font-family:'Barlow',system-ui,sans-serif;font-size:15px;line-height:normal;text-align:left;touch-action:manipulation}
 *{box-sizing:border-box}
 .num,.kpi .v,td.n,th.n{font-family:'Barlow Condensed','Barlow',sans-serif;font-variant-numeric:tabular-nums}
 button,input,select{font:inherit}
@@ -116,8 +116,10 @@ table.ord thead th:hover{color:var(--red,#c00)}
 .pt-tab td:first-child,.pt-tab th:first-child{position:sticky;left:0;background:var(--card,#fff);z-index:1}
 @media(max-width:700px){.pt-tab td:first-child{min-width:130px;max-width:150px}}
 table.ord thead th:not([data-ord])::after{content:' ⇅';opacity:.35;font-size:.85em}
-.volta{background:#26241f;color:#fff;border:1px solid #3a3731;border-radius:9px;padding:8px 12px;cursor:pointer;font-weight:600}
-@media(max-width:760px){.volta .d-inl{display:none}}`;
+.janela{width:100%;max-width:1240px;max-height:100%;overflow:auto;background:var(--bg);border-radius:14px;box-shadow:0 20px 60px #0006}
+.janela .hwrap{padding:6px 16px}.janela .logo{width:32px;height:32px;border-radius:8px}.janela main{padding-bottom:20px}
+@media(max-width:760px){:host{padding:8px 6px}.janela .hwrap{padding:6px 10px}}
+.volta{background:#26241f;color:#fff;border:1px solid #3a3731;border-radius:9px;padding:8px 12px;cursor:pointer;font-weight:600}`;
 /* folha impressa ("Quem estoura"): fica fora do shadow root, só durante a impressão */
 window.PONTO_CSS_FOLHA = `#folhaImp{display:none}
 @media print{@page{size:A4 portrait;margin:11mm}html,body.imprimindo{background:#fff!important}body.imprimindo>*:not(#folhaImp){display:none!important}body.imprimindo #folhaImp{display:block}}

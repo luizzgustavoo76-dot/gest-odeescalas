@@ -12,7 +12,7 @@ const ESC_ST = { trabalho:'trabalha', folga:'folga', domingo:'domingo trabalhado
 
 /* ---------- a tela (o que no Metas é o site em volta) ---------- */
 const S = { ptModo:'dia' };
-let casa=null; // elemento da página; a tela fica no shadow root dele
+let casa=null; // elemento do pop-up; a tela fica no shadow root dele
 const raiz = () => casa? casa.shadowRoot : document;
 const $ = (s, r) => (r||raiz()).querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -724,14 +724,16 @@ function ordenaTabela(ev){ const th=ev.target.closest('table.ord thead th'); if(
   rows.sort((a,b)=>{ if(nums){ const x=val(a), y=val(b); if(x==null||y==null) return (x==null)-(y==null); /* sem número sempre no fim */ return dir==='desc'? y-x : x-y; } const x=(a.cells[col]?.innerText||''), y=(b.cells[col]?.innerText||''); return dir==='desc'? y.localeCompare(x,'pt-BR') : x.localeCompare(y,'pt-BR'); });
   rows.forEach(r=>{ tb.appendChild(r); filhos.get(r).forEach(f=>tb.appendChild(f)); }); }
 
-/* ---------- abrir e fechar a página ---------- */
+/* ---------- abrir e fechar o pop-up ---------- */
 function abre(dia){
   limpaCache(); S.ptDia=dia||null; S.ptAgora=null;
   if(!casa){
     if(!document.getElementById('pontoFonte')){ const l=document.createElement('link'); l.id='pontoFonte'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap'; document.head.appendChild(l); }
     casa=document.createElement('div'); casa.id='pontoPagina'; casa.setAttribute('role','dialog'); casa.setAttribute('aria-label','Conferência de ponto');
     const r=casa.attachShadow({mode:'open'});
-    r.innerHTML=`<style>${window.PONTO_CSS}</style><header><div class="hwrap"><div class="brand"><img class="logo" src="logo.png" alt=""><div><b>Conferência de ponto</b><small>${esc(nomeLoja())}</small></div></div><button class="volta" id="ptVolta">✕ Voltar<span class="d-inl"> para a escala</span></button></div></header><main id="app"></main><div id="modalRoot"></div>`;
+    r.innerHTML=`<style>${window.PONTO_CSS}</style><div class="janela"><header><div class="hwrap"><div class="brand"><img class="logo" src="logo.png" alt=""><b>${esc(nomeLoja())}</b></div><button class="volta" id="ptVolta">✕ Fechar</button></div></header><main id="app"></main></div><div id="modalRoot"></div>`;
+    /* clicar fora da janela fecha (só se o clique também começou fora: selecionar um texto e soltar fora não conta) */
+    let fora=false; casa.addEventListener('mousedown', e=>{ fora=e.composedPath()[0]===casa; }); casa.addEventListener('click', e=>{ if(fora && e.composedPath()[0]===casa) fecha(); });
     r.addEventListener('click', ordenaTabela);
     r.addEventListener('click', e=>{ const b=e.target.closest('[data-ptmodo]'); if(b){ S.ptModo=b.dataset.ptmodo; renderPonto($('#app')); } });
     document.body.appendChild(casa); document.documentElement.style.overflow='hidden';
@@ -740,7 +742,7 @@ function abre(dia){
   renderPonto($('#app'));
 }
 function fecha(){ if(!casa) return; casa.remove(); casa=null; limpaCache(); S.ptBusca=''; document.documentElement.style.overflow=''; }
-/* Esc fecha primeiro o balão, depois a página */
+/* Esc fecha primeiro o balão, depois o pop-up */
 document.addEventListener('keydown', ev=>{ if(ev.key!=='Escape' || !casa || document.querySelector('.ask-overlay,#afdNomesOv')) return; if($('#modalRoot').firstChild) closeModal(); else fecha(); });
 
 window.pontoPainel = { abre, fecha, aberto:()=>!!casa, estado:S, carregarPonto, conferirDia, preverEstouro };

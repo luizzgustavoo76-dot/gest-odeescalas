@@ -13,7 +13,7 @@ await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill(
 /* sem ponto nenhum: a tela explica como abrir o arquivo */
 await A.click('#pontoBtn');
 T('sem ponto guardado: explica como abrir o arquivo',/Nenhum arquivo aberto ainda/.test(await A.innerText('#pontoPagina #app')));
-await A.click('#ptVolta');T('Voltar fecha a página',await A.locator('#pontoPagina').count()===0);
+await A.click('#ptVolta');T('Fechar fecha o pop-up',await A.locator('#pontoPagina').count()===0);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-20';
  const monta=(k,N)=>{state.selectedSector=k;for(let i=0;i<4;i++){state.selectedWeek=i;setActive(N.length)}
   N.forEach((n,i)=>roster()[i].name=n);sector().weeks.forEach(w=>{w.employees.forEach((e,i)=>{e.name=N[i];e.offDays=['sábado'];e.sundayWork=false;e.shift=0});
@@ -94,16 +94,22 @@ if(FOTO){await A.setViewportSize({width:1366,height:1250});await A.waitForTimeou
 await A.click('#pmPdf');await A.waitForSelector('#fpAbrir',{timeout:15000});
 const arq=await A.getAttribute('#fpAbrir','download');T('PDF para o RH',/^ponto-mes-2026-12-01.*\.pdf$/.test(arq),arq);
 if(FOTO){const bs=await A.evaluate(async()=>[...new Uint8Array(await (await fetch(pontoPagina.shadowRoot.getElementById('fpAbrir').href)).arrayBuffer())]);fs.writeFileSync(FOTO+'-rh.pdf',Buffer.from(bs))}
-await A.keyboard.press('Escape');T('Esc fecha o balão e deixa a página',await A.locator('#pmPdf').count()===1);
+await A.keyboard.press('Escape');T('Esc fecha o balão e deixa o pop-up',await A.locator('#pmPdf').count()===1);
 await A.click('[data-ptper="banco"]');await A.waitForTimeout(400);T('banco de horas de 20 a 19',/Fecha do dia 20 ao dia 19/.test(await tela()));
 await A.click('[data-ptmodo="dia"]');
 /* celular */
 await A.setViewportSize({width:390,height:844});await A.waitForTimeout(200);
-T('celular: nada sai para fora da tela',await A.evaluate(()=>pontoPagina.scrollWidth<=pontoPagina.clientWidth+1));
+T('celular: nada sai para fora da tela',await A.evaluate(()=>{const j=pontoPagina.shadowRoot.querySelector('.janela');return j.scrollWidth<=j.clientWidth+1}));
 if(FOTO){await A.setViewportSize({width:390,height:1700});await A.waitForTimeout(200);await A.screenshot({path:FOTO+'-celular.png'})}
 await A.setViewportSize({width:1366,height:900});
 /* reabrir sem o arquivo */
-await A.keyboard.press('Escape');T('Esc fecha a página',await A.locator('#pontoPagina').count()===0);
+await A.keyboard.press('Escape');T('Esc fecha o pop-up',await A.locator('#pontoPagina').count()===0);
+/* build 317: pop-up por cima da escala */
+await A.click('#pontoBtn');await A.waitForTimeout(200);
+const j=await A.evaluate(()=>{const b=pontoPagina.shadowRoot.querySelector('.janela').getBoundingClientRect();return [b.left,b.top,innerWidth-b.right,innerHeight-b.bottom].map(Math.round)});
+T('abre como janela, com a escala aparecendo em volta',j[0]>=12&&j[1]>=12&&j[2]>=12&&j[3]>=12,j.join());
+await A.click('#ptBusca');T('clicar dentro não fecha',await A.locator('#pontoPagina').count()===1);
+await A.mouse.click(8,400);T('clicar fora fecha',await A.locator('#pontoPagina').count()===0);
 await A.waitForTimeout(2500);await A.reload();await A.waitForTimeout(2000);await A.click('#pontoBtn');await A.waitForTimeout(300);t=await tela();
 T('reabre com as batidas guardadas, sem o arquivo',/última batida do dia 12:35/.test(t)&&/Perto de 6h sem pausa/.test(t)&&/MERCADO TESTE/.test(t),t.slice(0,300));
 /* escala: férias, atestado, falta lançada, folga, ciclo guardado e feriado com horário especial */
