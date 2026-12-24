@@ -175,7 +175,7 @@ async function excluiPosto(k) {
     criado = (r.custom || []).some((c) => c.k === k),
     weeks = sector().weeks,
     ro = roster(),
-    n0 = weeks[0].employees.length,
+    n0 = Math.max(...weeks.map((w) => w.employees.length)),
     quem = ro.slice(0, n0).map((x, i) => (x && x.station === k) || weeks.some((w) => w.employees[i] && w.employees[i].station === k)),
     nomes = ro.slice(0, n0).filter((_, i) => quem[i]).map((x) => formataNome(x.name)),
     outros = postKeys().filter((x) => x !== k);

@@ -1,0 +1,33 @@
+/* build 317: quem entrou depois da Semana 1 pode ser excluído; adicionar pelo arquivo do ponto não muda a folga dos outros */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1400,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.clock.setFixedTime(new Date('2026-12-24T17:20:00-03:00'));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='loja-deposito';const N=['Ana Ribeiro','Bruno Costa','Carla Nunes','Nina Prado','Olga Dias'];
+ for(let i=0;i<4;i++){state.selectedWeek=i;setActive(5)}N.forEach((n,i)=>roster()[i].name=n);
+ sector().weeks.forEach((w,wi)=>{w.employees.forEach((e,i)=>{e.name=N[i];e.offDays=['segunda'];e.sundayWork=false});if(wi<3){w.employees.length=3;w.activeCount=3;w.travada=true}});state.selectedWeek=3;render()});
+const est=()=>A.evaluate(()=>sector().weeks.map((w,wi)=>w.employees.filter(e=>!foraSemana(e,wi)).map(e=>e.name+':'+e.offDays+':'+e.shift+':'+e.sundayWork)));
+const a=await est();T('montagem',a.map(x=>x.length).join()==='3,3,3,5',a.map(x=>x.length).join());
+T('o botão Excluir aparece para ela',await A.locator('[data-remove="3"]').count()===1);await A.evaluate(()=>document.querySelector('[data-remove="3"]').click());await A.waitForTimeout(300);
+T('excluir abre a pergunta para quem não está na Semana 1',/Nina Prado/.test(await A.evaluate(()=>(document.querySelector('.ask-overlay')||{}).textContent||'')));
+await A.click('.ask-overlay [data-e="daqui"]');await A.waitForTimeout(400);
+const d=await est();T('sai só ela e nada muda nos outros',JSON.stringify(d)===JSON.stringify(a.map(x=>x.filter(y=>!/^Nina/.test(y)))),d[3].join(' | '));
+/* adicionar pelo arquivo do ponto */
+const pad=(s,n)=>String(s).padEnd(n,' '),P=i=>String(i).padStart(12,'0');let n=0;const L=[pad(('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('MERCADO TESTE LTDA',150),220)+'241220261703'];
+['ANA RIBEIRO','RITA MELO','OLGA DIAS'].forEach((x,i)=>{L.push(String(++n).padStart(9,'0')+'5'+'22122026'+'0800'+'I'+P(i+1)+pad(x,52));['0700','1200','1400','1724'].forEach(h=>L.push(String(++n).padStart(9,'0')+'3'+'23122026'+h+P(i+1)))});
+fs.writeFileSync('/tmp/afd-317.txt',L.join('\r\n')+'\r\n');
+await A.setInputFiles('#xlsxFile','/tmp/afd-317.txt');await A.waitForSelector('#nmOk');const ofer=await A.locator('[data-nm-add="OLGA DIAS"]').count();await A.check('[data-nm-add="RITA MELO"]');await A.click('#nmOk');await A.waitForTimeout(500);
+const c=await A.locator('.ask-overlay [data-a="0"]');if(await c.count())await c.click();await A.waitForTimeout(300);
+const f=await est();T('entrou pelo ponto só na semana aberta, sem mudar a folga dos outros',f[3].some(x=>/^Rita Melo/.test(x))&&JSON.stringify(f.map(x=>x.filter(y=>!/^Rita/.test(y))))===JSON.stringify(d),f[3].join(' | '));
+T('quem já está na escala não é oferecida de novo (Olga)',ofer===0);
+await A.evaluate(()=>{sector().weeks[2].employees.push(JSON.parse(JSON.stringify(sector().weeks[3].employees[3])),JSON.parse(JSON.stringify(sector().weeks[3].employees[4])));sector().weeks[2].activeCount=5});const g=await est();
+await A.setInputFiles('#afdFile','/tmp/afd-317.txt');await A.waitForSelector('#afdOv');const cf=await A.innerText('#afdOv');
+T('conferência reconhece quem entrou depois da Semana 1',/Olga Dias/.test(cf)&&!/OLGA DIAS/.test(cf),cf.slice(0,200).replace(/\n/g,' | '));
+T('abrir a conferência não muda a escala',JSON.stringify(await est())===JSON.stringify(g));
+T('sem erros de página',!errs.length,errs.join('; '));
+await b.close()})();

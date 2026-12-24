@@ -269,7 +269,8 @@ async function removeEmployee(i) {
   const sel = state.selectedSector,
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
-  const w0 = weeks[0];
+  /* build 317: a semana com mais gente (quem entrou depois não está na Semana 1; o botão não fazia nada) */
+  const w0 = weeks.reduce((a, w) => (w.employees.length > a.employees.length ? w : a));
   if (!w0.employees[i]) return;
   {
     /* build 273: o cadastro é de cada semana — Excluir tira a pessoa da semana aberta em diante (as anteriores ficam como foram);
