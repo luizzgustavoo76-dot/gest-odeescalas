@@ -46,7 +46,8 @@ Valem para qualquer mudança no código:
 | `js/fichas.js` | Escala individual do ciclo e lista de ciência (impressão). |
 | `js/eventos.js` | Cliques e mudanças nos campos. |
 | `js/inicio.js` | Início do app (roda por último). |
-| `afd.js` | Conferir o ponto (arquivo AFD do relógio). |
+| `afd.js` | Lê o ponto (arquivo AFD do relógio), compara com a escala e faz o relatório do mês. |
+| `ponto.js` | Painel Conferir ponto: alertas antes de dar problema, quem sai a que horas, corrigir batida. |
 | `visao-geral.js`, `hoje.js`, `links.js` | Visão geral, tela Hoje e link da equipe. |
 | `sync.js` | Login, dados na nuvem, conflitos, tempo real, desfazer, modo sem internet. |
 | `admin.js` | Painel ADM (contas, atividade, histórico, backup). |

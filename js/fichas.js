@@ -1,4 +1,4 @@
-/* fichas.js — build 313: escala individual do ciclo (uma ficha por pessoa, 4 por folha) e lista de ciência (data e assinatura).
+/* fichas.js — build 315: escala individual do ciclo (uma ficha por pessoa, 4 por folha) e lista de ciência (data e assinatura).
    Só lê a escala, nunca altera. Atestado, falta e afastamento saem só como "Ausente" (não expõe o motivo). */
 (function () {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

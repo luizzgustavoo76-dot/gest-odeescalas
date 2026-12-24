@@ -1,4 +1,4 @@
-/* build 313: escala individual do ciclo (4 fichas por folha) e lista de ciência */
+/* build 315: escala individual do ciclo (4 fichas por folha) e lista de ciência */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
