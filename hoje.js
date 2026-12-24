@@ -151,7 +151,7 @@
       }
     });
     o.querySelector('#hjAuto').onchange = (e) => ls.set(KEY, e.target.checked ? '1' : '0');
-    /* build 314: abre o painel do ponto com o que já está guardado; o arquivo novo se abre lá dentro */
+    /* build 314: abre a conferência do ponto com o que já está guardado; o arquivo novo se abre lá dentro */
     o.querySelector('#hjPonto').onclick = () => {
       fecha();
       window.afdConferir.abre();
@@ -191,7 +191,7 @@
   window.addEventListener('dados-prontos', () => {
     if (ls.get(KEY) === '0' || ls.get(VISTO) === agoraIso() || window.SEM_HOJE || (navigator.webdriver && !window.TESTE_HOJE)) return;
     setTimeout(() => {
-      if (!document.querySelector('.ask-overlay,#adminOverlay,#histOverlay,#afdOv')) abre();
+      if (!document.querySelector('.ask-overlay,#adminOverlay,#histOverlay,#afdOv,#pontoPagina')) abre();
     }, 600);
   });
   /* build 302: Esc fecha a tela Hoje e o Relatório do mês (não mexe em nada da escala). Se tiver um balão de pergunta aberto, o Esc fica com ele. */
@@ -199,8 +199,7 @@
     if (ev.key !== 'Escape' || document.querySelector('.ask-overlay')) return;
     const h = document.getElementById('hojeFechar');
     if (h) return h.click();
-    const c = document.getElementById('ptcNao') /* build 314: Corrigir ponto e a conferência também */,
-      r = c || document.querySelector('#afdOv [aria-label="Relatório do mês"] #afdFechar') || (!document.getElementById('afdNomesOv') && document.getElementById('afdFecha'));
+    const r = document.querySelector('#afdOv [aria-label="Relatório do mês"] #afdFechar') || (!document.getElementById('afdNomesOv') && document.getElementById('afdFecha'));
     if (r) r.click();
   });
 })();
