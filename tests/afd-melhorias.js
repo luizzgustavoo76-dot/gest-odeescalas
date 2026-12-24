@@ -49,7 +49,7 @@ await A.click('#afdResumo');await A.waitForTimeout(300);
 const rs=await A.evaluate(()=>document.getElementById('afdOv').innerText);
 T('resumo da semana abre com faltas/atrasos/saldo',/Resumo da semana 1/.test(rs)&&/Ana Pereira\tFrente de Caixa\t1\t/.test(rs)&&/Saldo/.test(rs),rs.slice(0,600));
 await A.click('#afdVolta');await A.waitForTimeout(300);
-/* lançar falta da Ana */
+/* lançar falta da Ana (build 314: a tela já abre com todo mundo, não só quem tem problema) */
 const temBt=await A.evaluate(()=>!!document.querySelector('[data-afd-lanca]'));
 T('botão Lançar falta na linha de quem não bateu',temBt);
 await A.click('[data-afd-lanca]');await A.waitForTimeout(200);
@@ -57,7 +57,7 @@ await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().queryS
 await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().querySelector('[data-e="so"]').click());await A.waitForTimeout(400);
 const aus=await A.evaluate(()=>JSON.stringify(roster()[2].aus));
 T('falta registrada no dia',/"tipo":"falta"/.test(aus)&&aus.includes(info.terca),aus);
-await A.evaluate(()=>document.getElementById('afdSo').click());await A.waitForTimeout(300);const t2=await A.evaluate(()=>document.getElementById('afdOv').innerText);
+const t2=await A.evaluate(()=>document.getElementById('afdOv').innerText);
 T('depois de lançar, a Ana aparece como Falta (sem erro)',/Ana Pereira\tFrente de Caixa\tFalta\t/.test(t2)&&!/Ana Pereira[^\n]*\n[^\n]*Sem nenhuma/.test(t2),t2.slice(0,900));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
