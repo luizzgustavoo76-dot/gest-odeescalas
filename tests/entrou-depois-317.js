@@ -26,8 +26,8 @@ const c=await A.locator('.ask-overlay [data-a="0"]');if(await c.count())await c.
 const f=await est();T('entrou pelo ponto só na semana aberta, sem mudar a folga dos outros',f[3].some(x=>/^Rita Melo/.test(x))&&JSON.stringify(f.map(x=>x.filter(y=>!/^Rita/.test(y))))===JSON.stringify(d),f[3].join(' | '));
 T('quem já está na escala não é oferecida de novo (Olga)',ofer===0);
 await A.evaluate(()=>{sector().weeks[2].employees.push(JSON.parse(JSON.stringify(sector().weeks[3].employees[3])),JSON.parse(JSON.stringify(sector().weeks[3].employees[4])));sector().weeks[2].activeCount=5});const g=await est();
-await A.setInputFiles('#afdFile','/tmp/afd-317.txt');await A.waitForSelector('#afdOv');const cf=await A.innerText('#afdOv');
-T('conferência reconhece quem entrou depois da Semana 1',/Olga Dias/.test(cf)&&!/OLGA DIAS/.test(cf),cf.slice(0,200).replace(/\n/g,' | '));
+await A.evaluate(()=>pontoPainel.abre());await A.setInputFiles('#afdFile','/tmp/afd-317.txt');await A.waitForTimeout(700);const cf=await A.evaluate(()=>{const S=pontoPainel.estado,X=S._ptCache.A;return Object.values(X.nomes).join()+'|'+X.semPar.map(e=>e.nome)});
+T('conferência reconhece quem entrou depois da Semana 1',/Olga Dias/.test(cf)&&!/OLGA DIAS/.test(cf),cf);
 T('abrir a conferência não muda a escala',JSON.stringify(await est())===JSON.stringify(g));
 T('sem erros de página',!errs.length,errs.join('; '));
 await b.close()})();
