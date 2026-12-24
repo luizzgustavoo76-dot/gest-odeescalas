@@ -475,8 +475,9 @@ function retornoDaSemana(w, e, wi) {
   const de = ymd(date('domingo', wi)),
     ate = ymd(date('sábado', wi));
   for (const x of aus) {
+    if (x.tipo === 'saiu' || x.tipo === 'entra') continue; /* build 319: entrar/sair da escala não é férias */
     const v = new Date(new Date(x.ate + 'T12:00:00').getTime() + 864e5);
-    if (ymd(v) >= de && ymd(v) <= ate) return { chave: e.name + '|' + x.ate, ate: x.ate, tipo: x.tipo || 'férias', dia: v };
+    if (ymd(v) >= de && ymd(v) <= ate) return { chave: e.name + '|' + x.ate, ate: x.ate, tipo: x.tipo || 'férias', dia: v, umDia: x.de === x.ate };
   }
   return null;
 }
@@ -511,10 +512,14 @@ let perguntandoRetorno = false;
 function retornosPendentes() {
   const sec = sector();
   if (!sec || !sec.weeks) return [];
-  const out = [];
+  const out = [],
+    rs = (state.roster && state.roster[state.selectedSector]) || [];
+  /* build 319: não pergunta de quem saiu da escala, de ausência de um dia só nem de semana travada (nada muda nela) */
+  const saiuDeVez = (i) => ((rs[i] && rs[i].aus) || []).some((x) => x.tipo === 'saiu' && x.ate >= '9999');
   sec.weeks.forEach((w, wi) =>
-    w.employees.forEach((e) => {
+    !w.travada && !w.realizada && w.employees.forEach((e, i) => {
       const r = retornoDaSemana(w, e, wi);
+      if (r && (r.umDia || saiuDeVez(i))) return;
       if (!r || (sec.retornoTurno && sec.retornoTurno[r.chave] !== undefined) || retornoPerguntado.has(state.selectedSector + '/' + r.chave)) return;
       out.push({ ...r, e, wi, i: w.employees.indexOf(e) });
     }),
@@ -530,7 +535,7 @@ async function perguntaRetornos() {
     for (const r of lista) {
       retornoPerguntado.add(state.selectedSector + '/' + r.chave);
       const w = sector().weeks[r.wi],
-        tipo = /atest/i.test(r.tipo) ? 'atestado' : /afast/i.test(r.tipo) ? 'afastamento' : 'férias',
+        tipo = /atest/i.test(r.tipo) ? 'atestado' : /afast|outro/i.test(r.tipo) ? 'afastamento' : /falta/i.test(r.tipo) ? 'falta' : 'férias',
         atual = w.employees[r.i].shift;
       const esc = await askEscolha(
         formataNome(r.e.name) +
