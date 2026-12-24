@@ -45,8 +45,9 @@ Valem para qualquer mudança no código:
 | `js/impressao.js` | Impressão e texto do WhatsApp. |
 | `js/eventos.js` | Cliques e mudanças nos campos. |
 | `js/inicio.js` | Início do app (roda por último). |
-| `afd.js` | Lê o ponto (arquivo AFD do relógio), compara com a escala e faz o relatório do mês. |
-| `ponto.js` | Painel Conferir ponto: alertas antes de dar problema, quem sai a que horas, corrigir batida. |
+| `afd.js` | Lê o ponto (arquivo AFD do relógio), compara com a escala guarda as batidas e faz o relatório do mês. |
+| `ponto.js` | Conferência de ponto: cópia da tela de ponto do Metas da Loja (dia a dia, resumo do mês, banco de horas, PDF para o RH). Regra mudou lá, mude aqui também. |
+| `ponto-visual.js` | O visual dessa tela, copiado do Metas; fica isolado do resto do app. |
 | `visao-geral.js`, `hoje.js`, `links.js` | Visão geral, tela Hoje e link da equipe. |
 | `sync.js` | Login, dados na nuvem, conflitos, tempo real, desfazer, modo sem internet. |
 | `admin.js` | Painel ADM (contas, atividade, histórico, backup). |

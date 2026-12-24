@@ -27,13 +27,16 @@ emp('000000000001','MARIA DA SILVA');emp('000000000002','JOANA SOUZA');emp('0000
 ['0800','1200'].forEach(h=>bat('000000000009',h));
 fs.writeFileSync('/tmp/afd-teste.txt',L.join('\r\n')+'\r\n');
 await A.setInputFiles('#afdFile','/tmp/afd-teste.txt');await A.waitForTimeout(600);
-const txt=await A.evaluate(()=>document.getElementById('afdOv')?document.getElementById('afdOv').innerText:'');
-T('painel abre',/Conferir ponto/.test(txt),txt.slice(0,80));
+/* build 316: a tela é a cópia da do Metas; as regras do Relatório do mês seguem no afd.js */
+await A.evaluate(d=>{const r=pontoPagina.shadowRoot,e=r.getElementById('ptDia');e.value=d;e.dispatchEvent(new Event('change'))},info.terca);await A.waitForTimeout(200);
+const tela=await A.innerText('#pontoPagina #app');
+T('a tela abre',/Conferência de ponto/.test(tela),tela.slice(0,80));
+const txt=await A.evaluate(d=>afdConferir.analisa(afdConferir.arquivo(),d).linhas.map(l=>l.nome+': '+l.alertas.map(a=>a[1]).join('; ')).join('\n'),info.terca);
 T('atraso da Maria',/Maria da Silva[\s\S]*Chegou 07:40/.test(txt));
 T('almoço longo da Maria',/Almoço de 2h30/.test(txt));
 T('Carla bateu na folga',/Bateu ponto no dia de folga/.test(txt));
 T('Ana sem batida (faltou)',/Ana Pereira[\s\S]*Sem nenhuma batida/.test(txt));
-T('quem não é da escala aparece à parte',/FULANA DE TAL/.test(txt));
+T('quem não é da escala também aparece na tela',/Fulana de Tal/i.test(tela));
 T('Joana sem erros',!/Joana Souza[^\n]*\n?[^\n]*Chegou/.test(txt));
 T('sem erros de página',errs.length===0,errs.join(';'));
 console.log(txt.slice(0,1500));await b.close()})();

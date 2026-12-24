@@ -169,7 +169,7 @@
     return r ? { ...r } : null;
   }
 
-  /* build 272: a conferência escolhe o setor (ou todos). Roda com o setor k como ativo e volta ao de antes */
+  /* build 272: roda com o setor k como ativo e volta ao de antes */
   const setoresConta = () => (window.SETOR_TRAVADO ? [window.SETOR_TRAVADO] : Object.keys(SECTORS));
   function como(k, fn) {
     const orig = state.selectedSector;
@@ -180,40 +180,7 @@
       state.selectedSector = orig;
     }
   }
-  function analisa(afd, isoD, k) {
-    if (k === '__todos') {
-      const ks = setoresConta(),
-        /* só os setores que têm alguém batendo ponto neste relógio (setor sem uso não vira "faltou") */
-        rs = ks.map((x) => ({ k: x, r: analisa(afd, isoD, x) })).filter(({ r }) => r.linhas.some((l) => l.batidas.length)),
-        res = { iso: isoD, pos: rs.length ? rs[0].r.pos : diaNaEscala(isoD), linhas: [], fora: [], todos: true, setores: rs.map((x) => x.k), corte: Math.max(0, ...rs.map((x) => x.r.corte || 0)), diaCompleto: rs.some((x) => x.r.diaCompleto) };
-      if (!rs.length) Object.assign(res, ultimoCorte(afd, isoD));
-      rs.forEach(({ k: x, r }) => r.linhas.forEach((l) => res.linhas.push({ ...l, setor: SECTORS[x] })));
-      /* fora de verdade = quem não achei em nenhum setor */
-      const achados = new Set(rs.flatMap(({ r }) => r.linhas.filter((l) => l.batidas.length).map((l) => l.pis)));
-      const vistos = new Set();
-      rs.forEach(({ r }) => r.fora.forEach((f) => !achados.has(f.pis) && !vistos.has(f.pis) && (vistos.add(f.pis), res.fora.push({ ...f, outro: null }))));
-      const peso = { erro: 0, atenção: 1, ok: 2, info: 3 };
-      res.linhas.sort((a, b) => peso[a.nivel] - peso[b.nivel] || a.nome.localeCompare(b.nome));
-      return res;
-    }
-    k = k || state.selectedSector;
-    const r = como(k, () => analisa1(afd, isoD));
-    r.linhas.forEach((l) => (l.k = k));
-    /* quem não está neste setor: procura nos outros setores da conta, para separar "outro setor" de "nome desconhecido" */
-    if (r.pos)
-      r.fora.forEach((f) => {
-        f.outro = null;
-        for (const x of setoresConta()) {
-          if (x === k) continue;
-          const e = como(x, () => acha(f.nome, sector().weeks[r.pos.wi].employees));
-          if (e) {
-            f.outro = x;
-            break;
-          }
-        }
-      });
-    return r;
-  }
+  const analisa = (afd, isoD, k) => como(k || state.selectedSector, () => analisa1(afd, isoD));
   /* build 285: até que horas o ponto foi coletado (a última batida do dia no arquivo) */
   function ultimoCorte(afd, isoD) {
     const todas = Object.values(afd.punches[isoD] || {}).flat();
@@ -377,87 +344,17 @@
     return out;
   }
 
-  let afdAtual = null,
-    setorConf = null;
+  let afdAtual = null;
   function fecha() {
-    if (window.pontoPainel) window.pontoPainel.para();
     const o = document.getElementById('afdOv');
     if (o) o.remove();
   }
-  /* build 272: separa quem é de outro setor (com atalho para conferir lá) de quem não está em nenhuma escala */
-  function foraHtml(r) {
-    if (!r.fora.length) return '';
-    const bat = (x) => esc(x.nome) + ' (' + x.v.map(hh).join(' ') + ')';
-    const porSetor = {};
-    r.fora.filter((x) => x.outro).forEach((x) => (porSetor[x.outro] = porSetor[x.outro] || []).push(x));
-    const sem = r.fora.filter((x) => !x.outro);
-    let h = '';
-    const ks = Object.keys(porSetor);
-    if (ks.length)
-      h += `<div class="afd-outros"><p class="helper"><b>De outros setores</b> (bateram no mesmo relógio; não entram nesta conferência):</p>${ks
-        .map(
-          (k) =>
-            `<p class="helper"><button type="button" class="button outline afd-ir" data-afd-setor="${k}">Conferir ${esc(SECTORS[k])} (${porSetor[k].length})</button> <small>${porSetor[k].map((x) => esc(x.nome)).join(', ')}</small></p>`,
-        )
-        .join('')}</div>`;
-    if (sem.length)
-      h += `<p class="helper"><b>${r.todos ? 'Bateram ponto e não estão em nenhuma escala' : 'Bateram ponto e não estão em nenhuma escala' + (window.SETOR_TRAVADO ? ' deste setor' : '')} (nome diferente ou pessoa nova):</b> ${sem.map(bat).join('; ')}</p>`;
-    return h;
-  }
+  /* build 316: a tela é a página do ponto.js, cópia da conferência do Metas da Loja */
   function desenha(isoD) {
-    return comCache(() => desenha0(isoD));
-  }
-  /* build 314: a tela é o painel do ponto.js, no formato da conferência do Metas da Loja */
-  function desenha0(isoD) {
     fecha();
-    const ks = setoresConta();
-    /* build 272: quem tem mais de um setor já abre em "Todos os setores" */
-    if (!setorConf || (setorConf !== '__todos' && !ks.includes(setorConf)) || (setorConf === '__todos' && ks.length < 2)) setorConf = ks.length > 1 ? '__todos' : state.selectedSector;
-    window.pontoPainel.mostra({
-      afd: afdAtual,
-      iso: isoD,
-      r: afdAtual && isoD ? analisa(afdAtual, isoD, setorConf) : null,
-      ks,
-      setor: setorConf,
-      trocaSetor(k) {
-        setorConf = k;
-        desenha(isoD);
-      },
-    });
+    window.pontoPainel.abre(isoD);
   }
 
-  /* build 286: um botão de copiar para cada setor com alerta (cada encarregado recebe só o dele) */
-  function copiaSetoresHtml(r) {
-    const ks = [...new Set(r.linhas.filter((x) => x.nivel === 'erro' || x.nivel === 'atenção').map((x) => x.k))].filter(Boolean);
-    if (!ks.length) return '';
-    return `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${ks
-      .map((k) => {
-        const n = r.linhas.filter((x) => x.k === k && (x.nivel === 'erro' || x.nivel === 'atenção')).length;
-        return `<button type="button" class="button outline" data-afd-copia="${k}">${esc(SECTORS[k])} (${n})</button>`;
-      })
-      .join('')}</div>`;
-  }
-  /* build 285: texto dos alertas para colar no WhatsApp do encarregado */
-  function textoAlertas(r, soSetor) {
-    const DIAS = { domingo: 'Domingo', segunda: 'Segunda', terça: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sábado: 'Sábado' };
-    const dBr = r.iso.split('-').reverse().join('/').slice(0, 5);
-    const ls = r.linhas.filter((x) => (x.nivel === 'erro' || x.nivel === 'atenção') && (!soSetor || x.k === soSetor));
-    let t = '*Conferência do ponto · ' + (soSetor ? SECTORS[soSetor] + ' · ' : '') + (DIAS[r.pos.key] || r.pos.key) + ' ' + dBr + '*\n' + (r.diaCompleto ? 'Ponto do dia inteiro' : 'Ponto coletado até ' + hh(r.corte)) + '\n';
-    if (!ls.length) return t + '\n✅ Nenhum problema.';
-    const grupos = {};
-    ls.forEach((x) => {
-      const g = soSetor ? '' : SECTORS[x.k] || x.setor || '';
-      (grupos[g] = grupos[g] || []).push(x);
-    });
-    Object.keys(grupos).forEach((g) => {
-      t += '\n' + (g ? '*' + g + '*\n' : '');
-      grupos[g].forEach((x) => {
-        const al = [...(x.agora || []).map((a) => a.k + ': ' + a.t), ...x.alertas.filter((a) => a[0] !== 'info').map((a) => a[1])];
-        t += (x.nivel === 'erro' ? '🔴 ' : '🟠 ') + x.nome + ' (' + (x.prev0 || x.prev) + '): ' + al.join('; ') + '\n';
-      });
-    });
-    return t.trim();
-  }
   function copia(txt, setor) {
     window.__ultimaCopia = txt;
     const ok = () => toast('Alertas ' + (setor ? 'de ' + setor + ' ' : '') + 'copiados. É só colar no WhatsApp do encarregado.', true);
@@ -480,121 +377,103 @@
     ta.remove();
   }
 
-  /* build 285: lança falta/atestado direto da conferência (pergunta se recalcula as folgas) */
-  async function lancaFalta(ref, isoD) {
-    const [k, idx] = ref.split('|');
-    const nome = como(k, () => (roster()[+idx] || {}).name || '');
-    const tipo = await askEscolha('Lançar o quê para ' + nome + ' em ' + isoD.split('-').reverse().join('/') + '?', [
-      ['falta', 'Falta'],
-      ['atestado', 'Atestado'],
-      ['outro', 'Afastamento'],
-    ]);
-    if (!tipo) return;
-    const rec = await askEscolha('As folgas e os domingos das outras pessoas:\n\nSemana travada não muda.', [
-      ['so', 'Não mexer (só registrar)'],
-      ['recalc', 'Recalcular'],
-    ]);
-    if (!rec) return;
-    const orig = state.selectedSector;
-    state.selectedSector = k;
-    try {
-      snapDesfazer && snapDesfazer();
-    } catch (e) {}
-    addAusencia(+idx, tipo, isoD, isoD, rec === 'recalc');
-    state.selectedSector = orig;
-    if (typeof save === 'function') save();
-    render();
-    desenha(isoD);
-  }
-
-  /* build 285: resumo da semana por pessoa (dias com ponto no arquivo) */
-  function resumoSemana(isoD) {
-    const pos = diaNaEscala(isoD);
-    if (!pos) return;
-    const dias = afdAtual.dias.filter((d) => {
-      const p = diaNaEscala(d);
-      return p && p.wi === pos.wi;
-    });
-    const pessoas = {};
-    dias.forEach((d) => {
-      const r = analisa(afdAtual, d, setorConf);
-      r.linhas.forEach((l) => {
-        const id = (l.k || '') + '|' + l.nome;
-        const p = (pessoas[id] = pessoas[id] || { nome: l.nome, setor: l.setor || '', atrasos: 0, faltas: 0, saldo: 0, extras: 0, erros: 0 });
-        l.alertas.forEach((a) => {
-          if (/^Chegou .*depois/.test(a[1])) p.atrasos++;
-          if (/^Sem nenhuma batida/.test(a[1])) p.faltas++;
-          if (a[0] === 'erro') p.erros++;
-        });
-        if (l.saldo !== null) {
-          p.saldo += l.saldo;
-          if (l.saldo > TOL) p.extras += l.saldo;
-        }
-      });
-    });
-    const lista = Object.values(pessoas).sort((a, b) => b.faltas - a.faltas || b.atrasos - a.atrasos || Math.abs(b.saldo) - Math.abs(a.saldo) || a.nome.localeCompare(b.nome));
-    const todos = setorConf === '__todos';
-    fecha();
-    const o = document.createElement('div');
-    o.id = 'afdOv';
-    o.className = 'afd-ov';
-    const sal = (n) => (n > TOL ? '<b class="afd-mais">+' + dur(n) + '</b>' : n < -TOL ? '<b class="afd-menos">' + dur(n) + '</b>' : '0h00');
-    o.innerHTML = `<div class="afd-box" role="dialog" aria-label="Resumo da semana do ponto"><div class="afd-top"><h3>Resumo da semana ${pos.wi + 1} · ponto</h3><button type="button" class="button outline" id="afdVolta">Voltar ao dia</button></div>
-      <p class="helper">Dias com ponto no arquivo: <b>${dias.map((d) => d.split('-').reverse().join('/').slice(0, 5)).join(', ')}</b>. Saldo = horas trabalhadas menos a jornada (só dias com entrada e saída).</p>
-      <div class="afd-scroll"><table class="afd-tbl afd-resumo"><thead><tr><th>Colaboradora</th>${todos ? '<th>Setor</th>' : ''}<th>Faltas</th><th>Atrasos</th><th>Hora extra</th><th>Saldo</th></tr></thead><tbody>${lista
-        .map(
-          (p) =>
-            `<tr class="${p.faltas || p.erros ? 'afd-erro' : p.atrasos ? 'afd-atenção' : ''}"><td>${esc(p.nome)}</td>${todos ? '<td>' + esc(p.setor) + '</td>' : ''}<td>${p.faltas || '—'}</td><td>${p.atrasos || '—'}</td><td>${p.extras ? dur(p.extras) : '—'}</td><td>${sal(p.saldo)}</td></tr>`,
-        )
-        .join('')}</tbody></table></div></div>`;
-    document.body.appendChild(o);
-    o.querySelector('#afdVolta').onclick = () => desenha(isoD);
-    o.addEventListener('click', (ev) => ev.target === o && fecha());
-  }
-
-  /* build 314: abre a conferência sem precisar do arquivo, com as batidas já guardadas na conta */
-  const infoPonto = (sec) => (sec && sec.pontoInfo) || null;
-  function salvoNaConta() {
+  /* build 316: as batidas guardadas na conta no formato do arquivo do relógio (como vieram, sem as correções à mão),
+     para ligar nomes sem precisar do arquivo */
+  function guardadoNaConta() {
     const punches = {},
       names = {};
     let info = null;
     setoresConta().forEach((k) => {
       const sec = state.sectors[k];
-      if (!sec || !sec.ponto) return;
-      const a = afdDoPonto(sec);
-      Object.entries(a.punches).forEach(([d, o]) => Object.assign((punches[d] = punches[d] || {}), o));
-      Object.assign(names, a.names);
-      const i = infoPonto(sec);
+      if (!sec) return;
+      [sec, window.SETOR_TRAVADO ? null : sec.pontoFora].filter(Boolean).forEach((o) =>
+        Object.entries(o.ponto || {}).forEach(([d, x]) =>
+          Object.entries(x).forEach(([n, v]) => {
+            (punches[d] = punches[d] || {})[n] = v;
+            names[n] = (o.nomes && o.nomes[n]) || n;
+          }),
+        ),
+      );
+      const i = sec.pontoInfo;
       if (i && (!info || i.lido > info.lido)) info = i;
     });
     const dias = Object.keys(punches).sort();
-    if (!dias.length) return null;
-    return { names, punches, dias, empresa: (info && info.empresa) || '', gerado: (info && info.gerado) || null, lido: (info && info.lido) || '', salvo: true };
+    return dias.length ? { names, punches, dias, empresa: '', gerado: null, ...info } : null;
   }
   function abreConferencia(isoD) {
-    const s = salvoNaConta();
-    /* o arquivo aberto agora há pouco vale mais que o guardado, a não ser que outra conta esteja aberta ou alguém tenha enviado um mais novo */
-    if (!afdAtual || afdAtual.salvo || afdAtual.sectors !== state.sectors || (s && s.lido > (afdAtual.lido || ''))) afdAtual = s;
-    if (!afdAtual) return desenha(null);
-    const dentro = afdAtual.dias.filter((d) => diaNaEscala(d));
-    desenha(isoD || dentro[dentro.length - 1] || afdAtual.dias[afdAtual.dias.length - 1]);
+    desenha(isoD || null);
   }
   /* liga os nomes do relógio aos da escala sem sair da conferência */
-  async function ligaNomes(k, isoD) {
+  async function ligaNomes(k) {
+    const g = guardadoNaConta(),
+      /* o arquivo aberto agora há pouco tem mais nomes que o guardado, a não ser que outra conta esteja aberta */
+      afd = afdAtual && afdAtual.sectors === state.sectors && !(g && g.lido > afdAtual.lido) ? afdAtual : g;
+    if (!afd) return false;
+    nomesPonto = [...new Set(Object.values(afd.names).map(norm))];
     const orig = state.selectedSector;
     state.selectedSector = k;
     let r;
     try {
-      r = await conferirNomes(afdAtual, 'Salvar');
+      r = await conferirNomes(afd, 'Salvar');
     } finally {
       state.selectedSector = orig;
     }
-    if (r !== 'mudou') return;
-    guardaConferencia(afdAtual);
+    if (r !== 'mudou') return false;
+    guardaConferencia(afd);
     render();
-    desenha(isoD);
+    return true;
   }
-  window.afdConferir = { parseAfd, analisa, desenha, abre: abreConferencia, ligaNomes, lancaFalta, resumoSemana, copia, textoAlertas, copiaSetoresHtml, foraHtml, fecha, como, ajustaBatidas, diaNaEscala, setoresConta };
+  /* build 316: o que a escala manda para cada pessoa num dia (folga, domingo, férias, horário), em todos os setores.
+     Vale para o ciclo aberto e para os ciclos guardados. */
+  function escalaDoDia(isoD) {
+    const out = [];
+    setoresConta().forEach((k) => {
+      const sec = state.sectors[k];
+      if (!sec || !sec.weeks) return;
+      como(k, () => {
+        const base = state.baseMonday,
+          semanas = sec.weeks,
+          c = diaNaEscala(isoD) ? null : (sec.ciclos || []).find((x) => x.inicio && x.semanas && isoD >= x.inicio && isoD < addIso(x.inicio, 28));
+        try {
+          if (c) {
+            state.baseMonday = c.inicio;
+            sec.weeks = c.semanas;
+          }
+          const pos = diaNaEscala(isoD);
+          if (!pos || !sec.weeks[pos.wi]) return;
+          const w = sec.weeks[pos.wi],
+            d = date(pos.key, pos.wi),
+            ferAberto = typeof feriadoAberto === 'function' && !!feriadoAberto(d),
+            ef = ferAberto ? escFeriado(isoD) : null;
+          w.employees.forEach((e) => {
+            const a = ausente(e, pos.key, pos.wi);
+            if (!e.name || (a && ['saiu', 'entra'].includes(a.tipo))) return;
+            if (ferAberto && !(ef && ef.ok)) return; /* feriado aberto ainda sem escala: não dá para dizer quem faltou */
+            const l = linha(e, w, pos, [], 0, false),
+              x = { k, nome: e.name, posto: (e.station && POST_NAMES[e.station]) || '', status: 'trabalho', entrada: null, alm_ini: null, alm_fim: null, saida: null };
+            /* falta lançada na escala continua sendo dia de trabalho: a conferência conta como falta */
+            if (a && a.tipo !== 'falta') x.status = 'ferias';
+            else if (!ferAberto && closedDay(pos.key, pos.wi)) x.status = 'feriado_fechado';
+            else if (l.folga) x.status = 'folga';
+            else {
+              if (l.ausencia) Object.assign(l, linha({ ...e }, w, pos, [], 0, false));
+              x.status = ferAberto ? 'feriado' : pos.key === 'domingo' ? 'domingo' : 'trabalho';
+              Object.assign(x, { entrada: l.st, alm_ini: l.ls, alm_fim: l.le, saida: l.en });
+              if (pos.key !== 'domingo') x.carga = l.carga;
+            }
+            out.push(x);
+          });
+        } finally {
+          if (c) {
+            state.baseMonday = base;
+            sec.weeks = semanas;
+          }
+        }
+      });
+    });
+    return out;
+  }
+  window.afdConferir = { parseAfd, analisa, abre: abreConferencia, ligaNomes, escalaDoDia, como, diaNaEscala, setoresConta, arquivo: () => afdAtual };
 
   /* ===== build 293: relatório do mês (faltas, atestados, férias, atrasos, horas extras e saldo por pessoa) =====
      As batidas ficam guardadas em sector().ponto (até 90 dias) e, para cada dia completo já conferido, um retrato do
@@ -618,6 +497,48 @@
   function guardaConferencia(afd) {
     return comCache(() => guardaConferencia0(afd));
   }
+  const infoDe = (afd) => ({ empresa: afd.empresa || '', gerado: afd.gerado || null, lido: afd.lido || new Date().toISOString(), arquivo: afd.arquivo || '' });
+  /* build 316: quem bate no relógio e não está em nenhuma escala também aparece na conferência (como no Metas da Loja).
+     Fica só no primeiro setor da conta: { nomes, ponto, pontoAj, pontoJust, apr }, pelos últimos 62 dias. */
+  function guardaFora(afd) {
+    if (window.SETOR_TRAVADO) return;
+    const ks = setoresConta().filter((k) => state.sectors[k]),
+      sec = state.sectors[ks[0]];
+    if (!sec) return;
+    const daEscala = {};
+    ks.forEach((k) =>
+      como(k, () => {
+        const emps = ((sector().weeks || [])[0] || { employees: [] }).employees.filter((e) => e.name && !/^colaboradora \d+$/i.test(e.name));
+        Object.keys(afd.names).forEach((p) => {
+          if (acha(afd.names[p], emps)) daEscala[p] = 1;
+        });
+      }),
+    );
+    const f = sec.pontoFora && typeof sec.pontoFora === 'object' ? sec.pontoFora : {},
+      desde = addIso(hojeIso(), -62);
+    f.nomes = f.nomes || {};
+    f.ponto = f.ponto || {};
+    afd.dias.forEach((d) => {
+      if (d < desde) return;
+      Object.entries(afd.punches[d]).forEach(([p, v]) => {
+        if (daEscala[p]) return;
+        (f.ponto[d] = f.ponto[d] || {})[p] = v;
+        f.nomes[p] = afd.names[p] || 'PIS ' + p;
+      });
+    });
+    /* sai quem entrou na escala (ou teve o nome ligado) e o que ficou velho */
+    ['ponto', 'pontoAj', 'pontoJust'].forEach((c) =>
+      Object.keys(f[c] || {}).forEach((d) => {
+        Object.keys(daEscala).forEach((p) => delete f[c][d][p]);
+        if (d < desde || !Object.keys(f[c][d]).length) delete f[c][d];
+      }),
+    );
+    const vivos = new Set(Object.values(f.ponto).flatMap((o) => Object.keys(o)));
+    [f.nomes, f.apr || {}].forEach((o) => Object.keys(o).forEach((p) => vivos.has(p) || delete o[p]));
+    if (vivos.size) sec.pontoFora = f;
+    else delete sec.pontoFora;
+    sec.pontoInfo = infoDe(afd);
+  }
   function guardaConferencia0(afd) {
     const ult = afd.dias[afd.dias.length - 1];
     setoresConta().forEach((k) =>
@@ -625,7 +546,7 @@
         const sec = sector();
         if (!sec || !sec.weeks || !sec.weeks[0] || !sec.weeks[0].employees.some((e) => e.name && !/^colaboradora \d+$/i.test(e.name))) return;
         guardaHistorico(afd);
-        sec.pontoInfo = { empresa: afd.empresa || '', gerado: afd.gerado || null, lido: afd.lido || new Date().toISOString() };
+        sec.pontoInfo = infoDe(afd);
         /* build 314: ninguém deste setor foi reconhecido no arquivo (nomes diferentes ou relógio de outra loja):
            não guarda o dia como "todo mundo faltou" no Relatório do mês */
         const emps = sec.weeks[0].employees;
@@ -636,6 +557,7 @@
         });
       }),
     );
+    guardaFora(afd);
     if (typeof save === 'function') save();
   }
   function afdDoPonto(sec) {
@@ -1033,10 +955,18 @@
       /* build 301: avisa na hora e deixa a tela mostrar o aviso antes de ler (arquivo de anos de ponto) */
       if (typeof toast === 'function') toast('Lendo o arquivo do ponto…', true);
       await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
-      const txt = await t.files[0].text();
-      afdAtual = parseAfd(txt);
+      const nomeArq = t.files[0].name,
+        novo = parseAfd(await t.files[0].text());
       t.value = '';
-      if (!afdAtual.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
+      if (!novo.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
+      /* build 316: arquivo do relógio de outra loja misturaria as pessoas das duas */
+      const ant = guardadoNaConta();
+      if (ant && ant.empresa && novo.empresa && norm(ant.empresa) !== norm(novo.empresa)) {
+        if (!(await askConfirm('Este arquivo é de ' + novo.empresa + ', e o ponto guardado nesta conta é de ' + ant.empresa + '.\n\nAbrir mesmo assim?'))) return;
+        setoresConta().forEach((k) => state.sectors[k] && delete state.sectors[k].pontoFora);
+      }
+      afdAtual = novo;
+      afdAtual.arquivo = nomeArq;
       afdAtual.lido = new Date().toISOString();
       Object.defineProperty(afdAtual, 'sectors', { value: state.sectors, writable: true });
       try {
@@ -1044,9 +974,7 @@
       } catch (x) {
         console.warn(x);
       }
-      /* abre no último dia que está dentro do ciclo */
-      const dentro = afdAtual.dias.filter((d) => diaNaEscala(d));
-      desenha(dentro.length ? dentro[dentro.length - 1] : afdAtual.dias[afdAtual.dias.length - 1]);
+      desenha(null);
     } catch (e) {
       toast('Não consegui ler o arquivo: ' + e.message);
     }

@@ -28,36 +28,8 @@ emp('000000000001','MARIA DA SILVA');emp('000000000002','JOANA SOUZA');emp('0000
 fs.writeFileSync('/tmp/afd-teste.txt',L.join('\r\n')+'\r\n');
 await A.setInputFiles('#afdFile','/tmp/afd-teste.txt');await A.waitForTimeout(600);
 
-const txt=await A.evaluate(()=>document.getElementById('afdOv').innerText);
-T('mostra até que horas o ponto foi coletado',/Ponto coletado até 17:30/.test(txt),txt.slice(0,300));
+const txt=await A.evaluate(d=>afdConferir.analisa(afdConferir.arquivo(),d).linhas.map(l=>l.nome+': '+l.alertas.map(a=>a[1]).join('; ')).join('\n'),info.terca);
 T('turno diferente: Joana (2º turno 09:06) entrou 07:00',/Joana Souza[\s\S]*parece o 1º turno/.test(txt),txt);
 T('almoço fora do horário: Maria saiu 11:00 (escala 12:00)',/Saiu pro almoço 11:00 \(escala 12:00\)/.test(txt));
-/* copiar alertas */
-await A.click('#afdCopia');await A.waitForTimeout(300);
-const cp=await A.evaluate(()=>window.__ultimaCopia||'');
-T('copiar alertas: texto com dia, coleta e pessoas',/Conferência do ponto · Terça/.test(cp)&&/coletado até 17:30/.test(cp)&&/🔴 Ana Pereira/.test(cp)&&/Maria da Silva.*Saiu pro almoço 11:00/.test(cp),cp);
-T('copiar alertas: não inclui quem está ok',!/Fulana/i.test(cp));
-/* copiar só de um setor */
-await A.evaluate(()=>{const s=document.getElementById('afdSetor');s.value='__todos';s.dispatchEvent(new Event('change'))});await A.waitForTimeout(300);
-const bts=await A.evaluate(()=>[...document.querySelectorAll('[data-afd-copia]')].map(b=>b.innerText));
-T('um botão de copiar por setor com alerta',bts.length>=1&&/Frente de Caixa \(\d+\)/.test(bts[0]),bts.join(','));
-await A.click('[data-afd-copia="frente-caixa"]');await A.waitForTimeout(300);
-const cs=await A.evaluate(()=>window.__ultimaCopia||'');
-T('cópia do setor: título com o setor e só gente dele',/Conferência do ponto · Frente de Caixa · Terça/.test(cs)&&/Ana Pereira/.test(cs)&&!/\*Frente de Caixa\*/.test(cs),cs.slice(0,200));
-/* resumo da semana */
-await A.click('#afdResumo');await A.waitForTimeout(300);
-const rs=await A.evaluate(()=>document.getElementById('afdOv').innerText);
-T('resumo da semana abre com faltas/atrasos/saldo',/Resumo da semana 1/.test(rs)&&/Ana Pereira\tFrente de Caixa\t1\t/.test(rs)&&/Saldo/.test(rs),rs.slice(0,600));
-await A.click('#afdVolta');await A.waitForTimeout(300);
-/* lançar falta da Ana (build 314: a tela já abre com todo mundo, não só quem tem problema) */
-const temBt=await A.evaluate(()=>!!document.querySelector('[data-afd-lanca]'));
-T('botão Lançar falta na linha de quem não bateu',temBt);
-await A.click('[data-afd-lanca]');await A.waitForTimeout(200);
-await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().querySelector('[data-e="falta"]').click());await A.waitForTimeout(200);
-await A.evaluate(()=>[...document.querySelectorAll('.ask-overlay')].pop().querySelector('[data-e="so"]').click());await A.waitForTimeout(400);
-const aus=await A.evaluate(()=>JSON.stringify(roster()[2].aus));
-T('falta registrada no dia',/"tipo":"falta"/.test(aus)&&aus.includes(info.terca),aus);
-const t2=await A.evaluate(()=>document.getElementById('afdOv').innerText);
-T('depois de lançar, a Ana aparece como Falta (sem erro)',/Ana Pereira\tFrente de Caixa\tFalta\t/.test(t2)&&!/Ana Pereira[^\n]*\n[^\n]*Sem nenhuma/.test(t2),t2.slice(0,900));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
