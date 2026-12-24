@@ -90,7 +90,7 @@ function carregarPonto(dia, ini0){
     if(A.nomes[p] && !A.setor[p]) A.setor[p]={setor:SECTORS[k], posto:''}; }
   /* pessoas da escala que o relógio não conhece (só setores com alguém de verdade) */
   for(const e of window.afdConferir.escalaDoDia(ptAgoraBR().dia)){ if(e.status==='ferias') continue; const semNome=/^colaboradora \d+$/i.test(e.nome);
-    if(semNome && !setorEmUso(e.k)) continue; A.naEscala++; if(!comPonto.has(chave(e.k,e.nome))) A.semPar.push(e); }
+    if(semNome && !setorEmUso(e.k)) continue; A.naEscala++; if(!comPonto.has(chave(e.k,e.nome)) && !(state.sectors[e.k].pontoInfo?.semBatida||[]).includes(e.nome)) A.semPar.push(e); }
   const i=infoPonto(); if(i){ A.arquivo=i.arquivo||''; A.empresa=i.empresa; if(i.gerado) A.gerado=i.gerado; else if(i.lido && A.maxDia){ const u=ultimaBatida(A); A.gerado={dia:A.maxDia, min:u}; } }
   return A;
 }

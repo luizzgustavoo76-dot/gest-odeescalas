@@ -26,7 +26,7 @@ L[0]=('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('M
 const emp=(pis,nome)=>{nsr++;L.push(String(nsr).padStart(9,'0')+'5'+'22122026'+'0800'+'I'+pis+pad(nome,52))};
 const bat=(dt,p,hs)=>hs.forEach(h=>{nsr++;L.push(String(nsr).padStart(9,'0')+'3'+dt+h+p)});
 const P=i=>String(i).padStart(12,'0');
-['ANA RIBEIRO','BRUNO COSTA','CARLA NUNES','DIEGO ALVES','ELISA MOURA','FABIO PRADO','GILDA REIS','HELENA DIAS','IGOR MATOS','JULIA PIRES'].forEach((n,i)=>emp(P(i+1),n));
+['ANA RIBEIRO','BRUNO COSTA','CARLA NUNES','DIEGO ALVES','ELISA MOURA','XAVIER LEAL','YARA PINTO','HELENA DIAS','IGOR MATOS','JULIA PIRES'].forEach((n,i)=>emp(P(i+1),n));
 const D='22122026',dia=['0700','1200','1400','1724'];
 /* ontem: Bruno saiu 21:00 e hoje entrou 07:30 (10h30 de descanso) */
 bat('21122026',P(1),dia);bat('21122026',P(2),['0906','1300','1500','2100']);

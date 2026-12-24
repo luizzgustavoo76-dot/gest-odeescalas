@@ -155,6 +155,24 @@
     return null;
   }
 
+  /* build 317: todo mundo que está em alguma das 4 semanas, uma vez cada (a Semana 1 não tem quem entrou depois) */
+  function equipeDe(sec) {
+    const vistos = new Set(),
+      out = [];
+    ((sec && sec.weeks) || []).forEach((w) =>
+      (w.employees || []).forEach((e) => {
+        const n = norm(e.name);
+        if (!n || vistos.has(n)) return;
+        vistos.add(n);
+        out.push(e);
+      }),
+    );
+    return out;
+  }
+  /* posição da pessoa na ficha do setor (a lista de cada semana segue a mesma ordem) */
+  const idxFicha = (sec, e) => Math.max(-1, ...sec.weeks.map((w) => w.employees.indexOf(e)));
+  const SEM_NOME = /^colaboradora \d+$/i;
+
   /* data (aaaa-mm-dd) -> {wi, key} dentro do ciclo de 4 semanas */
   /* build 301: as 28 datas do ciclo são montadas uma vez por data inicial (antes: até 28 contas de data para cada dia do arquivo,
      e o AFD traz anos de histórico) */
@@ -400,8 +418,135 @@
     const dias = Object.keys(punches).sort();
     return dias.length ? { names, punches, dias, empresa: '', gerado: null, ...info } : null;
   }
+  /* build 317: ponto guardado como "fora da escala" de alguém que está na equipe passa para a pessoa ao abrir a tela */
+  function reconheceGuardados() {
+    const ks = setoresConta().filter((k) => state.sectors[k]),
+      f = !window.SETOR_TRAVADO && ks[0] && state.sectors[ks[0]].pontoFora;
+    if (!f || !f.nomes) return;
+    const g = guardadoNaConta();
+    if (!g) return;
+    nomesPonto = [...new Set(Object.values(g.names).map(norm))];
+    const nomes = Object.values(f.nomes),
+      tem = comCache(() =>
+        ks.some((k) =>
+          como(k, () => {
+            const emps = equipeDe(sector()).filter((e) => !SEM_NOME.test(e.name));
+            return nomes.some((n) => acha(n, emps));
+          }),
+        ),
+      );
+    if (tem) guardaConferencia(g);
+  }
   function abreConferencia(isoD) {
+    try {
+      reconheceGuardados();
+    } catch (x) {
+      console.warn(x);
+    }
     desenha(isoD || null);
+  }
+
+  /* ===== build 317: "é a mesma pessoa?" — só quando alguém da escala não está no relógio e há um nome parecido sobrando lá ===== */
+  const partes = (n) => norm(n).split(' ').filter((x) => x && !/^(DE|DA|DO|DAS|DOS|E)$/.test(x));
+  const quase = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && lev(a, b) <= (Math.min(a.length, b.length) >= 8 ? 2 : 1));
+  function parecidos(a, b) {
+    const x = partes(a),
+      y = partes(b);
+    if (!x.length || !y.length || !quase(x[0], y[0])) return 0;
+    const iguais = x.slice(1).filter((p) => y.slice(1).some((q) => quase(p, q))).length;
+    if (iguais) return 1 + iguais;
+    return x.length === 1 || y.length === 1 ? 1 : 0;
+  }
+  function duvidasDeNome(afd) {
+    return comCache(() => {
+      const ult = afd.dias[afd.dias.length - 1],
+        desde = addIso(ult, -15),
+        ultimo = {},
+        dono = new Set(),
+        semPar = [];
+      afd.dias.forEach((d) => d >= desde && Object.keys(afd.punches[d]).forEach((p) => (ultimo[p] = d)));
+      setoresConta().forEach((k) =>
+        como(k, () => {
+          const sec = sector();
+          if (!sec || !sec.weeks) return;
+          const emps = equipeDe(sec).filter((e) => !SEM_NOME.test(e.name)),
+            achados = new Set();
+          Object.keys(afd.names).forEach((p) => {
+            const e = acha(afd.names[p], emps);
+            if (e) (dono.add(p), achados.add(e));
+          });
+          emps.forEach((e) => achados.has(e) || semPar.push({ k, nome: e.name, i: idxFicha(sec, e) }));
+        }),
+      );
+      const sobras = new Map();
+      Object.keys(ultimo).forEach((p) => {
+        const n = afd.names[p];
+        if (n && !dono.has(p) && !/^PIS /.test(n)) sobras.set(norm(n), { nome: n, dia: ultimo[p] });
+      });
+      return semPar
+        .map((x) => {
+          const nao = ((state.roster && state.roster[x.k] && state.roster[x.k][x.i]) || {}).afdNao || [];
+          x.ops = [...sobras.values()]
+            .filter((s) => !nao.includes(norm(s.nome)))
+            .map((s) => ({ ...s, pts: parecidos(x.nome, s.nome) }))
+            .filter((s) => s.pts)
+            .sort((a, b) => b.pts - a.pts);
+          return x;
+        })
+        .filter((x) => x.ops.length);
+    });
+  }
+  function perguntaMesma(x, s) {
+    return new Promise((res) => {
+      const ov = document.createElement('div');
+      ov.className = 'ask-overlay';
+      ov.id = 'mesmaPessoa';
+      const q = (r, n, d) => `<div style="border:1px solid #d9dee7;border-radius:10px;padding:9px 12px;margin:8px 0"><small>${r}</small><br /><b>${esc(n)}</b><br /><small>${esc(d)}</small></div>`;
+      ov.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true" aria-label="É a mesma pessoa?"><h3 style="margin:0">É a mesma pessoa?</h3>${q('No relógio de ponto', s.nome, 'última batida em ' + s.dia.slice(8) + '/' + s.dia.slice(5, 7))}${q('Na escala', x.nome, SECTORS[x.k])}
+        <div class="ask-actions ask-escolha"><button type="button" class="button" data-e="sim">É a mesma pessoa</button><button type="button" class="button outline" data-e="corrige">É a mesma, corrigir o nome na escala</button><button type="button" class="button outline" data-e="nao">Não é a mesma pessoa</button><button type="button" class="button outline" data-e="depois">Perguntar depois</button></div></div>`;
+      ov.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-e]');
+        if (!b) return;
+        ov.remove();
+        res(b.dataset.e);
+      });
+      document.body.appendChild(ov);
+      ov.querySelector('[data-e="sim"]').focus();
+    });
+  }
+  /* devolve true se ligou alguém. Não cria pessoa nem posto e não mexe em turno nem folga: só guarda o nome do relógio na ficha */
+  async function tiraDuvidas(afd) {
+    const usados = new Set(),
+      dona = state.sectors;
+    let mudou = false,
+      disse = false;
+    fora: for (const x of duvidasDeNome(afd)) {
+      for (const s of x.ops) {
+        if (usados.has(norm(s.nome))) continue;
+        const v = await perguntaMesma(x, s);
+        if (state.sectors !== dona) return false; /* abriu outra conta com a pergunta na tela */
+        if (v === 'depois') break fora;
+        const r = como(x.k, () => roster()[x.i]);
+        if (!r || r.name !== x.nome) break; /* o cadastro mudou enquanto a pergunta estava na tela */
+        disse = true;
+        if (v === 'nao') {
+          r.afdNao = [...new Set([...(r.afdNao || []), norm(s.nome)])];
+          continue;
+        }
+        r.afdNome = [...new Set([...(r.afdNome || []), norm(s.nome)])];
+        if (v === 'corrige') {
+          r.name = nomeBonito(s.nome);
+          como(x.k, () => sector().weeks.forEach((w) => w.employees[x.i] && (w.employees[x.i].name = r.name)));
+        }
+        usados.add(norm(s.nome));
+        mudou = true;
+        break;
+      }
+    }
+    if (mudou) guardaConferencia(afd);
+    else if (disse) save();
+    if (mudou) render();
+    return mudou;
   }
   /* liga os nomes do relógio aos da escala sem sair da conferência */
   async function ligaNomes(k) {
@@ -414,10 +559,11 @@
     state.selectedSector = k;
     let r;
     try {
-      r = await conferirNomes(afd, 'Salvar');
+      r = await conferirNomes(afd, 'Salvar', true);
     } finally {
       state.selectedSector = orig;
     }
+    if (r === 'ok') toast('Nenhum nome foi ligado: escreva ao lado da pessoa o nome dela como está no relógio.');
     if (r !== 'mudou') return false;
     guardaConferencia(afd);
     render();
@@ -508,9 +654,10 @@
     const daEscala = {};
     ks.forEach((k) =>
       como(k, () => {
-        const emps = ((sector().weeks || [])[0] || { employees: [] }).employees.filter((e) => e.name && !/^colaboradora \d+$/i.test(e.name));
+        const emps = equipeDe(sector()).filter((e) => !SEM_NOME.test(e.name));
         Object.keys(afd.names).forEach((p) => {
-          if (acha(afd.names[p], emps)) daEscala[p] = 1;
+          const e = acha(afd.names[p], emps);
+          if (e && !daEscala[p]) daEscala[p] = { k, nome: e.name };
         });
       }),
     );
@@ -526,6 +673,23 @@
         f.nomes[p] = afd.names[p] || 'PIS ' + p;
       });
     });
+    /* build 317: quem passou a ser reconhecido leva junto o que foi corrigido à mão (batida lançada, justificativa, aprendiz) */
+    ['pontoAj', 'pontoJust'].forEach((c) =>
+      Object.entries(f[c] || {}).forEach(([d, x]) =>
+        Object.keys(x).forEach((p) => {
+          const q = daEscala[p];
+          if (!q) return;
+          const dest = (state.sectors[q.k][c] = state.sectors[q.k][c] || {});
+          dest[d] = dest[d] || {};
+          if (dest[d][q.nome] === undefined) dest[d][q.nome] = x[p];
+        }),
+      ),
+    );
+    Object.keys(f.apr || {}).forEach((p) => {
+      const q = daEscala[p],
+        x = q && ((state.roster && state.roster[q.k]) || []).find((y) => y && y.name === q.nome);
+      if (x) x.aprendiz = true;
+    });
     /* sai quem entrou na escala (ou teve o nome ligado) e o que ficou velho */
     ['ponto', 'pontoAj', 'pontoJust'].forEach((c) =>
       Object.keys(f[c] || {}).forEach((d) => {
@@ -537,19 +701,30 @@
     [f.nomes, f.apr || {}].forEach((o) => Object.keys(o).forEach((p) => vivos.has(p) || delete o[p]));
     if (vivos.size) sec.pontoFora = f;
     else delete sec.pontoFora;
-    sec.pontoInfo = infoDe(afd);
+    sec.pontoInfo = { ...infoDe(afd), ...(sec.pontoInfo && sec.pontoInfo.semBatida ? { semBatida: sec.pontoInfo.semBatida } : {}) };
   }
   function guardaConferencia0(afd) {
     const ult = afd.dias[afd.dias.length - 1];
     setoresConta().forEach((k) =>
       como(k, () => {
         const sec = sector();
-        if (!sec || !sec.weeks || !sec.weeks[0] || !sec.weeks[0].employees.some((e) => e.name && !/^colaboradora \d+$/i.test(e.name))) return;
+        if (!sec || !sec.weeks || !equipeDe(sec).some((e) => !SEM_NOME.test(e.name))) return;
         guardaHistorico(afd);
+        const antes = (sec.pontoInfo && sec.pontoInfo.semBatida) || [];
         sec.pontoInfo = infoDe(afd);
+        /* cadastrado no relógio, mas ainda sem nenhuma batida: o nome está certo, não precisa ligar */
+        const todosEq = equipeDe(sec),
+          bate = new Set(Object.values(sec.ponto || {}).flatMap((o) => Object.keys(o))),
+          cad = new Set(antes);
+        Object.values(afd.names).forEach((n) => {
+          const e = acha(n, todosEq);
+          if (e) cad.add(e.name);
+        });
+        const semBatida = todosEq.map((e) => e.name).filter((n) => cad.has(n) && !bate.has(n) && !SEM_NOME.test(n));
+        if (semBatida.length) sec.pontoInfo.semBatida = semBatida;
         /* build 314: ninguém deste setor foi reconhecido no arquivo (nomes diferentes ou relógio de outra loja):
            não guarda o dia como "todo mundo faltou" no Relatório do mês */
-        const emps = sec.weeks[0].employees;
+        const emps = equipeDe(sec);
         if (!Object.values(afd.names).some((n) => acha(n, emps))) return;
         afd.dias.forEach((d) => {
           if (d >= ult || !diaNaEscala(d)) return; /* só dia completo e dentro do ciclo */
@@ -975,6 +1150,10 @@
         console.warn(x);
       }
       desenha(null);
+      const ultD = novo.dias[novo.dias.length - 1],
+        pess = Object.keys(novo.punches[ultD]).length;
+      toast('Arquivo aberto ✔ Última batida em ' + ultD.slice(8) + '/' + ultD.slice(5, 7) + ' às ' + hh(ultimoCorte(novo, ultD).corte) + ', ' + pess + (pess === 1 ? ' pessoa' : ' pessoas') + ' nesse dia.', true);
+      if (await tiraDuvidas(novo)) desenha(null);
     } catch (e) {
       toast('Não consegui ler o arquivo: ' + e.message);
     }
@@ -1048,7 +1227,7 @@
     /* quem bateu e não está em nenhuma semana */
     const vistos = new Set();
     Object.values(afd.punches).forEach((o) => Object.keys(o).forEach((p) => vistos.add(p)));
-    const emps = sec.weeks[0].employees;
+    const emps = equipeDe(sec);
     vistos.forEach((p) => {
       const n = afd.names[p] || 'PIS ' + p;
       if (!acha(n, emps)) plano.naoAchados.push(n);
@@ -1062,7 +1241,7 @@
   }
   function guardaHistorico0(afd) {
     const sec = sector(),
-      emps = sec.weeks[0].employees,
+      emps = equipeDe(sec),
       h = sec.ponto && typeof sec.ponto === 'object' ? sec.ponto : {};
     /* build 301: o AFD traz anos de histórico, mas só os últimos HIST_MAX_DIAS dias ficam. Vai do dia mais novo para o
        mais velho e para quando já há HIST_MAX_DIAS dias guardados mais novos (os mais velhos seriam apagados logo abaixo) */
@@ -1099,13 +1278,13 @@
   }
 
   /* ===== conferir nomes: liga quem está sem par no ponto e adiciona quem bateu e não está na escala ===== */
-  const PLACEHOLDER = /^colaboradora \d+$/i;
-  function conferirNomes(afd, rotulo) {
+  const PLACEHOLDER = SEM_NOME;
+  function conferirNomes(afd, rotulo, soLigar) {
     return new Promise((resolve) => {
       const sec = sector(),
-        emps = sec.weeks[0].employees,
+        emps = equipeDe(sec),
         sel = state.selectedSector;
-      const idxDe = (e) => emps.indexOf(e);
+      const idxDe = (e) => idxFicha(sec, e);
       /* quem do ponto já tem par; quem sobra */
       const usados = new Set(),
         parDe = {};
@@ -1184,11 +1363,11 @@
             ? `<h4 class="nm-h">Da escala, sem par no ponto (${semPar.length})</h4><p class="helper">Digite o nome dela como aparece no relógio. Quem ainda se chama "Colaboradora N" passa a ter o nome do ponto. Se a pessoa não bateu ponto nesse período, deixe em branco.</p><div class="nm-par">${linhasPar}</div>`
             : '<p class="helper">Todas as pessoas da escala foram encontradas no ponto. ✔</p>'
         }
-        <h4 class="nm-h">Bateram ponto e não estão na escala</h4>
+        <div${soLigar ? ' hidden' : ''}><h4 class="nm-h">Bateram ponto e não estão na escala</h4>
         <p class="helper">Marque só quem é <b>deste setor</b> para adicionar na equipe (nas 4 semanas)${deOutros ? ` · ${deOutros} já estão na equipe de outros setores e não aparecem aqui` : ''}. Mostra quem bateu ponto nos últimos 45 dias do arquivo.</p>
         <label class="nm-inativos"><input type="checkbox" id="nmIgnoraInativos" ${ignoraInativos ? 'checked' : ''} /> Ignorar quem não bate ponto há mais de 15 dias <small id="nmInativosQtd"></small></label>
         <input type="search" id="nmBusca" placeholder="Buscar nome…" autocomplete="off" />
-        <div class="nm-sobras" id="nmSobras"></div>
+        <div class="nm-sobras" id="nmSobras"></div></div>
         <datalist id="nmLista">${lista.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
         <div class="nm-acoes"><span id="nmResumo" class="helper"></span><button type="button" class="button" id="nmOk">${rotulo || 'Continuar a importação'}</button></div></div>`;
       document.body.appendChild(o);
@@ -1304,9 +1483,9 @@
             if (posto === '__indef' || !posto) posto = criaPosto(sk, 'Não definido');
             else if (/^novo:/.test(posto)) posto = criaPosto(sk, posto.slice(5));
           } else posto = undefined;
-          const antes = sector().weeks[0].employees.length;
+          const antes = Math.max(...sector().weeks.map((w) => w.employees.length));
           addEmployee(posto, m.nome);
-          const n = sector().weeks[0].employees.length - 1;
+          const n = Math.max(...sector().weeks.map((w) => w.employees.length)) - 1;
           if (n >= antes) {
             roster()[n].name = nomeBonito(m.nome);
             roster()[n].afdNome = [norm(m.nome)];
@@ -1463,7 +1642,7 @@
   }
   function guardaRealizado0(afd) {
     const sec = sector(),
-      emps = sec.weeks[0].employees,
+      emps = equipeDe(sec),
       R = sec.realizado && typeof sec.realizado === 'object' ? sec.realizado : {},
       pisPorNome = {};
     Object.keys(afd.names).forEach((pis) => {
