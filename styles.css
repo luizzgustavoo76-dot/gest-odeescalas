@@ -1454,3 +1454,15 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 .fic-quem{display:block;margin:12px 0 16px;font-weight:700;font-size:13px}.fic-quem select{display:block;width:100%;margin-top:4px;min-height:40px;padding:0 10px;border:1px solid #b8c3d4;border-radius:8px;background:#fff;font-size:14px}
 /* build 323: arquivo do ponto sem os nomes */
 .afd-sem-nomes{border:1px solid #f0c36d;background:#fff7e0;color:#5c4400;border-radius:10px;padding:9px 12px;margin:8px 0;font-size:13.5px}#afdSemNomes p{margin:8px 0}#afdSemNomes ul{margin:4px 0;padding-left:20px}
+/* build 324: continuar os turnos do ciclo anterior */
+#repTurnos .cont-ciclo{border-style:solid;background:#fff}
+.cont-ciclo .button{white-space:normal}
+.cont-box{max-width:620px}.cont-box h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.cont-box p{margin:0 0 12px}
+.cont-box ul{margin:4px 0 12px;padding-left:18px;font-size:13px;line-height:1.5}.cont-box small{color:var(--muted,#64748b)}
+.cont-box .cont-entra{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;cursor:pointer;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:13px}
+.cont-entra input{width:18px;height:18px;flex:none;margin:1px 0 0}
+.cont-tab{max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:6px 0 14px}
+.cont-tab table{width:100%;min-width:0!important;border-collapse:collapse;font-size:13px}.cont-tab th,.cont-tab td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
+@media(max-width:620px){.cont-tab th,.cont-tab td{padding:6px 4px;font-size:12px}}
+.cont-tab th{position:sticky;top:0;background:#f1f5f9;color:var(--navy);z-index:1}.cont-tab th:first-child,.cont-tab td:first-child{text-align:left}
+.cont-tab td.mudou{background:#e7f5ec;color:#166534;font-weight:700}.cont-tab em{font-style:normal;font-size:11px;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 5px}

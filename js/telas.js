@@ -328,7 +328,7 @@ function renderRotation() {
   const re = document.getElementById('repEquipe');
   if (re) re.innerHTML = repPar('cfgEquipe', 'Quantidade e PDVs disponíveis');
   const rt = document.getElementById('repTurnos');
-  if (rt) rt.innerHTML = repPar('shifts', 'Turnos e domingo');
+  if (rt) rt.innerHTML = continuaTurnosBtn() + repPar('shifts', 'Turnos e domingo');
   renderDifSemana();
   const pg = document.getElementById('prefGerarPanel');
   if (pg) pg.innerHTML = prefGerarPanel();
