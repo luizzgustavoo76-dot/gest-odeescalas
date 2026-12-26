@@ -19,6 +19,22 @@
   const TOL = 10; /* tolerância CLT de 10 min por dia */
 
   let nomesPonto = []; /* nomes (normalizados) do último arquivo lido */
+  /* build 323: no lugar do PIS/CPF do relógio, o app usa um código embaralhado (feito pelo banco com uma chave guardada no cofre).
+     O número de verdade não é salvo em lugar nenhum. codPorNome: nome do relógio (normalizado) -> código, só quando o nome é único. */
+  const EH_COD = /^c[0-9a-f]{15}$/;
+  let codPorNome = new Map();
+  function lembraNomes(names) {
+    nomesPonto = [...new Set(Object.values(names || {}).map(norm))];
+    const m = new Map();
+    Object.entries(names || {}).forEach(([k, n]) => {
+      if (!EH_COD.test(k)) return;
+      const x = norm(n);
+      if (m.has(x) && m.get(x) !== k) m.set(x, null);
+      else m.set(x, k);
+    });
+    m.forEach((v, x) => v || m.delete(x));
+    codPorNome = m;
+  }
   const lev = (a, b) => {
     let p = Array.from({ length: b.length + 1 }, (_, j) => j);
     for (let i = 1; i <= a.length; i++) {
@@ -29,14 +45,31 @@
     return p[b.length];
   };
   /* nomes do ponto que já foram ligados a esta pessoa (guardados na ficha dela) */
-  function aliasDe(e) {
+  function registroDe(e) {
     const r = state.roster && state.roster[state.selectedSector];
-    if (!r) return [];
-    for (const w of sector().weeks || []) {
-      const i = w.employees.indexOf(e);
-      if (i >= 0) return (r[i] && r[i].afdNome) || [];
+    if (!r) return null;
+    const sec = sector();
+    for (const w of (sec && sec.weeks) || []) {
+      const i = w && w.employees ? w.employees.indexOf(e) : -1;
+      if (i >= 0) return r[i] || null;
     }
-    return [];
+    return null;
+  }
+  function aliasDe(e) {
+    const f = registroDe(e);
+    return (f && f.afdNome) || [];
+  }
+  /* build 323: códigos do relógio já ligados a esta pessoa */
+  function codDe(e) {
+    const f = registroDe(e);
+    return (f && f.afdCod) || [];
+  }
+  /* guarda o código só quando a ligação é certa: nome igual, nome já confirmado na ficha, ou confirmado agora pelo gerente */
+  function guardaCod(r, nome) {
+    const c = codPorNome.get(norm(nome));
+    if (!r || !c) return;
+    const l = r.afdCod || [];
+    if (!l.includes(c)) r.afdCod = [...l, c];
   }
   /* build 301: lê linha por linha sem quebrar o arquivo inteiro de uma vez; a data só é montada quando muda
      (o AFD traz anos de batidas, centenas de milhares de linhas) */
@@ -94,10 +127,87 @@
       }
     }
     Object.values(punches).forEach((o) => Object.keys(o).forEach((k) => (o[k] = [...new Set(o[k])].sort((a, b) => a - b))));
-    nomesPonto = [...new Set(Object.values(names).map(norm))];
+    lembraNomes(names);
     return { names, punches, empresa, gerado, dias: Object.keys(punches).sort() };
   }
 
+  const semNome = (k) => 'SEM NOME ' + String(k).slice(-4);
+  /* build 323: troca o PIS/CPF de cada pessoa do arquivo pelo código do relógio, antes de qualquer coisa ser guardada.
+     Também troca o que já estava guardado em "fora da escala" com o número (versões antes do 322).
+     Sem internet ou sem resposta do banco, a pessoa fica identificada pelo nome do relógio ("N:" + nome), nunca pelo número. */
+  const EH_NUM = /^\d{11,14}$/;
+  const FORA_CAMPOS = ['nomes', 'ponto', 'pontoAj', 'pontoJust', 'apr'];
+  async function trocaPis(afd) {
+    const foras = (typeof setoresConta === 'function' ? setoresConta() : [])
+      .map((k) => state.sectors[k] && state.sectors[k].pontoFora)
+      .filter((f) => f && typeof f === 'object');
+    const lista = new Set(Object.keys(afd.names).filter((k) => EH_NUM.test(k)));
+    Object.values(afd.punches).forEach((o) => Object.keys(o).forEach((k) => EH_NUM.test(k) && lista.add(k)));
+    foras.forEach((f) =>
+      FORA_CAMPOS.forEach((c) => {
+        const o = f[c] || {};
+        if (c === 'nomes' || c === 'apr') Object.keys(o).forEach((k) => EH_NUM.test(k) && lista.add(k));
+        else Object.values(o).forEach((x) => x && Object.keys(x).forEach((k) => EH_NUM.test(k) && lista.add(k)));
+      }),
+    );
+    let cod = null;
+    if (lista.size && typeof window.codigosPonto === 'function') {
+      try {
+        cod = await window.codigosPonto([...lista]);
+      } catch (e) {
+        cod = null;
+      }
+    }
+    const nomeDe = (k) => afd.names[k] || foras.map((f) => f.nomes && f.nomes[k]).find(Boolean) || '';
+    const usadas = new Map(); /* chave nova por nome, para não juntar duas pessoas com o mesmo nome */
+    const novaDe = new Map();
+    const nova = (k) => {
+      if (!EH_NUM.test(k)) return k;
+      if (novaDe.has(k)) return novaDe.get(k);
+      let v = cod && cod[k];
+      if (!v) {
+        const base = 'N:' + (norm(nomeDe(k)) || semNome(k));
+        let i = 1;
+        v = base;
+        while (usadas.has(v) && usadas.get(v) !== k) v = base + ' #' + ++i;
+      }
+      usadas.set(v, k);
+      novaDe.set(k, v);
+      return v;
+    };
+    const names = {};
+    Object.entries(afd.names).forEach(([k, n]) => (names[nova(k)] = n));
+    afd.names = names;
+    Object.keys(afd.punches).forEach((d) => {
+      const o = {};
+      Object.entries(afd.punches[d]).forEach(([k, v]) => {
+        const nk = nova(k);
+        o[nk] = o[nk] ? [...new Set([...o[nk], ...v])].sort((a, b) => a - b) : v;
+      });
+      afd.punches[d] = o;
+    });
+    lembraNomes(afd.names);
+    /* o que já estava guardado com o número, ou pelo nome quando o banco não respondeu, passa para o código */
+    foras.forEach((f) =>
+      FORA_CAMPOS.forEach((c) => {
+        const o = f[c];
+        if (!o) return;
+        const chave = (k) => (EH_NUM.test(k) ? nova(k) : /^N:/.test(k) ? codPorNome.get(k.slice(2).replace(/ #\d+$/, '')) || k : k);
+        const troca = (x) => {
+          Object.keys(x).forEach((k) => {
+            const nk = chave(k);
+            if (nk === k) return;
+            if (x[nk] === undefined) x[nk] = x[k];
+            delete x[k];
+          });
+        };
+        if (c === 'nomes' || c === 'apr') troca(o);
+        else Object.values(o).forEach((x) => x && troca(x));
+      }),
+    );
+    afd.comCodigo = !!cod;
+    return afd;
+  }
   /* acha o nome do AFD na equipe: igual; já ligado na ficha; primeiro + último nome iguais; nome do relógio cortado (30 letras);
      erro de digitação (até 2 letras) quando só há um candidato; ou nome curto na escala (ex.: "Elian") quando só um nome do ponto começa assim */
   /* build 298: durante uma leitura (guardar, desenhar, planejar) o mesmo nome do ponto é procurado na mesma equipe
@@ -122,18 +232,26 @@
   }
   function acha0(nome, emps) {
     const n = norm(nome);
+    /* build 323: primeiro o código do relógio (vale mesmo com o nome escrito diferente) */
+    const cod = codPorNome.get(n);
+    if (cod) {
+      const ec = emps.find((x) => codDe(x).includes(cod));
+      if (ec) return ec;
+    }
     let e = emps.find((x) => norm(x.name) === n) || emps.find((x) => aliasDe(x).includes(n));
     if (e) return e;
+    /* quem já está ligado a outro código do relógio é outra pessoa: não entra nas aproximações */
+    const outroCod = (x) => !!cod && codDe(x).length > 0 && !codDe(x).includes(cod);
     const tk = n.split(' '),
       f = tk[0],
       u = tk[tk.length - 1];
     const c = emps.filter((x) => {
       const t = norm(x.name).split(' ');
-      return t[0] === f && t[t.length - 1] === u;
+      return !outroCod(x) && t[0] === f && t[t.length - 1] === u;
     });
     if (c.length === 1) return c[0];
     /* quem já tem nome igual no ponto não entra nas aproximações (evita confundir pessoas parecidas) */
-    const livre = (x) => !nomesPonto.includes(norm(x.name)) && !aliasDe(x).length;
+    const livre = (x) => !outroCod(x) && !nomesPonto.includes(norm(x.name)) && !aliasDe(x).length;
     if (n.length >= 26) {
       const t = emps.filter((x) => livre(x) && norm(x.name).startsWith(n));
       if (t.length === 1) return t[0];
@@ -232,7 +350,7 @@
       const e = acha(afd.names[pis] || '', emps),
         v = e ? ajustaBatidas(sector(), isoD, e.name, v0) : v0;
       if (!e) {
-        res.fora.push({ nome: afd.names[pis] || 'PIS ' + pis, v, pis });
+        res.fora.push({ nome: afd.names[pis] || semNome(pis), v, pis });
         return;
       }
       usados.add(e);
@@ -425,7 +543,7 @@
     if (!f || !f.nomes) return;
     const g = guardadoNaConta();
     if (!g) return;
-    nomesPonto = [...new Set(Object.values(g.names).map(norm))];
+    lembraNomes(g.names);
     const nomes = Object.values(f.nomes),
       tem = comCache(() =>
         ks.some((k) =>
@@ -450,7 +568,7 @@
      folga, domingo, posto ou a lista de pessoas ficar diferente, volta na hora ao que era */
   function semTocarNaEscala(fn) {
     const ks = Object.keys(state.sectors),
-      ficha = (k) => JSON.stringify(((state.roster || {})[k] || []).map((r) => r && { ...r, afdNome: 0, afdNao: 0, aprendiz: 0 })),
+      ficha = (k) => JSON.stringify(((state.roster || {})[k] || []).map((r) => r && { ...r, afdNome: 0, afdNao: 0, afdCod: 0, aprendiz: 0 })),
       antes = ks.map((k) => [k, JSON.stringify((state.sectors[k] || {}).weeks), ficha(k), JSON.stringify((state.roster || {})[k])]);
     try {
       return fn();
@@ -460,7 +578,7 @@
         if (s && w !== undefined && JSON.stringify(s.weeks) !== w) s.weeks = JSON.parse(w);
         if (ro !== undefined && ficha(k) !== f) {
           const novo = state.roster[k];
-          state.roster[k] = JSON.parse(ro).map((r, i) => (r && novo[i] && novo[i].name === r.name ? { ...r, ...(novo[i].afdNome ? { afdNome: novo[i].afdNome } : {}), ...(novo[i].afdNao ? { afdNao: novo[i].afdNao } : {}) } : r));
+          state.roster[k] = JSON.parse(ro).map((r, i) => (r && novo[i] && novo[i].name === r.name ? { ...r, ...(novo[i].afdNome ? { afdNome: novo[i].afdNome } : {}), ...(novo[i].afdNao ? { afdNao: novo[i].afdNao } : {}), ...(novo[i].afdCod ? { afdCod: novo[i].afdCod } : {}) } : r));
         }
       });
     }
@@ -501,7 +619,7 @@
       const sobras = new Map();
       Object.keys(ultimo).forEach((p) => {
         const n = afd.names[p];
-        if (n && !dono.has(p) && !/^PIS /.test(n)) sobras.set(norm(n), { nome: n, dia: ultimo[p] });
+        if (n && !dono.has(p) && !/^(PIS|SEM NOME) /.test(n)) sobras.set(norm(n), { nome: n, dia: ultimo[p] });
       });
       return semPar
         .map((x) => {
@@ -554,6 +672,7 @@
           continue;
         }
         r.afdNome = [...new Set([...(r.afdNome || []), norm(s.nome)])];
+        guardaCod(r, s.nome);
         usados.add(norm(s.nome));
         mudou = true;
         break;
@@ -570,7 +689,7 @@
       /* o arquivo aberto agora há pouco tem mais nomes que o guardado, a não ser que outra conta esteja aberta */
       afd = afdAtual && afdAtual.sectors === state.sectors && !(g && g.lido > afdAtual.lido) ? afdAtual : g;
     if (!afd) return false;
-    nomesPonto = [...new Set(Object.values(afd.names).map(norm))];
+    lembraNomes(afd.names);
     const orig = state.selectedSector;
     state.selectedSector = k;
     let r;
@@ -692,7 +811,7 @@
       Object.entries(afd.punches[d]).forEach(([p, v]) => {
         if (daEscala[p]) return;
         (f.ponto[d] = f.ponto[d] || {})[p] = v;
-        f.nomes[p] = afd.names[p] || 'PIS ' + p;
+        f.nomes[p] = afd.names[p] || semNome(p);
       });
     });
     /* build 317: quem passou a ser reconhecido leva junto o que foi corrigido à mão (batida lançada, justificativa, aprendiz) */
@@ -1153,7 +1272,7 @@
       if (typeof toast === 'function') toast('Lendo o arquivo do ponto…', true);
       await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
       const nomeArq = t.files[0].name,
-        novo = parseAfd(await t.files[0].text());
+        novo = await trocaPis(parseAfd(await t.files[0].text()));
       t.value = '';
       if (!novo.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
       /* build 316: arquivo do relógio de outra loja misturaria as pessoas das duas */
@@ -1251,7 +1370,7 @@
     Object.values(afd.punches).forEach((o) => Object.keys(o).forEach((p) => vistos.add(p)));
     const emps = equipeDe(sec);
     vistos.forEach((p) => {
-      const n = afd.names[p] || 'PIS ' + p;
+      const n = afd.names[p] || semNome(p);
       if (!acha(n, emps)) plano.naoAchados.push(n);
     });
     plano.naoAchados = [...new Set(plano.naoAchados)].sort();
@@ -1273,11 +1392,15 @@
       Object.defineProperty(afd, 'diasPorPis', { value: m }); /* calculado uma vez por arquivo, para todos os setores */
     }
     const porPis = new Map(),
-      comBatida = new Set();
+      comBatida = new Set(),
+      nomesEquipe = new Set(emps.map((x) => x.name));
     afd.diasPorPis.forEach((ds, pis) => {
-      const e = acha(afd.names[pis] || '', emps);
+      const nm = afd.names[pis] || '',
+        e = acha(nm, emps);
       porPis.set(pis, e);
       if (e) ds.forEach((d) => comBatida.add(d));
+      /* build 323: nome igual ou já confirmado: a ficha passa a guardar o código do relógio dessa pessoa */
+      if (e && nm && (norm(e.name) === norm(nm) || aliasDe(e).includes(norm(nm)))) guardaCod(registroDe(e), nm);
     });
     const antigos = Object.keys(h),
       usa = new Set();
@@ -1290,7 +1413,12 @@
       if (!usa.has(d)) return;
       Object.entries(o).forEach(([pis, v]) => {
         const e = porPis.get(pis);
-        if (e) (h[d] = h[d] || {})[e.name] = v;
+        if (!e) return;
+        const hd = (h[d] = h[d] || {});
+        /* build 323: nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
+        const sv = JSON.stringify(v);
+        Object.keys(hd).forEach((k) => k !== e.name && !nomesEquipe.has(k) && JSON.stringify(hd[k]) === sv && delete hd[k]);
+        hd[e.name] = v;
       });
     });
     const dias = Object.keys(h).sort();
@@ -1339,7 +1467,7 @@
       let deOutros = 0;
       Object.keys(dias).forEach((pis) => {
         if (parDe[pis]) return;
-        const nome = afd.names[pis] || 'PIS ' + pis,
+        const nome = afd.names[pis] || semNome(pis),
           k = norm(nome);
         if (vistos.has(k)) return;
         vistos.add(k);
@@ -1493,6 +1621,7 @@
             pares.forEach(({ i, nome }) => {
               const r = roster()[i];
               r.afdNome = [...new Set([...(r.afdNome || []), norm(nome)])];
+              guardaCod(r, nome);
             }),
           );
           return fim('mudou');
@@ -1503,6 +1632,7 @@
           const ph = PLACEHOLDER.test(r[i].name);
           if (ph) r[i].name = nomeBonito(nome);
           r[i].afdNome = [...new Set([...(r[i].afdNome || []), norm(nome)])];
+          guardaCod(r[i], nome);
         });
         normalize();
         const snapsOutros = {};
@@ -1521,6 +1651,7 @@
           if (n >= antes) {
             roster()[n].name = nomeBonito(m.nome);
             roster()[n].afdNome = [norm(m.nome)];
+            guardaCod(roster()[n], m.nome);
           }
           normalize();
           state.selectedSector = sel;
@@ -1537,7 +1668,7 @@
 
   async function importarAfd(file) {
     try {
-      const afd = parseAfd(await file.text());
+      const afd = await trocaPis(parseAfd(await file.text()));
       if (!afd.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
       const nomes = await conferirNomes(afd);
       if (nomes === 'cancela') return;
