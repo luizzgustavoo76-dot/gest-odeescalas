@@ -48,8 +48,9 @@
   function fichaDe(e) {
     const r = state.roster && state.roster[state.selectedSector];
     if (!r) return null;
-    for (const w of sector().weeks || []) {
-      const i = w.employees.indexOf(e);
+    const sec = sector();
+    for (const w of (sec && sec.weeks) || []) {
+      const i = w && w.employees ? w.employees.indexOf(e) : -1;
       if (i >= 0) return r[i] || null;
     }
     return null;
