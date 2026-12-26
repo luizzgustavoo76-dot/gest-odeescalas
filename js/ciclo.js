@@ -717,7 +717,7 @@ document.addEventListener('change', (ev) => {
   }
 });
 /* build 326: "Puxar quem falta" (aba Equipe, Semana 1). Mostra quem estava em alguma semana dos ciclos guardados deste setor
-   ou bate ponto e não está em nenhuma escala da conta, e não está em nenhum setor no ciclo aberto. Ninguém entra sozinho:
+   e não está em nenhum setor no ciclo aberto (build 327: sem os nomes do relógio). Ninguém entra sozinho:
    só quem o gerente marcar, com folgas sugeridas só para essa pessoa (as das outras não mudam) e domingo "não trabalha". */
 const chavePessoa = (n) =>
   String(n || '')
@@ -733,13 +733,14 @@ function quemFaltaNoCiclo() {
     sec = sector(),
     hoje = iso(new Date()),
     noAberto = new Set(),
+    ignora = new Set(sec.puxaIgnora || []),
     achados = new Map();
   Object.keys(state.sectors || {}).forEach((k) => ((state.sectors[k] || {}).weeks || []).forEach((w) => (w.employees || []).forEach((e) => noAberto.add(chavePessoa(e.name)))));
   const junta = (nome, posto, quando, de) => {
     const k = chavePessoa(nome);
-    if (!k || noAberto.has(k) || /^COLABORADORA \d+$/.test(k)) return;
+    if (!k || noAberto.has(k) || ignora.has(k) || /^COLABORADORA \d+$/.test(k)) return;
     const a = achados.get(k);
-    if (!a) return void achados.set(k, { nome: formataNome(nome), posto, quando, de });
+    if (!a) return void achados.set(k, { k, nome: formataNome(nome), posto, quando, de });
     if (quando > a.quando) Object.assign(a, { quando, de, posto: posto || a.posto });
     if (!a.posto && posto) a.posto = posto;
   };
@@ -752,16 +753,8 @@ function quemFaltaNoCiclo() {
       (w.employees || []).forEach((e) => !e.ausente && junta(e.name, e.station, dia, 'escala de ' + brData(dia)));
     }),
   );
-  /* relógio: quem bate ponto e não está em nenhuma escala da conta (guardado ao abrir o arquivo do ponto) */
-  Object.keys(state.sectors || {}).forEach((k) => {
-    const f = (state.sectors[k] || {}).pontoFora;
-    if (!f || !f.nomes) return;
-    Object.entries(f.nomes).forEach(([p, n]) => {
-      const dias = Object.keys(f.ponto || {}).filter((d) => f.ponto[d] && f.ponto[d][p]);
-      const ult = dias.sort().pop();
-      if (ult && n && !/^(PIS|SEM NOME) /.test(n)) junta(n, null, ult, 'relógio de ponto, última batida em ' + brData(ult));
-    });
-  });
+  /* build 327: o relógio não entra mais aqui. Ele não diz o setor da pessoa, e na Frente de Caixa apareciam pessoas de outros setores
+     ou que já saíram. Só aparece quem esteve numa escala anterior deste setor. */
   const postos = hasPosts() ? postKeys() : [];
   return [...achados.values()]
     .map((a) => ({ ...a, posto: postos.includes(a.posto) ? a.posto : postos[0] }))
@@ -769,28 +762,30 @@ function quemFaltaNoCiclo() {
 }
 function puxaQuemFaltaBtn() {
   if (state.selectedWeek !== 0) return '';
-  return `<div class="rep-par cont-ciclo"><span class="rep-rot">Cadastro do ciclo anterior:</span><button type="button" class="button secondary" id="puxaQuemFalta" title="Mostra quem estava nas escalas anteriores deste setor ou bate ponto e não está na escala. Só entra quem você marcar.">⟲ Puxar quem falta</button></div>`;
+  return `<div class="rep-par cont-ciclo"><span class="rep-rot">Cadastro do ciclo anterior:</span><button type="button" class="button secondary" id="puxaQuemFalta" title="Mostra quem estava nas escalas anteriores deste setor e não está na escala agora. Só entra quem você marcar.">⟲ Puxar quem falta</button></div>`;
 }
 async function puxaQuemFalta() {
   const lista = quemFaltaNoCiclo(),
     sel = state.selectedSector,
     abertas = sector().weeks.map((w, wi) => wi).filter((wi) => !semanaFechada(sector().weeks[wi], wi));
-  if (!lista.length) return toast('Não falta ninguém: todos das escalas anteriores deste setor e do relógio já estão em algum setor.', true);
+  const nIgn = (sector().puxaIgnora || []).length;
+  if (!lista.length && !nIgn) return toast('Não falta ninguém: todos das escalas anteriores deste setor já estão em algum setor.', true);
   if (!abertas.length) return toast('Todas as semanas deste ciclo estão travadas 🔒 ou já aconteceram: ninguém pode entrar.');
   const postos = hasPosts() ? postKeys() : [];
   const marcados = await new Promise((res) => {
     const ov = document.createElement('div');
     ov.className = 'ask-overlay';
     ov.innerHTML = `<div class="ask-box cont-box" role="dialog" aria-modal="true" aria-label="Puxar quem falta"><h3>Quem falta em ${escape(SECTORS[sel])}?</h3>
-      <p>Estas pessoas estavam numa escala anterior deste setor ou bateram ponto e não estão em nenhum setor agora. Marque só quem continua trabalhando aqui.</p>
+      <p>Estas pessoas estavam numa escala anterior deste setor e não estão em nenhum setor agora. Marque só quem continua trabalhando aqui.</p>
       <div class="cont-tab">${lista
         .map(
           (p, i) =>
             `<label class="cont-entra"><input type="checkbox" data-pq="${i}" /> <span><b>${escape(p.nome)}</b><br /><small>${escape(p.de)}</small></span>${
               postos.length ? `<select data-pqp="${i}" aria-label="Posto de ${escape(p.nome)}">${postos.map((k) => `<option value="${k}" ${k === p.posto ? 'selected' : ''}>${escape(POST_NAMES[k] || k)}</option>`).join('')}</select>` : ''
-            }</label>`,
+            }<button type="button" class="button outline" data-pqi="${i}" title="Tira da lista deste setor. Não muda a escala.">Ignorar</button></label>`,
         )
-        .join('')}</div>
+        .join('')}${lista.length ? '' : '<p>Ninguém para puxar.</p>'}</div>
+      ${nIgn ? `<p><button type="button" class="button outline" data-pqv="1">Voltar a mostrar os ignorados (${nIgn})</button></p>` : ''}
       <p><small>Entra da Semana ${abertas[0] + 1} em diante, com folgas sugeridas só para ela e domingo como "não trabalha". As folgas das outras pessoas não mudam. Dá para desfazer em "Gerar".</small></p>
       <div class="ask-actions"><button type="button" class="button outline" data-a="0">Cancelar</button><button type="button" class="button" data-a="1">Puxar marcados</button></div></div>`;
     const done = (v) => {
@@ -801,6 +796,22 @@ async function puxaQuemFalta() {
     const escK = (e) => e.key === 'Escape' && done(null);
     document.addEventListener('keydown', escK);
     ov.addEventListener('click', (e) => {
+      /* build 327: Ignorar tira a pessoa da lista deste setor (fica guardado só no setor; a escala não muda) */
+      const ig = e.target.closest('[data-pqi]');
+      if (ig) {
+        e.preventDefault();
+        const p = lista[+ig.dataset.pqi],
+          s = sector();
+        s.puxaIgnora = [...new Set([...(s.puxaIgnora || []), p.k])];
+        ig.closest('label').remove();
+        save();
+        return toast(p.nome + ' não aparece mais nesta lista. Dá para voltar em "Voltar a mostrar os ignorados".');
+      }
+      if (e.target.closest('[data-pqv]')) {
+        delete sector().puxaIgnora;
+        save();
+        return done('reabrir');
+      }
       const b = e.target.closest('[data-a]');
       if (b && b.dataset.a === '1') {
         const m = [...ov.querySelectorAll('[data-pq]:checked')].map((c) => {
@@ -814,6 +825,7 @@ async function puxaQuemFalta() {
     });
     document.body.appendChild(ov);
   });
+  if (marcados === 'reabrir') return puxaQuemFalta();
   if (!marcados || !marcados.length) return toast('Ninguém foi incluído.', true);
   const volta = state.selectedWeek;
   state.selectedWeek = abertas[0];
