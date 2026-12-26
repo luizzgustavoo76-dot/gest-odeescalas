@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 322 (dez/2026)
+## Builds 296 a 323 (dez/2026)
 
+- **Build 323:** quando o arquivo do ponto vem sem os nomes (acontece ao gerar só um período curto), o app avisa antes de abrir, diz quantas pessoas estão sem nome e orienta a gerar de novo com data inicial 01/01/2014 e final de hoje. Se a pessoa abrir assim mesmo, quem o relógio não identificou não conta como falta no Relatório do mês, inclusive nos dias que já estavam guardados. A Conferência e o Relatório mostram o aviso enquanto o arquivo completo não entra. Não mexe na escala nem apaga ponto guardado.
 - **Build 322:** cinco avisos novos na conferência do ponto. "Descanso até amanhã" (11h até a entrada de amanhã: a partir de que horas pode entrar, ou até que horas tinha que sair), "Amanhã precisa folgar" (5º dia seguido e a escala manda trabalhar amanhã), "Horário de outro turno" (entrou no horário de outro turno do posto; na tela do dia sai do atraso, no resumo do mês continua contando), "Folga sem compensar" (trabalhou na folga e não tem outra até sábado) e o cartão "Quem repete muito no mês" (3+ atrasos, faltas ou batidas esquecidas, do dia 1 até ontem; dias em que 1 em cada 5 aparece atrasado ficam de fora, porque a escala lançada não é a que valeu). Só leitura da escala.
 - **Build 321:** quem bate o ponto num dia que é de folga, férias, atestado ou loja fechada na escala do app agora aparece também em "Alertas agora" ("Bateu ponto na folga"), com filtro próprio nos alertas e nas batidas.
 - **Build 320:** na conferência de ponto, os alertas, a tabela de batidas e a lista "quem estoura até" têm botões de ordem (mais ou menos perigoso primeiro) e de tipo (6h sem pausa, hora extra, almoço, falta, perda de horas, CLT). Os alertas já abrem do mais perigoso para o menos. A folha impressa de quem estoura sai sempre completa.
