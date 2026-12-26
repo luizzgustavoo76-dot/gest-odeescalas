@@ -23,7 +23,7 @@ const roda = (arq, BASE) =>
   });
 srv.listen(0, async () => {
   const BASE = 'http://localhost:' + srv.address().port;
-  const testes = fs.readdirSync(__dirname).filter((f) => ['ponto-codigo-322.js','afd-conferir-nomes.js'].includes(f)).sort();
+  const testes = fs.readdirSync(__dirname).filter((f) => ['ponto-codigo-322.js','afd-conferir-nomes.js','ponto-nomes-317.js','afd-conferir-ponto.js','afd-importar-escala.js','relatorio-mes.js'].includes(f)).sort();
   let ok = 0, falhas = 0;
   for (const t of testes) {
     console.log('\n=== ' + t + ' ===');
