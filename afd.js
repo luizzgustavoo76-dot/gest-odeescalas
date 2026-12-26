@@ -45,7 +45,7 @@
     return p[b.length];
   };
   /* nomes do ponto que já foram ligados a esta pessoa (guardados na ficha dela) */
-  function fichaDe(e) {
+  function registroDe(e) {
     const r = state.roster && state.roster[state.selectedSector];
     if (!r) return null;
     const sec = sector();
@@ -56,12 +56,12 @@
     return null;
   }
   function aliasDe(e) {
-    const f = fichaDe(e);
+    const f = registroDe(e);
     return (f && f.afdNome) || [];
   }
   /* build 322: códigos do relógio já ligados a esta pessoa */
   function codDe(e) {
-    const f = fichaDe(e);
+    const f = registroDe(e);
     return (f && f.afdCod) || [];
   }
   /* guarda o código só quando a ligação é certa: nome igual, nome já confirmado na ficha, ou confirmado agora pelo gerente */
@@ -1393,7 +1393,7 @@
       porPis.set(pis, e);
       if (e) ds.forEach((d) => comBatida.add(d));
       /* build 322: nome igual ou já confirmado: a ficha passa a guardar o código do relógio dessa pessoa */
-      if (e && nm && (norm(e.name) === norm(nm) || aliasDe(e).includes(norm(nm)))) guardaCod(fichaDe(e), nm);
+      if (e && nm && (norm(e.name) === norm(nm) || aliasDe(e).includes(norm(nm)))) guardaCod(registroDe(e), nm);
     });
     const antigos = Object.keys(h),
       usa = new Set();
