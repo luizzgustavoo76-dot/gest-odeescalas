@@ -20,7 +20,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-20';
    Object.assign(w.shifts[0],{start:'07:00',lunchStart:'12:00',lunchEnd:'14:00',end:'17:24'});Object.assign(w.shifts[1],{start:'09:06',lunchStart:'13:00',lunchEnd:'15:00',end:'19:30'})})};
  monta('loja-deposito',['Ana Ribeiro','Bruno Costa','Carla Nunes','Diego Alves','Elisa Moura','Fabio Prado','Gilda Reis']);
  sector().weeks.forEach(w=>{w.employees[4].shift=1;w.employees[6].shift=1});
- monta('padaria',['Helena Dias','Igor Matos','Julia Pires']);state.selectedWeek=0;render()});
+ monta('padaria',['Helena Dias','Igor Matos','Julia Pires']);sector().weeks[0].employees[0].sundayWork=true;state.selectedWeek=0;render()});
 const pad=(s,n)=>String(s).padEnd(n,' ');let nsr=0;const L=['0000000001'+'1'+pad('12345678000199',14)+pad('',12)+pad('MERCADO TESTE LTDA',150)];
 L[0]=('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('MERCADO TESTE LTDA',150);L[0]=pad(L[0].slice(0,187),220)+'221220261235';
 const emp=(pis,nome)=>{nsr++;L.push(String(nsr).padStart(9,'0')+'5'+'22122026'+'0800'+'I'+pis+pad(nome,52))};
@@ -89,7 +89,7 @@ await A.click('[data-ptord="tab:mais"]');const b1=await nomesTab();T('batidas: m
 await A.click('[data-pttipo="tab:6h"]');const b2=await nomesTab();T('batidas: filtro 6h sem pausa',b2.length>=2&&b2.length<b1.length&&b2.includes('Ana'),b2.join());
 await A.click('[data-pttipo="tab:"]');await A.click('[data-ptord="tab:saida"]');await A.click('#ptAgoraJa');await A.waitForTimeout(100);
 /* build 321: bateu ponto na folga da escala (Elisa, terça) ou nas férias (Bruno) aparece nos alertas de agora */
-T('sem ninguém de folga batendo, não há esse alerta nem o filtro',!(await nomesAl()).some(x=>/folga/.test(x))&&await A.locator('[data-pttipo="al:folga"]').count()===0);
+T('sem ninguém de folga batendo, não há esse alerta nem o filtro',!(await nomesAl()).some(x=>/Bateu ponto na folga/.test(x))&&await A.locator('[data-pttipo="al:folga"]').count()===0);
 const poeFolga=v=>A.evaluate(v=>{const s=state.sectors['loja-deposito'];s.weeks[0].employees[4].offDays=v?['terça']:['sábado'];const r=state.roster['loja-deposito'][1];if(v)r.aus=[{tipo:'ferias',de:'2026-12-21',ate:'2026-12-30'}];else delete r.aus;pontoPainel.abre()},v);
 await poeFolga(true);await A.waitForTimeout(300);const fo=await nomesAl();T('bateu ponto na folga entra em Alertas agora',fo.includes('Elisa:Bateu ponto na folga')&&fo.includes('Bruno:Bateu ponto na folga'),fo.join(' | '));
 await A.click('[data-pttipo="al:folga"]');T('filtro só de quem bateu na folga',(await nomesAl()).map(x=>x.split(':')[0]).sort().join()==='Bruno,Elisa');
