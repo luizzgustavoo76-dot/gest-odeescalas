@@ -160,15 +160,22 @@ function ultimaSemanaAlinhada(ultima) {
   src.activeCount = src.employees.length;
   return src;
 }
-/* calcula sem gravar: devolve as 4 semanas novas, quem entrou e quais semanas não mudam (ou null se não deu) */
-function calculaContinuacao() {
+/* calcula sem gravar: devolve as 4 semanas novas, quem falta neste ciclo e quais semanas não mudam (ou null se não deu).
+   incluir = põe junto quem estava na última semana do ciclo anterior e falta aqui (só se o gerente marcar na janela) */
+function calculaContinuacao(incluir = false) {
   const ant = cicloAnteriorGuardado();
   if (!ant) return null;
   const sec = sector(),
     antes = clone(sec.weeks),
     anc = ultimaSemanaAlinhada(ant.ultima),
     fechadas = sec.weeks.map((w, wi) => semanaFechada(w, wi)),
-    entraram = new Set();
+    entraram = new Set(),
+    /* quem falta: não oferece quem saiu da escala nem quem já aparece aqui com o mesmo nome */
+    chaveNome = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(),
+    aqui = new Set(antes.flatMap((w) => w.employees.map((e) => chaveNome(e.name)))),
+    saiu = (i) => ((roster()[i] || {}).aus || []).some((x) => x.tipo === 'saiu' && x.ate >= iso(date('domingo', 0))),
+    menor = Math.min(...antes.filter((w, wi) => !fechadas[wi]).map((w) => w.employees.length)),
+    faltam = anc.employees.map((e, i) => i).filter((i) => i >= menor && !anc.employees[i].ausente && !saiu(i) && !aqui.has(chaveNome(anc.employees[i].name)));
   let novas = null;
   try {
     sec.weeks.forEach((w, wi) => {
@@ -181,8 +188,8 @@ function calculaContinuacao() {
       const turnoAntes = w.employees.map((e) => w.shifts[e.shift]);
       w.shifts = clone(anc.shifts);
       if (hasPdv()) w.pdvCount = Math.max(w.pdvCount || 1, anc.pdvCount || 1);
-      /* quem entrou no ciclo anterior depois que este foi criado passa a fazer parte dele */
-      while (w.employees.length < anc.employees.length && !anc.employees[w.employees.length].ausente) {
+      /* só entra quem dá para pôr sem buraco na lista (a posição da pessoa é a do cadastro) */
+      while (incluir && faltam.includes(w.employees.length)) {
         const i = w.employees.length,
           e = { ...clone(anc.employees[i]), sundayWork: false, offDays: [] };
         w.employees.push(e);
@@ -209,7 +216,7 @@ function calculaContinuacao() {
   } finally {
     sec.weeks = antes;
   }
-  return novas && { ant, antes, novas, fechadas, entraram: [...entraram] };
+  return novas && { ant, antes, novas, fechadas, entraram: [...entraram], faltam: faltam.filter((i, n) => i === menor + n).map((i) => ({ i, name: anc.employees[i].name })) };
 }
 const turnosTxt = (w) => {
   const hora = (l) => l.map((s) => s.start + '–' + s.end).join(', ');
@@ -229,8 +236,9 @@ async function continuaTurnosDoCiclo() {
   if (w0.travada) return alertaTravada([1], 'continuar os turnos do ciclo anterior');
   if (cadTravado(w0)) return avisaCadTravado();
   if (semanaFechada(w0, 0)) return toast('A Semana 1 já aconteceu, então os turnos dela não mudam. Para as próximas, ajuste os turnos na semana aberta e use "Nesta e nas próximas".');
-  const c = calculaContinuacao();
+  let c = calculaContinuacao();
   if (!c) return;
+  const corpo = () => {
   const nome = (e) => escape(formataNome(e.name)),
     ini = (w, e) => (e && w.shifts[e.shift] ? w.shifts[e.shift].start : '–'),
     antesT = turnosTxt(c.antes[0]),
@@ -256,16 +264,26 @@ async function continuaTurnosDoCiclo() {
             .join('')}</tr>`,
       )
       .join('');
-  const ok = await new Promise((res) => {
-    const ov = document.createElement('div');
-    ov.className = 'ask-overlay';
-    ov.innerHTML = `<div class="ask-box cont-box" role="dialog" aria-modal="true"><h3>Tem certeza? Continuar os turnos do ciclo ${cicloTxt(c.ant.inicio)}</h3>
+  return `<div class="ask-box cont-box" role="dialog" aria-modal="true"><h3>Tem certeza? Continuar os turnos do ciclo ${cicloTxt(c.ant.inicio)}</h3>
       <p>Vale para as 4 semanas deste ciclo, só em ${escape(SECTORS[state.selectedSector])}. Folgas e domingos de quem já está na escala não mudam.${fixas.length ? ' Semana ' + fixas.join(', ') + ' está travada ou já passou e fica como está.' : ''}</p>
       <b>Horários dos turnos</b><ul>${horas}</ul>
-      ${c.entraram.length ? `<p class="cont-entra"><b>Entram neste ciclo:</b> ${c.entraram.map((i) => nome(c.novas.find((w) => w.employees[i]).employees[i])).join(', ')}. Estavam na última semana do ciclo anterior e faltavam aqui. As folgas são sugeridas e o domingo fica sem trabalhar.</p>` : ''}
+      ${c.faltam.length ? `<label class="cont-entra"><input type="checkbox" id="contIncluir" ${c.entraram.length ? 'checked' : ''}/> <span><b>Incluir também quem falta neste ciclo:</b> ${c.faltam.map(nome).join(', ')}. Estavam na última semana do ciclo anterior. Só ${c.faltam.length === 1 ? 'essa pessoa recebe' : 'essas pessoas recebem'} folgas sugeridas, sem domingo; as folgas das outras não mudam.</span></label>` : ''}
       <b>Entrada de cada pessoa</b> <small>(rodízio: ${modelo}; em destaque o que muda)</small>
       <div class="cont-tab"><table><thead><tr><th>Pessoa</th>${c.novas.map((w, k) => `<th>Sem. ${k + 1}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>
       <div class="ask-actions"><button type="button" class="button outline" data-a="0">Cancelar</button><button type="button" class="button" data-a="1">Aplicar nas 4 semanas</button></div></div>`;
+  };
+  const ok = await new Promise((res) => {
+    const ov = document.createElement('div');
+    ov.className = 'ask-overlay';
+    ov.innerHTML = corpo();
+    /* marcar ou desmarcar "incluir quem falta" refaz a conta e a prévia; nada é gravado ainda */
+    ov.addEventListener('change', (e) => {
+      if (e.target.id !== 'contIncluir') return;
+      const n = calculaContinuacao(e.target.checked);
+      if (n) c = n;
+      ov.innerHTML = corpo();
+      ov.querySelector('#contIncluir').focus({ preventScroll: true });
+    });
     const done = (v) => {
       ov.remove();
       document.removeEventListener('keydown', esc);

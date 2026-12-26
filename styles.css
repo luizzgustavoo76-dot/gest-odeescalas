@@ -1459,7 +1459,8 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 .cont-ciclo .button{white-space:normal}
 .cont-box{max-width:620px}.cont-box h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.cont-box p{margin:0 0 12px}
 .cont-box ul{margin:4px 0 12px;padding-left:18px;font-size:13px;line-height:1.5}.cont-box small{color:var(--muted,#64748b)}
-.cont-box .cont-entra{background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:13px}
+.cont-box .cont-entra{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;cursor:pointer;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:13px}
+.cont-entra input{width:18px;height:18px;flex:none;margin:1px 0 0}
 .cont-tab{max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:6px 0 14px}
 .cont-tab table{width:100%;min-width:0!important;border-collapse:collapse;font-size:13px}.cont-tab th,.cont-tab td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
 @media(max-width:620px){.cont-tab th,.cont-tab td{padding:6px 4px;font-size:12px}}

@@ -36,16 +36,25 @@ for(const pp of [false,true])for(const rod of ['semanal','mensal','nenhum']){con
  const n=await est();
  T(q+'horários da última semana nas 4 semanas (com o almoço)',n.every(w=>w.h.every(h=>/07:45\/11:30|09:16\/13:30/.test(h))),n[0].h.join(' '));
  T(q+'folgas e domingos de quem já estava não mudam',n.every((w,k)=>a[k].e.every((e,i)=>e.off===w.e[i].off&&e.dom===w.e[i].dom&&e.n===w.e[i].n)));
- T(q+'quem entrou em dezembro entra nas 4 semanas, com folgas e sem domingo',n.every(w=>w.e.length===8&&w.e[7].n==='Hilda Rocha'&&w.e[7].off&&!w.e[7].dom));
+ T(q+'sem marcar a opção, ninguém entra',n.every(w=>w.e.length===7));
  T(q+'cada pessoa num turno do próprio posto',!pp||n.every(w=>w.e.every(e=>e.p===e.tp)));
  const cx=n.map(w=>w.e.filter(e=>e.p==='fiscal').map(e=>e.t)),dx=d.slice(4,6),troca=x=>x.map(t=>t==='07:45'?'09:16':'07:45').join(),ig=x=>x.join();
  const esp=rod==='semanal'?[troca(dx),ig(dx),troca(dx),ig(dx)]:rod==='mensal'?Array(4).fill(troca(dx)):Array(4).fill(ig(dx));
  T(q+'rodízio segue de onde parou',cx.map(ig).join('|')===esp.join('|'),dx.join()+' → '+cx.map(ig).join(' | '));
- if(rod==='nenhum')T(q+'todos no turno em que terminaram',n.every(w=>w.e.map(e=>e.t).join()===d.join()));
+ if(rod==='nenhum')T(q+'todos no turno em que terminaram',n.every(w=>w.e.map(e=>e.t).join()===d.slice(0,7).join()));
  T(q+'ciclo de dezembro guardado não muda',await A.evaluate(()=>JSON.stringify(sector().ciclos))===ciclosAntes);
  await A.evaluate(()=>{undoGenerate()});await A.waitForTimeout(300);const ok=await A.$('.ask-overlay [data-a="1"]');if(ok)await ok.click();await A.waitForTimeout(300);
  T(q+'Desfazer volta tudo',JSON.stringify(await est())===JSON.stringify(a));
 }
+/* incluir quem falta: opção à parte, desmarcada */
+await monta('semanal',true);{const a=await est();await A.click('#continuaTurnos');T('incluir: vem desmarcado',!(await A.isChecked('#contIncluir')));await A.check('#contIncluir');
+ T('incluir: marcar só muda a prévia',/Hilda Rocha entra/.test(await A.textContent('.cont-tab'))&&JSON.stringify(await est())===JSON.stringify(a));
+ await A.click('.cont-box [data-a="1"]');await A.waitForTimeout(300);const n=await est();
+ T('incluir: entra uma vez em cada semana, com folgas e sem domingo',n.every(w=>w.e.length===8&&w.e[7].n==='Hilda Rocha'&&w.e[7].off&&!w.e[7].dom&&new Set(w.e.map(e=>e.n)).size===8));
+ T('incluir: folgas e domingos dos outros iguais',n.every((w,k)=>a[k].e.every((e,i)=>e.off===w.e[i].off&&e.dom===w.e[i].dom&&e.n===w.e[i].n)))}
+const oferece=async()=>{await A.evaluate(()=>{render();continuaTurnosDoCiclo()});const r=!!(await A.$('#contIncluir'));await A.click('.cont-box [data-a="0"]');return r};
+await monta('semanal',true);await A.evaluate(()=>{roster()[7].aus=[{tipo:'saiu',de:'2026-12-31',ate:'9999-12-31'}]});T('quem saiu da escala não é oferecido',!(await oferece()));
+await monta('semanal',true);await A.evaluate(()=>{roster()[0].name='HILDA ROCHA';sector().weeks.forEach(w=>w.employees[0].name='HILDA ROCHA')});T('quem já está aqui com o mesmo nome não é oferecido',!(await oferece()));
 /* travada */
 await monta('semanal',true);await A.evaluate(()=>{const w=sector().weeks[2];w.travada={em:'x',foto:fotoSemana(w)};render()});
 {const a=await est();await A.click('#continuaTurnos');await A.click('.cont-box [data-a="1"]');await A.waitForTimeout(300);const n=await est();
