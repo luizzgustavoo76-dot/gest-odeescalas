@@ -88,6 +88,14 @@ await A.click('[data-pttipo="al:"]');await A.click('[data-ptord="al:mais"]');
 await A.click('[data-ptord="tab:mais"]');const b1=await nomesTab();T('batidas: mais perigoso primeiro',b1[0]==='Ana'&&b1[1]==='Bruno',b1.join());
 await A.click('[data-pttipo="tab:6h"]');const b2=await nomesTab();T('batidas: filtro 6h sem pausa',b2.length>=2&&b2.length<b1.length&&b2.includes('Ana'),b2.join());
 await A.click('[data-pttipo="tab:"]');await A.click('[data-ptord="tab:saida"]');await A.click('#ptAgoraJa');await A.waitForTimeout(100);
+/* build 321: bateu ponto na folga da escala (Elisa, terça) ou nas férias (Bruno) aparece nos alertas de agora */
+T('sem ninguém de folga batendo, não há esse alerta nem o filtro',!(await nomesAl()).some(x=>/folga/.test(x))&&await A.locator('[data-pttipo="al:folga"]').count()===0);
+const poeFolga=v=>A.evaluate(v=>{const s=state.sectors['loja-deposito'];s.weeks[0].employees[4].offDays=v?['terça']:['sábado'];const r=state.roster['loja-deposito'][1];if(v)r.aus=[{tipo:'ferias',de:'2026-12-21',ate:'2026-12-30'}];else delete r.aus;pontoPainel.abre()},v);
+await poeFolga(true);await A.waitForTimeout(300);const fo=await nomesAl();T('bateu ponto na folga entra em Alertas agora',fo.includes('Elisa:Bateu ponto na folga')&&fo.includes('Bruno:Bateu ponto na folga'),fo.join(' | '));
+await A.click('[data-pttipo="al:folga"]');T('filtro só de quem bateu na folga',(await nomesAl()).map(x=>x.split(':')[0]).sort().join()==='Bruno,Elisa');
+T('o texto diz o que era na escala e a hora da batida',/pela escala era folga, mas bateu ponto às 09:06/.test(await A.innerText('#ptAlertas')),await A.innerText('#ptAlertas'));
+await A.click('[data-pttipo="al:"]');await A.click('[data-pttipo="tab:folga"]');T('filtro também nas batidas',(await nomesTab()).sort().join()==='Bruno,Elisa');await A.click('[data-pttipo="tab:"]');
+await poeFolga(false);await A.waitForTimeout(300);
 /* quem estoura até 18h */
 await A.click('#ptEstVer');await A.waitForTimeout(100);
 const es=await A.innerText('#ptEstCard');T('quem estoura até 18:00',/Ana Ribeiro/.test(es)&&/Diego Alves/.test(es.split('No almoço')[1]||''),es.slice(0,300));

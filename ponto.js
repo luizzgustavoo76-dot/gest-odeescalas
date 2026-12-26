@@ -273,16 +273,17 @@ function conferirDia(A, dia, NOW, passado){
 }
 
 /* build 320: do mais perigoso para o menos (6h sem pausa e hora extra primeiro); dentro do mesmo problema, quem passou mais tempo vem antes */
-const PT_ORDEM = ['MAIS DE 6h SEM PAUSA','MAIS DE 2h EXTRAS','APRENDIZ PASSOU DE 4h','ATRASO NA VOLTA DO ALMOÇO','NÃO CHEGOU','FALTA','PASSOU DA SAÍDA','PERTO DE 6h SEM PAUSA',
+const PT_ORDEM = ['MAIS DE 6h SEM PAUSA','MAIS DE 2h EXTRAS','APRENDIZ PASSOU DE 4h','ATRASO NA VOLTA DO ALMOÇO','TRABALHOU NA FOLGA','NÃO CHEGOU','FALTA','PASSOU DA SAÍDA','PERTO DE 6h SEM PAUSA',
   'RISCO DE +2h EXTRAS','APRENDIZ PERTO DE 4h','PAUSA DE 15 MIN','PERTO DE 2h DE ALMOÇO'];
-const PT_GRAV = [...PT_ORDEM,'SEM INTERVALO','INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','TRABALHOU NA FOLGA','ATRASO NA ENTRADA','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA'];
+const PT_GRAV = [...PT_ORDEM,'SEM INTERVALO','INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','ATRASO NA ENTRADA','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA'];
 const ptPeso = a => { const i=PT_GRAV.indexOf(a.k); return (i<0?1:PT_GRAV.length-i+1)*1e4 + Math.min(4999,Math.max(0,a.m||0)) - (a.leve?5e3:0); };
 const PT_TIPOS = { '6h':['6h sem pausa',['MAIS DE 6h SEM PAUSA','PERTO DE 6h SEM PAUSA','PAUSA DE 15 MIN','SEM INTERVALO']],
   extra:['Hora extra',['MAIS DE 2h EXTRAS','PASSOU DA SAÍDA','RISCO DE +2h EXTRAS','APRENDIZ PASSOU DE 4h','APRENDIZ PERTO DE 4h']],
   almoco:['Almoço',['ATRASO NA VOLTA DO ALMOÇO','PERTO DE 2h DE ALMOÇO','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA']],
   falta:['Falta',['FALTA','NÃO CHEGOU']],
   perda:['Perda de horas',['PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','ATRASO NA ENTRADA']],
-  clt:['CLT e folga',['INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','TRABALHOU NA FOLGA']] };
+  folga:['Bateu na folga',['TRABALHOU NA FOLGA']],
+  clt:['CLT',['INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA']] };
 const ptTipoDe = a => Object.keys(PT_TIPOS).find(t=>PT_TIPOS[t][1].includes(a.k)) || '';
 /* cada lista (al = alertas, tab = batidas, est = quem estoura) guarda a sua ordem e o seu filtro */
 const ptFiltro = (onde, ord0='mais') => { const F=(S.ptFiltros=S.ptFiltros||{}); return F[onde]=F[onde]||{ord:ord0,tipo:''}; };
@@ -295,7 +296,7 @@ function ptBarra(onde, conta, total, ord0){
     <div class="tl-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">${chip('pttipo','',!f.tipo,`Todos (${total})`)}${tipos.map(t=>chip('pttipo',t,f.tipo===t,`${PT_TIPOS[t][0]} (${conta[t]||0})`)).join('')}</div>`;
 }
 const ptConta = listas => { const c={}; listas.forEach(l=>new Set(l).forEach(t=>{ if(t) c[t]=(c[t]||0)+1; })); return c; };
-const PT_COR = { 'FALTA':'bad','NÃO CHEGOU':'bad','MAIS DE 6h SEM PAUSA':'bad','APRENDIZ PASSOU DE 4h':'bad','MAIS DE 2h EXTRAS':'bad','ATRASO NA VOLTA DO ALMOÇO':'bad','PASSOU DA SAÍDA':'warn','APRENDIZ PERTO DE 4h':'warn','PERTO DE 6h SEM PAUSA':'warn','PAUSA DE 15 MIN':'warn','RISCO DE +2h EXTRAS':'warn','PERTO DE 2h DE ALMOÇO':'warn' };
+const PT_COR = { 'TRABALHOU NA FOLGA':'bad','FALTA':'bad','NÃO CHEGOU':'bad','MAIS DE 6h SEM PAUSA':'bad','APRENDIZ PASSOU DE 4h':'bad','MAIS DE 2h EXTRAS':'bad','ATRASO NA VOLTA DO ALMOÇO':'bad','PASSOU DA SAÍDA':'warn','APRENDIZ PERTO DE 4h':'warn','PERTO DE 6h SEM PAUSA':'warn','PAUSA DE 15 MIN':'warn','RISCO DE +2h EXTRAS':'warn','PERTO DE 2h DE ALMOÇO':'warn' };
 const PT_ROT = { 'FALTA':'Falta (pela escala)','NÃO CHEGOU':'Não chegou','TRABALHOU NA FOLGA':'Bateu ponto na folga','ATRASO NA ENTRADA':'Atraso na entrada','MAIS DE 6h SEM PAUSA':'Mais de 6h sem pausa','APRENDIZ PASSOU DE 4h':'Aprendiz passou de 4h','MAIS DE 2h EXTRAS':'Mais de 2h extras','ATRASO NA VOLTA DO ALMOÇO':'Atrasou a volta do almoço','PASSOU DA SAÍDA':'Passou da saída','APRENDIZ PERTO DE 4h':'Aprendiz perto de 4h','PERTO DE 6h SEM PAUSA':'Perto de 6h sem pausa','PAUSA DE 15 MIN':'Pausa de 15 min','RISCO DE +2h EXTRAS':'Risco de +2h extras','PERTO DE 2h DE ALMOÇO':'Perto de 2h de almoço',
   'ALMOÇO > 2h':'Almoço acima de 2h','ALMOÇO < 1h50':'Almoço abaixo de 1h50','PAUSA EXTRA':'Pausa a mais','INTERJORNADA < 11h':'Interjornada menor que 11h','7+ DIAS SEGUIDOS SEM FOLGA':'7 ou mais dias sem folga','5x2: 6º DIA SEGUIDO':'5x2: 6º dia seguido','5x2: SEM 2 FOLGAS NA SEMANA':'5x2: sem as 2 folgas na semana',
   'PERDA: NÃO VOLTOU / BATIDA FALTANDO':'Não voltou / batida faltando','PERDA: SAIU ANTES / HORAS A MENOS':'Saiu antes / horas a menos','SEM INTERVALO':'Sem intervalo' };
@@ -341,7 +342,7 @@ async function renderPonto(app){
   const alDe=n=>R.al.filter(a=>a.n===n && PT_COR[a.k]).sort((a,b)=>ptPeso(b)-ptPeso(a));
   const situ=p=>{ const a=alDe(p.n);
     if(p.st==='aberto') return `<span class="pp-v bad">sem a batida de saída</span>`;
-    if(p.st==='saiu') return `<span class="pp-v good">✔ saiu ${ptHm(p.saida)}</span>`;
+    if(p.st==='saiu') return `<span class="pp-v good">✔ saiu ${ptHm(p.saida)}</span>${a.some(x=>x.k==='TRABALHOU NA FOLGA')?' <span class="pp-v bad">Bateu ponto na folga</span>':''}`;
     if(p.st==='intervalo') return `<span class="pp-v ${a.length?PT_COR[a[0].k]:'warn'}">🍽 almoço · volta até ${ptHm(p.volta)}</span>`;
     if(a.length) return `<span class="pp-v ${PT_COR[a[0].k]}">${esc(PT_ROT[a[0].k])}</span>`;
     return `<span class="pp-v good">no horário</span>`; };
