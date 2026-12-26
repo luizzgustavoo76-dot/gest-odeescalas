@@ -716,7 +716,7 @@ document.addEventListener('change', (ev) => {
     if (d) d.open = false;
   }
 });
-/* build 325: "Puxar quem falta" (aba Equipe, Semana 1). Mostra quem estava em alguma semana dos ciclos guardados deste setor
+/* build 326: "Puxar quem falta" (aba Equipe, Semana 1). Mostra quem estava em alguma semana dos ciclos guardados deste setor
    ou bate ponto e não está em nenhuma escala da conta, e não está em nenhum setor no ciclo aberto. Ninguém entra sozinho:
    só quem o gerente marcar, com folgas sugeridas só para essa pessoa (as das outras não mudam) e domingo "não trabalha". */
 const chavePessoa = (n) =>
@@ -828,7 +828,7 @@ async function puxaQuemFalta() {
   render();
   toast(marcados.length + (marcados.length === 1 ? ' pessoa incluída: ' : ' pessoas incluídas: ') + marcados.map((p) => p.nome).join(', ') + '. Confira as folgas e o domingo delas.', true);
 }
-/* build 325: na aba Rodízio, o mesmo "continuar do ciclo anterior" da aba Turnos (traz horários e o rodízio da última semana) */
+/* build 326: na aba Rodízio, o mesmo "continuar do ciclo anterior" da aba Turnos (traz horários e o rodízio da última semana) */
 function continuaRodizioBtn() {
   if (state.selectedWeek !== 0 || !cicloAnteriorGuardado()) return '';
   return continuaTurnosBtn().replace('id="continuaTurnos"', 'id="continuaRodizio"').replace('⟲ Continuar os turnos do ciclo anterior', '⟲ Continuar o rodízio do ciclo anterior');

@@ -1,4 +1,4 @@
-/* build 325: "Puxar quem falta" na aba Equipe, "Continuar o rodízio" na aba Rodízio e o texto sem PDV nos outros setores */
+/* build 326: "Puxar quem falta" na aba Equipe, "Continuar o rodízio" na aba Rodízio e o texto sem PDV nos outros setores */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

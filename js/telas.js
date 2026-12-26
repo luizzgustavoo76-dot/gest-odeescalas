@@ -326,7 +326,7 @@ function renderRotation() {
   if (dv) dv.innerHTML = domVariosPanel();
   /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
   const re = document.getElementById('repEquipe');
-  /* build 325: setor sem PDV não fala em PDV; Semana 1 ganha "Puxar quem falta" */
+  /* build 326: setor sem PDV não fala em PDV; Semana 1 ganha "Puxar quem falta" */
   if (re) re.innerHTML = puxaQuemFaltaBtn() + repPar('cfgEquipe', hasPdv() ? 'Quantidade e PDVs disponíveis' : 'Quantidade de colaboradoras');
   const rt = document.getElementById('repTurnos');
   if (rt) rt.innerHTML = continuaTurnosBtn() + repPar('shifts', 'Turnos e domingo');
