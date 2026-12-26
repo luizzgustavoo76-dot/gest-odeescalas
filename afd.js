@@ -622,6 +622,12 @@
               x.status = ferAberto ? 'feriado' : pos.key === 'domingo' ? 'domingo' : 'trabalho';
               Object.assign(x, { entrada: l.st, alm_ini: l.ls, alm_fim: l.le, saida: l.en });
               if (pos.key !== 'domingo') x.carga = l.carga;
+              /* build 322: os outros horários de entrada do mesmo posto, para achar troca de turno não lançada */
+              if (x.status === 'trabalho') {
+                const s0 = w.shifts[e.shift];
+                x.turno = s0 ? s0.name : '';
+                x.outros = w.shifts.filter((s) => s !== s0 && (!s.posto || !s0 || !s0.posto || s.posto === s0.posto) && mins(s.start) !== l.st).map((s) => ({ nome: s.name, entrada: mins(s.start) }));
+              }
             }
             out.push(x);
           });

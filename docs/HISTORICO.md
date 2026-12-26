@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 321 (dez/2026)
+## Builds 296 a 322 (dez/2026)
 
+- **Build 322:** cinco avisos novos na conferência do ponto. "Descanso até amanhã" (11h até a entrada de amanhã: a partir de que horas pode entrar, ou até que horas tinha que sair), "Amanhã precisa folgar" (5º dia seguido e a escala manda trabalhar amanhã), "Horário de outro turno" (entrou no horário de outro turno do posto; na tela do dia sai do atraso, no resumo do mês continua contando), "Folga sem compensar" (trabalhou na folga e não tem outra até sábado) e o cartão "Quem repete muito no mês" (3+ atrasos, faltas ou batidas esquecidas, do dia 1 até ontem; dias em que 1 em cada 5 aparece atrasado ficam de fora, porque a escala lançada não é a que valeu). Só leitura da escala.
 - **Build 321:** quem bate o ponto num dia que é de folga, férias, atestado ou loja fechada na escala do app agora aparece também em "Alertas agora" ("Bateu ponto na folga"), com filtro próprio nos alertas e nas batidas.
 - **Build 320:** na conferência de ponto, os alertas, a tabela de batidas e a lista "quem estoura até" têm botões de ordem (mais ou menos perigoso primeiro) e de tipo (6h sem pausa, hora extra, almoço, falta, perda de horas, CLT). Os alertas já abrem do mais perigoso para o menos. A folha impressa de quem estoura sai sempre completa.
 - **Build 319:** na conferência de ponto, quem tinha o nome escrito de outro jeito em dias antigos ("GENILDA DOS SANTOS", "Da" em vez de "da", espaço a mais) aparecia como "Não chegou" mesmo tendo batido; agora as batidas da mesma pessoa são somadas. Também: o aviso "volta de férias" não aparece mais para quem saiu da escala, para quem ainda vai entrar, para ausência de um dia só nem em semana travada; e diz "afastamento" ou "falta" quando não são férias.
