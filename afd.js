@@ -1290,7 +1290,6 @@
       toast('Arquivo aberto ✔ Última batida em ' + ultD.slice(8) + '/' + ultD.slice(5, 7) + ' às ' + hh(ultimoCorte(novo, ultD).corte) + ', ' + pess + (pess === 1 ? ' pessoa' : ' pessoas') + ' nesse dia.', true);
       if (await tiraDuvidas(novo)) desenha(null);
     } catch (e) {
-      console.warn(e);
       toast('Não consegui ler o arquivo: ' + e.message);
     }
   });
@@ -1387,7 +1386,8 @@
       Object.defineProperty(afd, 'diasPorPis', { value: m }); /* calculado uma vez por arquivo, para todos os setores */
     }
     const porPis = new Map(),
-      comBatida = new Set();
+      comBatida = new Set(),
+      nomesEquipe = new Set(emps.map((x) => x.name));
     afd.diasPorPis.forEach((ds, pis) => {
       const nm = afd.names[pis] || '',
         e = acha(nm, emps);
@@ -1407,7 +1407,12 @@
       if (!usa.has(d)) return;
       Object.entries(o).forEach(([pis, v]) => {
         const e = porPis.get(pis);
-        if (e) (h[d] = h[d] || {})[e.name] = v;
+        if (!e) return;
+        const hd = (h[d] = h[d] || {});
+        /* build 322: nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
+        const sv = JSON.stringify(v);
+        Object.keys(hd).forEach((k) => k !== e.name && !nomesEquipe.has(k) && JSON.stringify(hd[k]) === sv && delete hd[k]);
+        hd[e.name] = v;
       });
     });
     const dias = Object.keys(h).sort();
