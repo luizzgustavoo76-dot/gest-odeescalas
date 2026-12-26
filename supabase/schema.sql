@@ -384,3 +384,36 @@ grant  execute on function public.escala_publica(text) to anon, authenticated;  
 --   update public.perfis set papel = 'admin' where email = 'SEU_EMAIL_AQUI';
 --
 --     (Depois, contas são criadas e gerenciadas pelo botão "Administração" do app.)
+
+-- ===== Build 322: código do relógio no lugar do PIS/CPF =====
+-- Build 322: código do relógio no lugar do PIS/CPF.
+-- A chave fica no cofre do Supabase (vault), criada aqui com bytes aleatórios; ninguém precisa digitá-la.
+-- codigos_ponto devolve, para cada número do relógio, um código embaralhado (HMAC-SHA256) que não dá para desfazer sem a chave.
+do $$
+begin
+  if not exists (select 1 from vault.secrets where name = 'codigo_ponto') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'codigo_ponto', 'Chave para trocar o PIS/CPF do relógio por um código (build 322)');
+  end if;
+end $$;
+
+create or replace function public.codigos_ponto(p_pis text[])
+returns table(pis text, codigo text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare k text;
+begin
+  if auth.uid() is null then raise exception 'precisa entrar na conta'; end if;
+  if coalesce(cardinality(p_pis), 0) > 5000 then raise exception 'lista grande demais'; end if;
+  select decrypted_secret into k from vault.decrypted_secrets where name = 'codigo_ponto';
+  if k is null then raise exception 'chave do ponto não encontrada'; end if;
+  return query
+    select x, 'c' || left(encode(extensions.hmac(ltrim(regexp_replace(x, '\D', '', 'g'), '0'), k, 'sha256'), 'hex'), 15)
+    from (select distinct unnest(p_pis) as x) u
+    where x ~ '^\s*[0-9]{11,14}\s*$';
+end $$;
+
+revoke all on function public.codigos_ponto(text[]) from public, anon;
+grant execute on function public.codigos_ponto(text[]) to authenticated;
