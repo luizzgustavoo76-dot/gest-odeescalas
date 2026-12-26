@@ -4,7 +4,7 @@ const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
 const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
-const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));A.on('console',m=>console.log('CONSOLE',m.type(),m.text()));
+const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));A.on('console',async m=>{for(const a of m.args()){try{console.log('CONSOLE',await a.evaluate(v=>v&&v.stack?v.stack:String(v)))}catch(e){}}});await A.addInitScript(()=>{const t=window.toast;Object.defineProperty(window,'__x',{value:1});window.addEventListener('error',e=>console.log(e.error&&e.error.stack))});
 await A.clock.setFixedTime(new Date('2026-12-24T17:20:00-03:00'));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));

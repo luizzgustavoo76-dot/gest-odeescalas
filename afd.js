@@ -48,8 +48,9 @@
   function fichaDe(e) {
     const r = state.roster && state.roster[state.selectedSector];
     if (!r) return null;
-    for (const w of sector().weeks || []) {
-      const i = w.employees.indexOf(e);
+    const sec = sector();
+    for (const w of (sec && sec.weeks) || []) {
+      const i = w && w.employees ? w.employees.indexOf(e) : -1;
       if (i >= 0) return r[i] || null;
     }
     return null;
@@ -1289,6 +1290,7 @@
       toast('Arquivo aberto ✔ Última batida em ' + ultD.slice(8) + '/' + ultD.slice(5, 7) + ' às ' + hh(ultimoCorte(novo, ultD).corte) + ', ' + pess + (pess === 1 ? ' pessoa' : ' pessoas') + ' nesse dia.', true);
       if (await tiraDuvidas(novo)) desenha(null);
     } catch (e) {
+      console.warn(e);
       toast('Não consegui ler o arquivo: ' + e.message);
     }
   });
