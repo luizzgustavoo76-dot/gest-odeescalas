@@ -22,7 +22,8 @@ const arq=(nome,comNome)=>{let k=0;const s=()=>String(++k).padStart(9,'0'),L=[pa
  ['14','15','16','17','18','21','22'].forEach(d=>N.forEach((n,j)=>{if(d==='17'&&j===0)return;['0700','1200','1400','1724'].forEach(h=>L.push(s()+'3'+d+'122026'+h+P(j+1)))}));
  fs.writeFileSync('/tmp/'+nome,L.join('\r\n')+'\r\n')};
 arq('afd-323-sem.txt',[1]);arq('afd-323-com.txt',[1,2,3,4,5,6,7,8]);
-const foto=()=>A.evaluate(()=>JSON.stringify([state.sectors['loja-deposito'].weeks,state.roster['loja-deposito']])),e0=await foto();
+/* build 328: o código do relógio guardado na ficha (afdCod) liga a pessoa ao ponto e não é escala, como no semTocarNaEscala */
+const foto=()=>A.evaluate(()=>JSON.stringify([state.sectors['loja-deposito'].weeks,(state.roster['loja-deposito']||[]).map(r=>r&&{...r,afdCod:0})])),e0=await foto();
 const guardado=()=>A.evaluate(()=>!!(state.sectors['loja-deposito'].ponto||Object.values(state.sectors).some(s=>s.pontoFora)));
 const faltas=()=>A.evaluate(()=>Object.fromEntries(afdRelatorio.relatorio('2026-12','loja-deposito').lista.map(p=>[p.nome.split(' ')[0],[...p.faltas].sort().map(d=>d.slice(8)).join()]).filter(x=>x[1])));
 const painel=d=>A.evaluate(d=>pontoPainel.conferirDia(pontoPainel.carregarPonto(d),d,1440,true).al.filter(a=>a.k==='FALTA').map(a=>a.n),d);
