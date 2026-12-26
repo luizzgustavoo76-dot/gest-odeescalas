@@ -1,4 +1,4 @@
-/* build 326: "Puxar quem falta" na aba Equipe, "Continuar o rodízio" na aba Rodízio e o texto sem PDV nos outros setores */
+/* build 326 (327: sem os nomes do relógio): "Puxar quem falta" na aba Equipe, "Continuar o rodízio" na aba Rodízio e o texto sem PDV nos outros setores */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -27,7 +27,7 @@ T('setor sem PDV não fala em PDV',/Quantidade de colaboradoras/.test(rot)&&!/PD
 await A.click('#puxaQuemFalta');await A.waitForSelector('[aria-label="Puxar quem falta"]');
 const txt=await A.innerText('[aria-label="Puxar quem falta"]');
 T('mostra quem estava no ciclo anterior (Guilherme)',/Guilherme Bonifacio Izaias/.test(txt),txt.replace(/\n+/g,' | '));
-T('mostra quem só bate ponto (Rita)',/Rita Melo/i.test(txt)&&/relógio de ponto/.test(txt));
+T('build 327: não mostra quem só bate ponto (Rita, setor desconhecido)',!/Rita/i.test(txt)&&!/relógio de ponto/.test(txt));
 T('não mostra quem já está na escala (Bruno)',!/Bruno/i.test(txt));
 T('ninguém vem marcado',await A.locator('[data-pq]:checked').count()===0);
 /* cancelar não muda nada */
@@ -42,6 +42,21 @@ T('Rita não entrou (não foi marcada)',!r.flat().some(n=>/Rita/i.test(n)));
 const outros=await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.slice(0,3).map(e=>[e.name,e.offDays,e.shift,e.sundayWork]))));
 T('folgas, turno e domingo das outras pessoas não mudam',antes===outros);
 T('um Desfazer só volta tudo',await A.evaluate(()=>{const u=state.undo[state.selectedSector];return !!u&&u.weeks.every(w=>w.employees.length===3)}));
+/* build 327: Ignorar tira da lista deste setor e não muda a escala; dá para voltar */
+await A.evaluate(()=>{const s=sector();const ant=s.ciclos[0].semanas;ant.forEach(w=>{const z=JSON.parse(JSON.stringify(w.employees[0]));z.name='Zeca Outro Setor';w.employees.push(z)})});
+const esc0=await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.name,e.offDays,e.shift,e.sundayWork]))));
+await A.click('#puxaQuemFalta');await A.waitForSelector('[aria-label="Puxar quem falta"]');
+T('Zeca aparece antes de ignorar',/Zeca Outro Setor/.test(await A.innerText('[aria-label="Puxar quem falta"]')));
+const zi=await A.evaluate(()=>[...document.querySelectorAll('[data-pqi]')].findIndex(c=>/Zeca/.test(c.closest('label').innerText)));
+await A.click(`[data-pqi="${zi}"]`);await A.waitForTimeout(150);
+T('Ignorar tira o Zeca da janela sem marcar nada',!/Zeca/.test(await A.innerText('[aria-label="Puxar quem falta"]'))&&await A.locator('[data-pq]:checked').count()===0);
+await A.click('[aria-label="Puxar quem falta"] [data-a="0"]');await A.waitForTimeout(150);
+T('Ignorar não muda a escala',esc0===await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.name,e.offDays,e.shift,e.sundayWork])))));
+await A.click('#puxaQuemFalta');await A.waitForSelector('[aria-label="Puxar quem falta"]');
+T('Zeca continua fora ao abrir de novo',!/Zeca/.test(await A.innerText('[aria-label="Puxar quem falta"]'))&&await A.locator('[data-pqv]').count()===1);
+await A.click('[data-pqv]');await A.waitForTimeout(250);
+T('"Voltar a mostrar os ignorados" traz o Zeca de volta',/Zeca Outro Setor/.test(await A.innerText('[aria-label="Puxar quem falta"]')));
+await A.click('[aria-label="Puxar quem falta"] [data-a="0"]');await A.waitForTimeout(150);
 /* aba Rodízio: continuar do ciclo anterior na Semana 1 */
 await A.click('[data-tab="rotation"]');await A.waitForTimeout(150);
 T('aba Rodízio tem "Continuar o rodízio do ciclo anterior"',await A.locator('#continuaRodizio').count()===1);
