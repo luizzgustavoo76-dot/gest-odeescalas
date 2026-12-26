@@ -61,7 +61,7 @@ const fechaLoja = dia => { const ks=setores().filter(k=>Object.keys(state.sector
 /* monta os dados do período: batidas do relógio + lançadas à mão − removidas, justificativas e escala */
 function carregarPonto(dia, ini0){
   const ini=ini0||ptAddDia(dia,-10);
-  const A={ nomes:{}, apr:{}, bat:{}, man:{}, rem:{}, just:{}, esc:{}, setor:{}, maxDia:'', semPar:[], naEscala:0 };
+  const A={ nomes:{}, apr:{}, bat:{}, man:{}, rem:{}, just:{}, esc:{}, setor:{}, maxDia:'', semPar:[], naEscala:0, semNomes:window.afdConferir.semNomes(), visto:{} };
   const poe=(o,p,d,v)=>{ (o[p]=o[p]||{})[d]=v; };
   /* build 319: a mesma pessoa conta uma vez só, mesmo com o nome guardado de outro jeito em dias antigos (maiúsculas, "Da", espaço a mais)
      ou em dois setores: a chave é o nome e o setor que estão na escala do dia; todas as batidas dela são somadas ali */
@@ -77,7 +77,7 @@ function carregarPonto(dia, ini0){
     for(const d in (o.pontoJust||{})) if(d>=ini && d<=dia) for(const n in o.pontoJust[d]){ const p=chaveDe(n); poe(A.just,p,d,{j:o.pontoJust[d][n]}); A.nomes[p]=nomeDe(n,p); } };
   const comPonto=new Set(); // quem o relógio conhece: sem isso, nome não ligado viraria falta todo dia
   for(const k of setores()){ const o=state.sectors[k]; 
-    for(const d in (o.ponto||{})) for(const n in o.ponto[d]) if(o.ponto[d][n].length) comPonto.add(chave(k,n));
+    for(const d in (o.ponto||{})) for(const n in o.ponto[d]) if(o.ponto[d][n].length){ const p=chave(k,n); comPonto.add(p); if(!(A.visto[p]>=d)) A.visto[p]=d; }
     for(const d in (o.pontoAj||{})) for(const n in o.pontoAj[d]) comPonto.add(chave(k,n));
     junta(o, n=>chave(k,n), (n,p)=>p.slice(p.indexOf('|')+1)); }
   const f=foraDaEscala(); if(f){ junta(f, n=>'fora|'+n, n=>f.nomes?.[n]||`PIS ${n}`); for(const p in (f.apr||{})) A.apr['fora|'+p]=true; }
@@ -286,6 +286,7 @@ function conferirDia(A, dia, NOW, passado){
       let ult=null; for(let k=1;k<=7;k++){ const d=ptAddDia(dia,-k); if(A.bat[pis]?.[d]?.length){ ult=d; break; } }
       if(e){
         if(['folga','ferias','feriado_fechado'].includes(e.status)){ folgaEsc.push({pis,n,st:e.status}); continue; }
+        if(A.semNomes && !(A.visto[pis]>=dia)) continue; // build 323: arquivo sem os nomes, a batida dela pode estar só com o número
         const lim=(e.entrada??0)+30; let aguarda=false;
         if(!just){
           if(passado) add('FALTA',n,`pela escala trabalhava (${ptHm(e.entrada)}–${ptHm(e.saida)}) e não bateu ponto`,{tipo:'falta'});
@@ -357,7 +358,9 @@ async function renderPonto(app){
     </div>`;
   const buscaHtml=`<div class="row" style="gap:8px;align-items:center;margin:-2px 0 10px"><input id="ptBusca" type="search" placeholder="🔍 Pesquisar funcionário pelo nome…" value="${esc(S.ptBusca||'')}" style="flex:1;min-width:0;max-width:420px;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd9d0;border-radius:10px;background:#fff;font:inherit"><span class="small muted" id="ptBuscaN"></span></div>`;
   const aviso = velho? `<div class="note warn" style="margin-bottom:10px">⚠️ O arquivo foi gerado em <b>${geradoTxt}</b>${A.gerado&&A.gerado.dia===agora.dia?` (há ${ptH(agora.min-A.gerado.min)})`:''}. Batidas depois disso não aparecem: saídas e voltas do almoço podem estar faltando. Gere o AFD de novo no Gerenciador Inner Rep e abra aqui.</div>` : '';
-  const avisoNomes = A.semPar.length && A.semPar.length>=A.naEscala/2? `<div class="note warn" style="margin-bottom:10px">⚠️ <b>${A.semPar.length} de ${A.naEscala}</b> pessoas da escala não foram achadas no relógio. Confira se o arquivo é desta loja${A.empresa?` (este é de ${esc(A.empresa)})`:''}. Se for, use <b>🔗 Ligar nomes da escala</b>: sem isso o app não sabe quem está de folga ou faltou.</div>` : '';
+  /* build 323: o arquivo veio sem os nomes: ligar nomes não resolve, tem que gerar de novo */
+  const semN=A.semNomes;
+  const avisoNomes = semN? `<div class="note warn" id="ptSemNomes" style="margin-bottom:10px">⚠️ O arquivo do relógio veio <b>sem os nomes de ${semN.n} de ${semN.total} pessoas</b>. Gere de novo no programa do relógio com data inicial <b>${window.afdConferir.DATA_ANTIGA}</b> e data final de hoje, e abra aqui. Até lá, o app não acusa falta de quem não foi reconhecido.</div>` : A.semPar.length && A.semPar.length>=A.naEscala/2? `<div class="note warn" style="margin-bottom:10px">⚠️ <b>${A.semPar.length} de ${A.naEscala}</b> pessoas da escala não foram achadas no relógio. Confira se o arquivo é desta loja${A.empresa?` (este é de ${esc(A.empresa)})`:''}. Se for, use <b>🔗 Ligar nomes da escala</b>: sem isso o app não sabe quem está de folga ou faltou.</div>` : '';
   const P=R.pessoas;
   const naLoja=P.filter(p=>p.st==='trab'), inter=P.filter(p=>p.st==='intervalo'), sairam=P.filter(p=>p.st==='saiu');
   const totEx=R.extras.reduce((a,x)=>a+x.ex,0), totExTol=R.extras.filter(x=>x.ex>PT.tol).reduce((a,x)=>a+x.ex,0);
