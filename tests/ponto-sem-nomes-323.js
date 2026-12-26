@@ -8,6 +8,8 @@ await A.clock.setFixedTime(new Date('2026-12-22T20:30:00-03:00'));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+/* build 328: como no site de verdade, o banco devolve o código de cada PIS (o mesmo código com ou sem nome no arquivo) */
+await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null})});
 const N=['Ana Ribeiro','Bruno Costa','Carla Nunes','Diego Alves','Elisa Moura','Fabio Prado','Gilda Reis','Helena Dias'];
 await A.evaluate(N=>{window.SEM_POPUP_RETORNO=true;document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-06';state.selectedSector='loja-deposito';
  for(let i=0;i<4;i++){state.selectedWeek=i;setActive(N.length)}N.forEach((n,i)=>roster()[i].name=n);
@@ -20,7 +22,8 @@ const arq=(nome,comNome)=>{let k=0;const s=()=>String(++k).padStart(9,'0'),L=[pa
  ['14','15','16','17','18','21','22'].forEach(d=>N.forEach((n,j)=>{if(d==='17'&&j===0)return;['0700','1200','1400','1724'].forEach(h=>L.push(s()+'3'+d+'122026'+h+P(j+1)))}));
  fs.writeFileSync('/tmp/'+nome,L.join('\r\n')+'\r\n')};
 arq('afd-323-sem.txt',[1]);arq('afd-323-com.txt',[1,2,3,4,5,6,7,8]);
-const foto=()=>A.evaluate(()=>JSON.stringify([state.sectors['loja-deposito'].weeks,state.roster['loja-deposito']])),e0=await foto();
+/* build 328: o código do relógio guardado na ficha (afdCod) liga a pessoa ao ponto e não é escala, como no semTocarNaEscala */
+const foto=()=>A.evaluate(()=>JSON.stringify([state.sectors['loja-deposito'].weeks,(state.roster['loja-deposito']||[]).map(r=>r&&{...r,afdCod:0})])),e0=await foto();
 const guardado=()=>A.evaluate(()=>!!(state.sectors['loja-deposito'].ponto||Object.values(state.sectors).some(s=>s.pontoFora)));
 const faltas=()=>A.evaluate(()=>Object.fromEntries(afdRelatorio.relatorio('2026-12','loja-deposito').lista.map(p=>[p.nome.split(' ')[0],[...p.faltas].sort().map(d=>d.slice(8)).join()]).filter(x=>x[1])));
 const painel=d=>A.evaluate(d=>pontoPainel.conferirDia(pontoPainel.carregarPonto(d),d,1440,true).al.filter(a=>a.k==='FALTA').map(a=>a.n),d);

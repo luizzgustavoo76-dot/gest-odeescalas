@@ -53,6 +53,8 @@
   let offline=false,blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
   window.souAdmin=ehAdmin;
+  /* build 323: o banco troca o PIS/CPF do relógio por um código (a chave fica no cofre do banco). Devolve {número: código} ou null. */
+  window.codigosPonto=async lista=>{if(!me||!lista||!lista.length)return null;try{const {data,error}=await sb.rpc('codigos_ponto',{p_pis:lista});if(error||!Array.isArray(data))return null;const o={};data.forEach(r=>{if(r&&r.pis&&/^c[0-9a-f]{15}$/.test(r.codigo||''))o[r.pis]=r.codigo});return Object.keys(o).length?o:null}catch(e){return null}};
   // cada conta tem os próprios dados; o administrador pode abrir e editar os de qualquer conta
 
   const traduz=m=>/invalid login/i.test(m)?'E-mail ou senha incorretos.':/email not confirmed/i.test(m)?'E-mail ainda não confirmado.':/rate limit|too many/i.test(m)?'Muitas tentativas. Aguarde um pouco.':'Não foi possível entrar: '+m;
