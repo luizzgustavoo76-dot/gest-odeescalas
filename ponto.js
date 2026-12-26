@@ -61,7 +61,7 @@ const fechaLoja = dia => { const ks=setores().filter(k=>Object.keys(state.sector
 /* monta os dados do período: batidas do relógio + lançadas à mão − removidas, justificativas e escala */
 function carregarPonto(dia, ini0){
   const ini=ini0||ptAddDia(dia,-10);
-  const A={ nomes:{}, apr:{}, bat:{}, man:{}, rem:{}, just:{}, esc:{}, setor:{}, maxDia:'', semPar:[], naEscala:0, semNomes:window.afdConferir.semNomes(), visto:{} };
+  const A={ nomes:{}, apr:{}, bat:{}, man:{}, rem:{}, just:{}, esc:{}, setor:{}, maxDia:'', semPar:[], naEscala:0, semNomes:window.afdConferir.semNomes(), visto:{}, saiu:{} };
   const poe=(o,p,d,v)=>{ (o[p]=o[p]||{})[d]=v; };
   /* build 319: a mesma pessoa conta uma vez só, mesmo com o nome guardado de outro jeito em dias antigos (maiúsculas, "Da", espaço a mais)
      ou em dois setores: a chave é o nome e o setor que estão na escala do dia; todas as batidas dela são somadas ali */
@@ -99,6 +99,11 @@ function carregarPonto(dia, ini0){
   /* pessoas da escala que o relógio não conhece (só setores com alguém de verdade) */
   for(const e of window.afdConferir.escalaDoDia(ptAgoraBR().dia)){ if(e.status==='ferias') continue; const semNome=/^colaboradora \d+$/i.test(e.nome);
     if(semNome && !setorEmUso(e.k)) continue; A.naEscala++; if(!comPonto.has(chave(e.k,e.nome)) && !(state.sectors[e.k].pontoInfo?.semBatida||[]).includes(e.nome)) A.semPar.push(e); }
+  /* build 329: quem saiu da empresa (marcado no ✏️ corrigir) não gera mais alerta da data em diante;
+     se bater ponto de novo nessa data ou depois, volta a aparecer. A escala não muda. */
+  for(const k of setores()) for(const [n,d0] of Object.entries(state.sectors[k].pontoSaiu||{})){ const p=chave(k,n);
+    if(Object.keys(A.bat[p]||{}).some(d=>d>=d0)) continue;
+    A.saiu[p]=d0; for(const d in (A.esc[p]||{})) if(d>=d0) delete A.esc[p][d]; }
   const i=infoPonto(); if(i){ A.arquivo=i.arquivo||''; A.empresa=i.empresa; if(i.gerado) A.gerado=i.gerado; else if(i.lido && A.maxDia){ const u=ultimaBatida(A); A.gerado={dia:A.maxDia, min:u}; } }
   return A;
 }
@@ -129,6 +134,7 @@ function corrigirPonto(pis, dia, A, depois){
       <label class="f" style="margin:0;flex:1;min-width:180px"><input id="pcO" placeholder="observação (opcional)" value="${esc(j?.obs||'')}"></label>
       <button class="btn" id="pcJs">Salvar justificativa</button></div>
     <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:12px"><input type="checkbox" id="pcApr" ${A.apr[pis]?'checked':''}> É aprendiz de 4h (sem almoço e sem hora extra)</label>
+    ${pis.startsWith('fora|')?'':`<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="pcSaiu" ${A.saiu?.[pis]?'checked':''}> Saiu da empresa: parar os alertas dela a partir de ${fD(A.saiu?.[pis]||dia)} (se bater ponto de novo, volta a aparecer; a escala não muda)</label>`}
     <div class="note err hide" id="pcErr" style="margin-top:8px"></div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="mN">Fechar</button></div>`);
   const err=t=>{ const e=$('#pcErr',m); e.textContent=t; e.classList.remove('hide'); };
@@ -145,6 +151,9 @@ function corrigirPonto(pis, dia, A, depois){
     if((A.bat[pis]?.[dia]||[]).includes(h)) return err('Já existe batida nesse horário.');
     ajusta(x=>{ if(x.menos[h]) delete x.menos[h]; else x.mais[h]=$('#pcM',m).value; }); fim(); };
   $('#pcJs',m).onclick=()=>{ const t=$('#pcJ',m).value, obs=$('#pcO',m).value||''; grava('pontoJust', D=>{ if(t) D[n]={tipo:t, obs}; else delete D[n]; }); fim(); };
+  const sx=$('#pcSaiu',m); if(sx) sx.onchange=e=>{ if(k==='fora') return;
+    const S=(o.pontoSaiu=o.pontoSaiu||{}); if(e.target.checked) S[n]=A.saiu?.[pis]||dia; else delete S[n];
+    if(!Object.keys(S).length) delete o.pontoSaiu; fim(); };
   $('#pcApr',m).onchange=e=>{ const sim=e.target.checked;
     if(k==='fora'){ o.apr=o.apr||{}; if(sim) o.apr[n]=1; else delete o.apr[n]; }
     else { const r=(state.roster?.[k]||[]).find(r=>r&&r.name===n); if(!r) return err('Essa pessoa não está mais no cadastro do setor.'); if(sim) r.aprendiz=true; else delete r.aprendiz; }
@@ -283,7 +292,7 @@ function conferirDia(A, dia, NOW, passado){
   const faltou=[], folgaEsc=[]; const temEsc=Object.values(A.esc||{}).some(x=>x[dia]);
   if(dia<=A.maxDia || dia===ptAgoraBR().dia){
     const cand=new Set([...Object.keys(A.bat), ...Object.keys(A.esc||{}).filter(p=>A.esc[p][dia])]);
-    for(const pis of cand){ if(A.bat[pis]?.[dia]?.length) continue;
+    for(const pis of cand){ if(A.bat[pis]?.[dia]?.length) continue; if(A.saiu?.[pis] && dia>=A.saiu[pis]) continue;
       const e=A.esc?.[pis]?.[dia], n=ptNome(A.nomes[pis]||e?.nome_escala||pis), just=A.just?.[pis]?.[dia]?.j||null, apr=!!A.apr[pis];
       let ult=null; for(let k=1;k<=7;k++){ const d=ptAddDia(dia,-k); if(A.bat[pis]?.[d]?.length){ ult=d; break; } }
       if(e){
@@ -414,7 +423,10 @@ async function renderPonto(app){
         <td class="n" data-v="${saldo??''}">${saldo==null?'':`<b style="color:${saldo<-PT.tol?'var(--bad)':saldo>PT.tol?'var(--warn,#b7791f)':'inherit'}">${sal(saldo)}</b>`}</td><td>${situ(p)}</td><td>${btCor(p.pis).replace('margin-top:4px','margin:0')}</td></tr>`; };
     return `<div class="fc-wrap" style="margin-top:8px;max-height:640px;overflow:auto"><table class="fc-t ord pt-tab"><thead><tr><th>Funcionário</th><th class="n" data-num>Entrada</th><th class="n" data-num>Saída almoço</th><th class="n" data-num>Volta almoço</th><th class="n" data-num>Saída</th><th class="n" data-num>Almoço</th><th class="n" data-num>Trabalhou</th><th class="n" data-num>Saldo</th><th>Situação</th><th></th></tr></thead><tbody>${arr.map(linha).join('')||`<tr><td colspan="10" class="small muted">${fTab.tipo?'ninguém com esse problema neste dia ✔':'ninguém bateu ponto neste dia'}</td></tr>`}</tbody></table></div>`; };
   const mais=(arr,n,fn,id)=>`<div class="pp-l" id="${id}">${arr.slice(0,n).map(fn).join('')}</div>${arr.length>n?`<button class="btn" data-ptmais="${id}" style="margin-top:8px">Ver todos (${arr.length})</button>`:''}`;
-  app.innerHTML = topo + seletor + (hoje? cartaoEstouro(A, S.ptDia) : '') + buscaHtml + aviso + avisoNomes + `
+  /* build 329: quem foi marcado como "saiu da empresa", com o botão para voltar a acompanhar */
+  const saiuL=Object.entries(A.saiu||{}).sort((x,y)=>x[0].localeCompare(y[0]));
+  const avisoSaiu = saiuL.length? `<div class="note" id="ptSaiu" style="margin-bottom:10px">🚪 <b>Saíram da empresa</b> (sem alertas): ${saiuL.map(([p,d])=>`${esc(ptNome(A.nomes[p]||p.slice(p.indexOf('|')+1)))} desde ${fD(d)} <button class="btn" data-ptvolta="${esc(p)}">voltar a acompanhar</button>`).join(' · ')}</div>` : '';
+  app.innerHTML = topo + seletor + (hoje? cartaoEstouro(A, S.ptDia) : '') + buscaHtml + aviso + avisoNomes + avisoSaiu + `
     <div class="small muted" style="margin:-2px 0 10px">${esc(A.empresa||'')} · arquivo gerado ${geradoTxt} · última batida do dia ${R.ultima>=0?ptHm(R.ultima):'—'}${hoje?` · conferindo às ${ptHm(Math.min(NOW,1439))}`:''} · jornada ${ptH(ptJornada(R.dia))}${ptEh5x2(R.dia)?' (5x2)':''} · fechamento ${ptHm(R.FECH)}${R.dom?' (domingo)':''}</div>
     <div class="grid kpis">
       <div class="kpi hero"><div class="l">🚨 Alertas agora</div><div class="v" style="color:${agoraAl.length?'#ff8a8a':'#9be7b0'}">${agoraAl.length}</div><div class="d">${agoraAl.length?'veja abaixo quem precisa de atenção':'tudo em ordem neste momento'}</div></div>
@@ -458,6 +470,8 @@ async function renderPonto(app){
   $('#ptBusca')?.addEventListener('input',e=>{ S.ptBusca=e.target.value; aplicaBusca(); });
   setTimeout(aplicaBusca,0);
   const ligarCor=()=>app.querySelectorAll('[data-ptcor]').forEach(b=>b.onclick=()=>corrigirPonto(b.dataset.ptcor, S.ptDia, A, ()=>renderPonto(app))); ligarCor();
+  app.querySelectorAll('[data-ptvolta]').forEach(x=>x.onclick=()=>{ const { o, n:nm } = lugarDe(x.dataset.ptvolta); if(o&&o.pontoSaiu){ delete o.pontoSaiu[nm]; if(!Object.keys(o.pontoSaiu).length) delete o.pontoSaiu; }
+    limpaCache(); if(typeof save==='function') save(); toast(ptNome(nm)+' volta a ser acompanhada no ponto.'); renderPonto(app); });
   app.querySelectorAll('[data-ptmais]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ptmais, arr= id==='ptLs'? dados.ordem : dados.R.faltou;
     $('#'+id).innerHTML = id==='ptLs'? arr.map(itP).join('') : arr.map(itF).join(''); b.remove(); ligarCor(); });
 }

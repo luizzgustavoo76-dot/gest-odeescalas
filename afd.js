@@ -1062,6 +1062,9 @@
           diasConf.add(d);
           Object.entries(r).forEach(([n, x]) => {
             if (semNomes && !(visto[norm(n)] >= d) && x.a.some((al) => /^Sem nenhuma batida/.test(al[1]))) return;
+            /* build 329: saiu da empresa (marcado na conferência): sem batida da data em diante não conta falta */
+            const saiu = (sec.pontoSaiu || {})[n];
+            if (saiu && d >= saiu && !(afd.punches[d] && afd.punches[d][n] && afd.punches[d][n].length)) return;
             const p = P(n);
             const v = afd.punches[d] && afd.punches[d][n];
             if ((v && v.length) || (x.s !== null && x.s !== undefined)) p.dias++;
