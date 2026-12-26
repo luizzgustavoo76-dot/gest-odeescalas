@@ -212,6 +212,53 @@
     );
     return out;
   }
+  /* build 325: com outro ciclo aberto (ex.: o de janeiro), quem só está na escala de hoje não era reconhecido no arquivo e ia para
+     "fora da escala": aparecia duas vezes na conferência, com batidas diferentes. Aqui acha a pessoa pelas batidas já guardadas no
+     nome dela e pelos ciclos guardados que já começaram. Devolve { pis: { k, nome } } só para quem não está na equipe aberta. */
+  function donosGuardados(afd, jaTem) {
+    const ks = setoresConta().filter((k) => state.sectors[k]),
+      hoje = hojeIso(),
+      desde = addIso(hoje, -62),
+      abertos = new Set(ks.flatMap((k) => equipeDe(state.sectors[k]).map((e) => norm(e.name)))),
+      gente = new Map(); /* nome normalizado -> { name, k, ult } */
+    const poe = (k, nome, d) => {
+      const n = norm(nome),
+        x = gente.get(n);
+      if (n && !abertos.has(n) && !SEM_NOME.test(nome) && (!x || d > x.ult)) gente.set(n, { name: nome, k, ult: d });
+    };
+    ks.forEach((k) => {
+      const sec = state.sectors[k];
+      (sec.ciclos || []).forEach((c) => {
+        if (!c.inicio || c.inicio > hoje || addIso(c.inicio, 27) < desde) return;
+        (c.semanas || []).forEach((w) => (w.employees || []).forEach((e) => poe(k, e.name, c.inicio)));
+      });
+      Object.entries(sec.ponto || {}).forEach(([d, o]) => d >= desde && Object.keys(o).forEach((n) => poe(k, n, d)));
+    });
+    const lista = [...gente.values()],
+      out = {};
+    if (!lista.length) return out;
+    /* nome escrito diferente no relógio: 3 dias ou mais com exatamente as mesmas batidas (2 ou mais no dia) é a mesma pessoa */
+    const pelasBatidas = (p) => {
+      const c = lista.filter((x) => {
+        let n = 0;
+        Object.entries(state.sectors[x.k].ponto || {}).forEach(([d, o]) => {
+          const a = o[x.name],
+            b = afd.punches[d] && afd.punches[d][p];
+          if (d >= desde && a && b && a.length > 1 && a.join() === b.join()) n++;
+        });
+        return n >= 3;
+      });
+      return c.length === 1 ? c[0] : null;
+    };
+    const vistos = new Set();
+    afd.dias.forEach((d) => d >= desde && Object.keys(afd.punches[d]).forEach((p) => vistos.add(p)));
+    vistos.forEach((p) => {
+      if (jaTem(p)) return;
+      const x = (afd.names[p] && gente.get(norm(afd.names[p]))) || pelasBatidas(p);
+      if (x) out[p] = { k: x.k, nome: x.name };
+    });
+    return out;
+  }
   /* posição da pessoa na ficha do setor (a lista de cada semana segue a mesma ordem) */
   const idxFicha = (sec, e) => Math.max(-1, ...sec.weeks.map((w) => w.employees.indexOf(e)));
   const SEM_NOME = /^colaboradora \d+$/i;
@@ -484,7 +531,7 @@
           }),
         ),
       );
-    if (tem) guardaConferencia(g);
+    if (tem || Object.keys(donosGuardados(g, (p) => !(p in f.nomes))).length) guardaConferencia(g);
   }
   function abreConferencia(isoD) {
     try {
@@ -547,6 +594,7 @@
           emps.forEach((e) => achados.has(e) || semPar.push({ k, nome: e.name, i: idxFicha(sec, e) }));
         }),
       );
+      Object.keys(donosGuardados(afd, (p) => dono.has(p))).forEach((p) => dono.add(p));
       const sobras = new Map();
       Object.keys(ultimo).forEach((p) => {
         const n = afd.names[p];
@@ -711,6 +759,7 @@
     const ks = Object.keys(sec.confDia).sort();
     ks.slice(0, Math.max(0, ks.length - CONF_MAX)).forEach((x) => delete sec.confDia[x]);
   }
+  const somaBatidas = (a, b) => [...new Set([...(a || []), ...b])].sort((x, y) => x - y);
   function guardaConferencia(afd) {
     return semTocarNaEscala(() => comCache(() => guardaConferencia0(afd)));
   }
@@ -734,6 +783,15 @@
     );
     const f = sec.pontoFora && typeof sec.pontoFora === 'object' ? sec.pontoFora : {},
       desde = addIso(hojeIso(), -62);
+    /* build 325: está na escala de um ciclo guardado (ou já tem batida no nome dela): as batidas vão para o nome dela */
+    Object.entries(donosGuardados(afd, (p) => !!daEscala[p])).forEach(([p, q]) => {
+      daEscala[p] = q;
+      const h = (state.sectors[q.k].ponto = state.sectors[q.k].ponto || {});
+      afd.dias.forEach((d) => {
+        const v = afd.punches[d][p];
+        if (d >= desde && v) (h[d] = h[d] || {})[q.nome] = somaBatidas(h[d][q.nome], v);
+      });
+    });
     f.nomes = f.nomes || {};
     f.ponto = f.ponto || {};
     afd.dias.forEach((d) => {
@@ -1346,12 +1404,16 @@
       if (antigos.filter((x) => x > d).length + usa.size >= HIST_MAX_DIAS) break;
       usa.add(d);
     }
-    /* grava na ordem do arquivo, como antes */
+    /* grava na ordem do arquivo, como antes. build 325: a mesma pessoa duas vezes (nome e número do relógio) soma as batidas */
+    const jaFoi = new Set();
     Object.entries(afd.punches).forEach(([d, o]) => {
       if (!usa.has(d)) return;
       Object.entries(o).forEach(([pis, v]) => {
         const e = porPis.get(pis);
-        if (e) (h[d] = h[d] || {})[e.name] = v;
+        if (!e) return;
+        const ch = d + '|' + e.name;
+        (h[d] = h[d] || {})[e.name] = jaFoi.has(ch) ? somaBatidas(h[d][e.name], v) : v;
+        jaFoi.add(ch);
       });
     });
     const dias = Object.keys(h).sort();
