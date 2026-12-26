@@ -52,6 +52,7 @@ await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(900)
 T('nome diferente na escala: não pergunta de novo',await A.locator('#mesmaPessoa').count()===0);
 let e=await est();
 T('nome diferente na escala: reconhecida pelo código',e.pes.includes('Tai Macedo')&&!e.falta.includes('Tai Macedo'),JSON.stringify(e));
+T('nome diferente na escala: não aparece duas vezes',!e.pes.includes('Thaynara Maciel'),JSON.stringify(e.pes));
 /* banco fora do ar: liga pelo nome e mesmo assim não guarda o número */
 await A.click('#ptVolta');
 await A.evaluate(()=>{delete window.__rpc.codigos_ponto;delete state.sectors[Object.keys(SECTORS)[0]].pontoFora});
