@@ -4,13 +4,13 @@ const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
 const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
-const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));A.on('console',async m=>{for(const a of m.args()){try{console.log('CONSOLE',await a.evaluate(v=>v&&v.stack?v.stack:String(v)))}catch(e){}}});await A.addInitScript(()=>{const t=window.toast;Object.defineProperty(window,'__x',{value:1});window.addEventListener('error',e=>console.log(e.error&&e.error.stack))});
+const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.clock.setFixedTime(new Date('2026-12-24T17:20:00-03:00'));
 await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 /* o banco simulado: código = "cfff" + número de trás para frente (no banco de verdade é HMAC com a chave do cofre) */
-await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,11)})),error:null})});
+await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null})});
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';
  const N=['Ana Ribeiro','Bruno Costa','Thaynara Maciel'];
  state.selectedSector='loja-deposito';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(3)}
@@ -26,14 +26,14 @@ const dia=['0700','1200','1400'];
 const cad=[[11,'ANA RIBEIRO'],[12,'BRUNO COSTA'],[13,'TAYNARA DA SILVA FRANA MACIEL'],[17,'RITA MELO']];
 const bats=[11,12,13,17].flatMap(p=>[['23122026',p,[...dia,'1724']],['24122026',p,dia]]);
 arq('/tmp/afd-322.txt',cad,bats);
-const COD=p=>'cfff'+P(p).split('').reverse().join('').slice(0,11);
+const COD=p=>'cfff'+P(p).split('').reverse().join('').slice(0,12);
 const tudo=()=>A.evaluate(()=>JSON.stringify([state.sectors,state.roster]));
 const semNumero=j=>[11,12,13,17].every(p=>!j.includes(P(p)));
 const semanas=()=>A.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entries(state.sectors).map(([k,s])=>[k,s.weeks.map(w=>w.employees.map(e=>[e.shift,e.offDays,e.sundayWork,e.station]))]))));
 const w0=await semanas();
 const est=()=>A.evaluate(()=>{const S=pontoPainel.estado,X=S._ptCache.A,R=pontoPainel.conferirDia(X,S.ptDia,1040,false);return {falta:R.faltou.map(x=>x.n),pes:R.pessoas.map(p=>p.n)}});
 await A.click('#pontoBtn');
-await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(3000);console.log('DEBUG toast:',await A.evaluate(()=>document.getElementById('toast').textContent),'errs:',errs.join(' | '),'calls:',await A.evaluate(()=>JSON.stringify((window.__calls||[]).filter(c=>/rpc/.test(c)).slice(-5))));await A.waitForSelector('#mesmaPessoa');
+await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForSelector('#mesmaPessoa');
 const q=await A.innerText('#mesmaPessoa');
 T('pergunta uma vez quando o nome do relógio é diferente (Thaynara)',/TAYNARA DA SILVA FRANA MACIEL/.test(q)&&/Thaynara Maciel/.test(q),q.replace(/\n+/g,' | '));
 await A.click('#mesmaPessoa [data-e="sim"]');await A.waitForTimeout(600);
@@ -63,7 +63,7 @@ const f2=await A.evaluate(()=>(state.sectors[Object.keys(SECTORS)[0]].pontoFora|
 T('sem resposta do banco: quem é de fora fica pelo nome',Object.values(f2).includes('RITA MELO')&&Object.keys(f2).every(k=>/^N:/.test(k)),JSON.stringify(f2));
 /* guardado com o número numa versão antiga: passa para o código ao abrir o arquivo */
 await A.click('#ptVolta');
-await A.evaluate(c=>{window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,11)})),error:null});
+await A.evaluate(c=>{window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null});
  const f0=state.sectors[Object.keys(SECTORS)[0]];f0.pontoFora={nomes:{'000000000017':'RITA MELO'},ponto:{'2026-12-22':{'000000000017':[420,720]}},pontoJust:{'2026-12-22':{'000000000017':{tipo:'atestado'}}}}},null);
 await A.click('#pontoBtn');
 await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(900);
