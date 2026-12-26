@@ -313,7 +313,7 @@ function renderShifts() {
     '</div>');
 }
 function renderRotation() {
-  document.getElementById('rotationPanel').innerHTML = periodoPanel() + postsPanel();
+  document.getElementById('rotationPanel').innerHTML = continuaRodizioBtn() + periodoPanel() + postsPanel();
   const ap = document.getElementById('pdvActivePanel');
   if (ap) ap.innerHTML = pdvActivePanel();
   const pp = document.getElementById('pdvPlanPanel');
@@ -326,9 +326,10 @@ function renderRotation() {
   if (dv) dv.innerHTML = domVariosPanel();
   /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
   const re = document.getElementById('repEquipe');
-  if (re) re.innerHTML = repPar('cfgEquipe', 'Quantidade e PDVs disponíveis');
+  /* build 326: setor sem PDV não fala em PDV; Semana 1 ganha "Puxar quem falta" */
+  if (re) re.innerHTML = puxaQuemFaltaBtn() + repPar('cfgEquipe', hasPdv() ? 'Quantidade e PDVs disponíveis' : 'Quantidade de colaboradoras');
   const rt = document.getElementById('repTurnos');
-  if (rt) rt.innerHTML = repPar('shifts', 'Turnos e domingo');
+  if (rt) rt.innerHTML = continuaTurnosBtn() + repPar('shifts', 'Turnos e domingo');
   renderDifSemana();
   const pg = document.getElementById('prefGerarPanel');
   if (pg) pg.innerHTML = prefGerarPanel();

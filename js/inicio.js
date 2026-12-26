@@ -176,8 +176,8 @@ try {
     ['[data-replicate="shifts"]', 'Turnos replicados nas outras semanas (com o domingo: vários turnos ou horário único, igual a esta semana).'],
     ['[data-replicate="postos"][data-alvo="prox"]', 'Regras dos postos (mínimo no domingo, pode ficar sem ninguém, evitar folga) levadas para as próximas semanas.'],
     ['[data-replicate="postos"]', 'Regras dos postos (mínimo no domingo, pode ficar sem ninguém, evitar folga) copiadas para as 4 semanas.'],
-    ['[data-replicate="cfgEquipe"][data-alvo="prox"]', 'Quantidade e PDVs disponíveis levados para as próximas semanas.'],
-    ['[data-replicate="cfgEquipe"]', 'Quantidade e PDVs disponíveis copiados para as 4 semanas.'],
+    ['[data-replicate="cfgEquipe"][data-alvo="prox"]', () => (hasPdv() ? 'Quantidade e PDVs disponíveis levados' : 'Quantidade de colaboradoras levada') + ' para as próximas semanas.'],
+    ['[data-replicate="cfgEquipe"]', () => (hasPdv() ? 'Quantidade e PDVs disponíveis copiados' : 'Quantidade de colaboradoras copiada') + ' para as 4 semanas.'],
     ['[data-suggest-off-all]', 'Folgas sugeridas nas 4 semanas.'],
     ['[data-suggest-off]', 'Folgas sugeridas para esta semana.'],
     ['[data-suggest-sundays]', 'Domingos alternados sugeridos nas 4 semanas.'],
@@ -189,7 +189,7 @@ try {
     const hit = MSG.find(([sel]) => e.target.closest && e.target.closest(sel));
     if (!hit) return;
     setTimeout(() => {
-      if (toastEm < t0) toast(hit[1], true);
+      if (toastEm < t0) toast(typeof hit[1] === 'function' ? hit[1]() : hit[1], true);
     }, 60);
   });
 })();

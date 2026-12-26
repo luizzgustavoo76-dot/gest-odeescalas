@@ -222,6 +222,49 @@
       achaCache = null;
     }
   }
+  /* build 323: arquivo gerado só de um período curto vem sem os nomes (o relógio grava o nome no dia do cadastro).
+     Devolve { n, total } quando boa parte de quem bateu nos últimos 45 dias do arquivo está sem nome; senão, null. */
+  const semNomePonto = (n) => !n || /^(PIS \d|SEM NOME )/.test(n);
+  function contaSemNomes(afd) {
+    if (!afd || !afd.dias.length) return null;
+    const desde = addIso(afd.dias[afd.dias.length - 1], -45),
+      quem = new Set();
+    afd.dias.forEach((d) => d >= desde && Object.keys(afd.punches[d]).forEach((p) => quem.add(p)));
+    const n = [...quem].filter((p) => semNomePonto(afd.names[p])).length;
+    return n >= 3 && n >= quem.size * 0.2 ? { n, total: quem.size } : null;
+  }
+  /* o mesmo para o ponto que já está guardado na conta */
+  function guardadoSemNomes() {
+    const g = guardadoNaConta();
+    return g ? contaSemNomes(g) || g.semNomes || null : null;
+  }
+  const DATA_ANTIGA = '01/01/2014';
+  function avisaSemNomes(x) {
+    return new Promise((res) => {
+      const ov = document.createElement('div');
+      ov.className = 'ask-overlay';
+      ov.id = 'afdSemNomes';
+      ov.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true" aria-label="Arquivo sem os nomes"><h3 style="margin:0 0 8px">⚠️ Este arquivo veio sem os nomes</h3>
+        <p><b>${x.n} de ${x.total} pessoas</b> que bateram ponto aparecem só com o número. Assim o app não sabe quem é quem.</p>
+        <p>Isso acontece quando o arquivo é gerado só de um período curto. <b>Gere de novo no programa do relógio</b> com:</p>
+        <ul><li>data inicial: <b>${DATA_ANTIGA}</b></li><li>data final: <b>hoje</b></li></ul>
+        <p><small>Se abrir assim mesmo, dá para ver os horários, mas sem os nomes. Quem não foi reconhecido não conta como falta.</small></p>
+        <div class="ask-actions"><button type="button" class="button outline" data-e="abre">Abrir assim mesmo</button><button type="button" class="button" data-e="nao">Vou gerar de novo</button></div></div>`;
+      const fim = (v) => {
+        document.removeEventListener('keydown', tecla);
+        ov.remove();
+        res(v);
+      };
+      const tecla = (e) => e.key === 'Escape' && fim(false);
+      ov.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-e]');
+        if (b) fim(b.dataset.e === 'abre');
+      });
+      document.addEventListener('keydown', tecla);
+      document.body.appendChild(ov);
+      ov.querySelector('[data-e="nao"]').focus();
+    });
+  }
   function acha(nome, emps) {
     if (!achaCache) return acha0(nome, emps);
     let m = achaCache.get(emps);
@@ -287,6 +330,53 @@
     );
     return out;
   }
+  /* build 325: com outro ciclo aberto (ex.: o de janeiro), quem só está na escala de hoje não era reconhecido no arquivo e ia para
+     "fora da escala": aparecia duas vezes na conferência, com batidas diferentes. Aqui acha a pessoa pelas batidas já guardadas no
+     nome dela e pelos ciclos guardados que já começaram. Devolve { pis: { k, nome } } só para quem não está na equipe aberta. */
+  function donosGuardados(afd, jaTem) {
+    const ks = setoresConta().filter((k) => state.sectors[k]),
+      hoje = hojeIso(),
+      desde = addIso(hoje, -62),
+      abertos = new Set(ks.flatMap((k) => equipeDe(state.sectors[k]).map((e) => norm(e.name)))),
+      gente = new Map(); /* nome normalizado -> { name, k, ult } */
+    const poe = (k, nome, d) => {
+      const n = norm(nome),
+        x = gente.get(n);
+      if (n && !abertos.has(n) && !SEM_NOME.test(nome) && (!x || d > x.ult)) gente.set(n, { name: nome, k, ult: d });
+    };
+    ks.forEach((k) => {
+      const sec = state.sectors[k];
+      (sec.ciclos || []).forEach((c) => {
+        if (!c.inicio || c.inicio > hoje || addIso(c.inicio, 27) < desde) return;
+        (c.semanas || []).forEach((w) => (w.employees || []).forEach((e) => poe(k, e.name, c.inicio)));
+      });
+      Object.entries(sec.ponto || {}).forEach(([d, o]) => d >= desde && Object.keys(o).forEach((n) => poe(k, n, d)));
+    });
+    const lista = [...gente.values()],
+      out = {};
+    if (!lista.length) return out;
+    /* nome escrito diferente no relógio: 3 dias ou mais com exatamente as mesmas batidas (2 ou mais no dia) é a mesma pessoa */
+    const pelasBatidas = (p) => {
+      const c = lista.filter((x) => {
+        let n = 0;
+        Object.entries(state.sectors[x.k].ponto || {}).forEach(([d, o]) => {
+          const a = o[x.name],
+            b = afd.punches[d] && afd.punches[d][p];
+          if (d >= desde && a && b && a.length > 1 && a.join() === b.join()) n++;
+        });
+        return n >= 3;
+      });
+      return c.length === 1 ? c[0] : null;
+    };
+    const vistos = new Set();
+    afd.dias.forEach((d) => d >= desde && Object.keys(afd.punches[d]).forEach((p) => vistos.add(p)));
+    vistos.forEach((p) => {
+      if (jaTem(p)) return;
+      const x = (afd.names[p] && gente.get(norm(afd.names[p]))) || pelasBatidas(p);
+      if (x) out[p] = { k: x.k, nome: x.name };
+    });
+    return out;
+  }
   /* posição da pessoa na ficha do setor (a lista de cada semana segue a mesma ordem) */
   const idxFicha = (sec, e) => Math.max(-1, ...sec.weeks.map((w) => w.employees.indexOf(e)));
   const SEM_NOME = /^colaboradora \d+$/i;
@@ -345,7 +435,9 @@
       todas = Object.values(dia).flat(),
       corte = todas.length ? Math.max(...todas) : 0,
       diaCompleto = isoD < ultimaData;
-    const usados = new Set();
+    const usados = new Set(),
+      /* build 323: sem os nomes no arquivo, só dá para falar em falta de quem o relógio identificou nesse dia ou depois */
+      vistos = afd.semNomes && new Set(afd.dias.filter((d) => d > isoD).flatMap((d) => Object.keys(afd.punches[d])).filter((p) => !semNomePonto(afd.names[p])).map((p) => acha(afd.names[p], emps)));
     Object.entries(dia).forEach(([pis, v0]) => {
       const e = acha(afd.names[pis] || '', emps),
         v = e ? ajustaBatidas(sector(), isoD, e.name, v0) : v0;
@@ -361,6 +453,10 @@
       if (typeof saiuDaSemana === 'function' && saiuDaSemana(e, pos.wi)) return; /* quem saiu da escala não entra na conferência */
       const l = linha(e, w, pos, ajustaBatidas(sector(), isoD, e.name, []), corte, diaCompleto);
       l.idx = idx;
+      if (vistos && l.semBatida && !vistos.has(e)) {
+        l.alertas = [];
+        l.nivel = 'ok';
+      }
       res.linhas.push(l);
     });
     const peso = { erro: 0, atenção: 1, ok: 2, info: 3 };
@@ -553,7 +649,7 @@
           }),
         ),
       );
-    if (tem) guardaConferencia(g);
+    if (tem || Object.keys(donosGuardados(g, (p) => !(p in f.nomes))).length) guardaConferencia(g);
   }
   function abreConferencia(isoD) {
     try {
@@ -616,6 +712,7 @@
           emps.forEach((e) => achados.has(e) || semPar.push({ k, nome: e.name, i: idxFicha(sec, e) }));
         }),
       );
+      Object.keys(donosGuardados(afd, (p) => dono.has(p))).forEach((p) => dono.add(p));
       const sobras = new Map();
       Object.keys(ultimo).forEach((p) => {
         const n = afd.names[p];
@@ -760,7 +857,7 @@
     });
     return out;
   }
-  window.afdConferir = { parseAfd, analisa, abre: abreConferencia, ligaNomes, escalaDoDia, como, diaNaEscala, setoresConta, arquivo: () => afdAtual };
+  window.afdConferir = { parseAfd, analisa, abre: abreConferencia, semNomes: guardadoSemNomes, DATA_ANTIGA, ligaNomes, escalaDoDia, como, diaNaEscala, setoresConta, arquivo: () => afdAtual };
 
   /* ===== build 293: relatório do mês (faltas, atestados, férias, atrasos, horas extras e saldo por pessoa) =====
      As batidas ficam guardadas em sector().ponto (até 90 dias) e, para cada dia completo já conferido, um retrato do
@@ -781,10 +878,11 @@
     const ks = Object.keys(sec.confDia).sort();
     ks.slice(0, Math.max(0, ks.length - CONF_MAX)).forEach((x) => delete sec.confDia[x]);
   }
+  const somaBatidas = (a, b) => [...new Set([...(a || []), ...b])].sort((x, y) => x - y);
   function guardaConferencia(afd) {
     return semTocarNaEscala(() => comCache(() => guardaConferencia0(afd)));
   }
-  const infoDe = (afd) => ({ empresa: afd.empresa || '', gerado: afd.gerado || null, lido: afd.lido || new Date().toISOString(), arquivo: afd.arquivo || '' });
+  const infoDe = (afd) => ({ empresa: afd.empresa || '', gerado: afd.gerado || null, lido: afd.lido || new Date().toISOString(), arquivo: afd.arquivo || '', ...(afd.semNomes ? { semNomes: afd.semNomes } : {}) });
   /* build 316: quem bate no relógio e não está em nenhuma escala também aparece na conferência (como no Metas da Loja).
      Fica só no primeiro setor da conta: { nomes, ponto, pontoAj, pontoJust, apr }, pelos últimos 62 dias. */
   function guardaFora(afd) {
@@ -804,6 +902,15 @@
     );
     const f = sec.pontoFora && typeof sec.pontoFora === 'object' ? sec.pontoFora : {},
       desde = addIso(hojeIso(), -62);
+    /* build 325: está na escala de um ciclo guardado (ou já tem batida no nome dela): as batidas vão para o nome dela */
+    Object.entries(donosGuardados(afd, (p) => !!daEscala[p])).forEach(([p, q]) => {
+      daEscala[p] = q;
+      const h = (state.sectors[q.k].ponto = state.sectors[q.k].ponto || {});
+      afd.dias.forEach((d) => {
+        const v = afd.punches[d][p];
+        if (d >= desde && v) (h[d] = h[d] || {})[q.nome] = somaBatidas(h[d][q.nome], v);
+      });
+    });
     f.nomes = f.nomes || {};
     f.ponto = f.ponto || {};
     afd.dias.forEach((d) => {
@@ -811,7 +918,7 @@
       Object.entries(afd.punches[d]).forEach(([p, v]) => {
         if (daEscala[p]) return;
         (f.ponto[d] = f.ponto[d] || {})[p] = v;
-        f.nomes[p] = afd.names[p] || semNome(p);
+        f.nomes[p] = afd.names[p] || f.nomes[p] || semNome(p);
       });
     });
     /* build 317: quem passou a ser reconhecido leva junto o que foi corrigido à mão (batida lançada, justificativa, aprendiz) */
@@ -901,12 +1008,14 @@
     return { punches, names, dias: Object.keys(punches).sort() };
   }
   function retratosDoCiclo() {
+    const semNomes = guardadoSemNomes();
     setoresConta().forEach((k) =>
       como(k, () => {
         const sec = sector();
         if (!sec || !sec.ponto) return;
         const afd = afdDoPonto(sec),
           ult = afd.dias[afd.dias.length - 1];
+        afd.semNomes = semNomes;
         afd.dias.forEach((d) => {
           if (d < ult && diaNaEscala(d)) guardaRetrato(sec, d, analisa1(afd, d));
         });
@@ -922,7 +1031,8 @@
   function relatorio(mes, setorSel) {
     const hoje = hojeIso(),
       pessoas = {},
-      diasConf = new Set();
+      diasConf = new Set(),
+      semNomes = guardadoSemNomes();
     const ks = setorSel === '__todos' ? setoresConta() : [setorSel];
     ks.forEach((k) =>
       como(k, () => {
@@ -930,6 +1040,10 @@
         if (!sec || !sec.weeks) return;
         const afd = afdDoPonto(sec),
           ult = afd.dias[afd.dias.length - 1];
+        afd.semNomes = semNomes;
+        /* build 323: vale também para o que já estava guardado: quem o relógio não identificou não tem falta */
+        const visto = {};
+        if (semNomes) afd.dias.forEach((d) => Object.keys(afd.punches[d]).forEach((n) => (visto[norm(n)] = d)));
         const P = (n) => (pessoas[k + '|' + n] = pessoas[k + '|' + n] || { nome: n, k, setor: SECTORS[k], dias: 0, faltas: new Set(), atestado: new Set(), ferias: new Set(), outro: new Set(), atrasos: 0, atrasoMin: 0, atrasosGrandes: 0, extra: 0, menos: 0, saldo: 0, det: {} });
         /* build 300: o que aconteceu em cada dia, para abrir ao clicar no nome */
         const D = (p, d) => (p.det[d] = p.det[d] || { d, prev: '', bat: null, alertas: [], saldo: null, aus: '' });
@@ -947,6 +1061,7 @@
           if (!r) return;
           diasConf.add(d);
           Object.entries(r).forEach(([n, x]) => {
+            if (semNomes && !(visto[norm(n)] >= d) && x.a.some((al) => /^Sem nenhuma batida/.test(al[1]))) return;
             const p = P(n);
             const v = afd.punches[d] && afd.punches[d][n];
             if ((v && v.length) || (x.s !== null && x.s !== undefined)) p.dias++;
@@ -997,7 +1112,7 @@
     const lista = Object.values(pessoas)
       .filter((p) => p.dias || p.faltas.size || p.atestado.size || p.ferias.size || p.outro.size)
       .sort((a, b) => a.setor.localeCompare(b.setor) || a.nome.localeCompare(b.nome));
-    return { mes, lista, diasConf: [...diasConf].sort(), ks };
+    return { mes, lista, diasConf: [...diasConf].sort(), ks, semNomes };
   }
   function addIso(d, n) {
     const x = new Date(d + 'T12:00:00');
@@ -1184,6 +1299,7 @@
         ks.length > 1 ? `<label>Setor <select id="relSetor"><option value="__todos" ${todos ? 'selected' : ''}>Todos os setores</option>${ks.map((k) => `<option value="${k}" ${relSetor === k ? 'selected' : ''}>${esc(SECTORS[k])}</option>`).join('')}</select></label>` : ''
       }<span class="afd-acoes"><button type="button" class="button outline" id="relCsv">⬇ Planilha (Excel)</button><button type="button" class="button outline" id="relImp">🖨 Imprimir</button></span></div>
       <p class="afd-coleta">Dias conferidos no mês: <b>${R.diasConf.length}</b>${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''}. Entram os dias cujo ponto foi conferido no app (botão "Conferir ponto"). Férias, atestados e faltas lançados contam mesmo sem ponto.</p>
+      ${R.semNomes ? `<p class="afd-sem-nomes">⚠️ O último arquivo do ponto veio sem os nomes de <b>${R.semNomes.n} de ${R.semNomes.total}</b> pessoas, então quem o relógio não identificou não aparece com falta aqui. Gere o arquivo de novo com data inicial <b>${DATA_ANTIGA}</b> e final de hoje.</p>` : ''}
       ${kComDado.length ? `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${kComDado.map((k) => `<button type="button" class="button outline" data-rel-copia="${k}">${esc(SECTORS[k])}</button>`).join('')}${kComDado.length > 1 ? '<button type="button" class="button outline" data-rel-copia="">Todos</button>' : ''}</div>` : ''}
       ${R.lista.length ? '<p class="rel-legenda"><span><i class="rel-bar erro"></i>teve falta</span><span><i class="rel-bar atencao"></i>teve atraso</span><span><b class="rel-esq">⚠</b> atraso de 2h ou mais num dia: provável ponto esquecido</span><span>Clique no <b>nome</b> para ver os dias · clique no <b>título da coluna</b> para ordenar</span></p>' : ''}
       <div class="afd-scroll rel-scroll"><table class="afd-tbl afd-resumo rel-tbl"><thead><tr>${cols.map((c) => `<th data-ord="${c.k}" title="Ordenar por ${c.t.toLowerCase()}">${c.t}<span class="rel-seta"></span></th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>`;
@@ -1275,6 +1391,9 @@
         novo = await trocaPis(parseAfd(await t.files[0].text()));
       t.value = '';
       if (!novo.dias.length) return toast('Não encontrei batidas nesse arquivo. Use o AFD do relógio (arquivo .txt).');
+      /* build 323: sem os nomes, avisa antes de guardar qualquer coisa */
+      novo.semNomes = contaSemNomes(novo);
+      if (novo.semNomes && !(await avisaSemNomes(novo.semNomes))) return toast('Arquivo não aberto. Gere de novo com data inicial ' + DATA_ANTIGA + ' e final de hoje.', true);
       /* build 316: arquivo do relógio de outra loja misturaria as pessoas das duas */
       const ant = guardadoNaConta();
       if (ant && ant.empresa && novo.empresa && norm(ant.empresa) !== norm(novo.empresa)) {
@@ -1408,17 +1527,20 @@
       if (antigos.filter((x) => x > d).length + usa.size >= HIST_MAX_DIAS) break;
       usa.add(d);
     }
-    /* grava na ordem do arquivo, como antes */
+    /* grava na ordem do arquivo, como antes. build 325: a mesma pessoa duas vezes (nome e número do relógio) soma as batidas */
+    const jaFoi = new Set();
     Object.entries(afd.punches).forEach(([d, o]) => {
       if (!usa.has(d)) return;
       Object.entries(o).forEach(([pis, v]) => {
         const e = porPis.get(pis);
         if (!e) return;
-        const hd = (h[d] = h[d] || {});
-        /* build 323: nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
+        const hd = (h[d] = h[d] || {}),
+          ch = d + '|' + e.name;
+        /* build 328 (era 323): nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
         const sv = JSON.stringify(v);
-        Object.keys(hd).forEach((k) => k !== e.name && !nomesEquipe.has(k) && JSON.stringify(hd[k]) === sv && delete hd[k]);
-        hd[e.name] = v;
+        if (!jaFoi.has(ch)) Object.keys(hd).forEach((k) => k !== e.name && !nomesEquipe.has(k) && JSON.stringify(hd[k]) === sv && delete hd[k]);
+        hd[e.name] = jaFoi.has(ch) ? somaBatidas(hd[e.name], v) : v;
+        jaFoi.add(ch);
       });
     });
     const dias = Object.keys(h).sort();

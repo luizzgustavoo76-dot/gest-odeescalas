@@ -1,4 +1,4 @@
-/* build 323: o app liga a pessoa do relógio pelo código (PIS/CPF embaralhado pelo banco), guarda o código na ficha
+/* build 328 (era 323): o app liga a pessoa do relógio pelo código (PIS/CPF embaralhado pelo banco), guarda o código na ficha
    e nunca salva o número de verdade. Sem resposta do banco, usa o nome do relógio no lugar do número. */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
