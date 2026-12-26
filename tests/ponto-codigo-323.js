@@ -1,4 +1,4 @@
-/* build 322: o app liga a pessoa do relógio pelo código (PIS/CPF embaralhado pelo banco), guarda o código na ficha
+/* build 323: o app liga a pessoa do relógio pelo código (PIS/CPF embaralhado pelo banco), guarda o código na ficha
    e nunca salva o número de verdade. Sem resposta do banco, usa o nome do relógio no lugar do número. */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
@@ -25,7 +25,7 @@ const arq=(nome,cad,bats)=>{let n=0;const L=[pad(('000000000'+'1'+'1'+pad('12345
 const dia=['0700','1200','1400'];
 const cad=[[11,'ANA RIBEIRO'],[12,'BRUNO COSTA'],[13,'TAYNARA DA SILVA FRANA MACIEL'],[17,'RITA MELO']];
 const bats=[11,12,13,17].flatMap(p=>[['23122026',p,[...dia,'1724']],['24122026',p,dia]]);
-arq('/tmp/afd-322.txt',cad,bats);
+arq('/tmp/afd-323.txt',cad,bats);
 const COD=p=>'cfff'+P(p).split('').reverse().join('').slice(0,12);
 const tudo=()=>A.evaluate(()=>JSON.stringify([state.sectors,state.roster]));
 const semNumero=j=>[11,12,13,17].every(p=>!j.includes(P(p)));
@@ -33,7 +33,7 @@ const semanas=()=>A.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entrie
 const w0=await semanas();
 const est=()=>A.evaluate(()=>{const S=pontoPainel.estado,X=S._ptCache.A,R=pontoPainel.conferirDia(X,S.ptDia,1040,false);return {falta:R.faltou.map(x=>x.n),pes:R.pessoas.map(p=>p.n)}});
 await A.click('#pontoBtn');
-await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForSelector('#mesmaPessoa');
+await A.setInputFiles('#afdFile','/tmp/afd-323.txt');await A.waitForSelector('#mesmaPessoa');
 const q=await A.innerText('#mesmaPessoa');
 T('pergunta uma vez quando o nome do relógio é diferente (Thaynara)',/TAYNARA DA SILVA FRANA MACIEL/.test(q)&&/Thaynara Maciel/.test(q),q.replace(/\n+/g,' | '));
 await A.click('#mesmaPessoa [data-e="sim"]');await A.waitForTimeout(600);
@@ -48,7 +48,7 @@ T('quem é de fora da escala fica pelo código',Object.keys(fora.nomes||{}).leng
 await A.click('#ptVolta');
 await A.evaluate(()=>{roster()[2].name='Tai Macedo';sector().weeks.forEach(w=>w.employees[2].name='Tai Macedo');render()});
 await A.click('#pontoBtn');
-await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(900);
+await A.setInputFiles('#afdFile','/tmp/afd-323.txt');await A.waitForTimeout(900);
 T('nome diferente na escala: não pergunta de novo',await A.locator('#mesmaPessoa').count()===0);
 let e=await est();
 T('nome diferente na escala: reconhecida pelo código',e.pes.includes('Tai Macedo')&&!e.falta.includes('Tai Macedo'),JSON.stringify(e));
@@ -57,7 +57,7 @@ T('nome diferente na escala: não aparece duas vezes',!e.pes.includes('Thaynara 
 await A.click('#ptVolta');
 await A.evaluate(()=>{delete window.__rpc.codigos_ponto;delete state.sectors[Object.keys(SECTORS)[0]].pontoFora});
 await A.click('#pontoBtn');
-await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(900);
+await A.setInputFiles('#afdFile','/tmp/afd-323.txt');await A.waitForTimeout(900);
 j=await tudo();
 T('sem resposta do banco: nenhum PIS/CPF fica salvo',semNumero(j));
 const f2=await A.evaluate(()=>(state.sectors[Object.keys(SECTORS)[0]].pontoFora||{}).nomes||{});
@@ -67,7 +67,7 @@ await A.click('#ptVolta');
 await A.evaluate(c=>{window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null});
  const f0=state.sectors[Object.keys(SECTORS)[0]];f0.pontoFora={nomes:{'000000000017':'RITA MELO'},ponto:{'2026-12-22':{'000000000017':[420,720]}},pontoJust:{'2026-12-22':{'000000000017':{tipo:'atestado'}}}}},null);
 await A.click('#pontoBtn');
-await A.setInputFiles('#afdFile','/tmp/afd-322.txt');await A.waitForTimeout(900);
+await A.setInputFiles('#afdFile','/tmp/afd-323.txt');await A.waitForTimeout(900);
 j=await tudo();
 const f3=await A.evaluate(()=>state.sectors[Object.keys(SECTORS)[0]].pontoFora||{});
 T('versão antiga com número: troca pelo código e não perde a correção',semNumero(j)&&f3.pontoJust&&f3.pontoJust['2026-12-22']&&f3.pontoJust['2026-12-22'][COD(17)]&&f3.pontoJust['2026-12-22'][COD(17)].tipo==='atestado',JSON.stringify(f3.pontoJust));

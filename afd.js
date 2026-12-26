@@ -19,7 +19,7 @@
   const TOL = 10; /* tolerância CLT de 10 min por dia */
 
   let nomesPonto = []; /* nomes (normalizados) do último arquivo lido */
-  /* build 322: no lugar do PIS/CPF do relógio, o app usa um código embaralhado (feito pelo banco com uma chave guardada no cofre).
+  /* build 323: no lugar do PIS/CPF do relógio, o app usa um código embaralhado (feito pelo banco com uma chave guardada no cofre).
      O número de verdade não é salvo em lugar nenhum. codPorNome: nome do relógio (normalizado) -> código, só quando o nome é único. */
   const EH_COD = /^c[0-9a-f]{15}$/;
   let codPorNome = new Map();
@@ -59,7 +59,7 @@
     const f = registroDe(e);
     return (f && f.afdNome) || [];
   }
-  /* build 322: códigos do relógio já ligados a esta pessoa */
+  /* build 323: códigos do relógio já ligados a esta pessoa */
   function codDe(e) {
     const f = registroDe(e);
     return (f && f.afdCod) || [];
@@ -132,7 +132,7 @@
   }
 
   const semNome = (k) => 'SEM NOME ' + String(k).slice(-4);
-  /* build 322: troca o PIS/CPF de cada pessoa do arquivo pelo código do relógio, antes de qualquer coisa ser guardada.
+  /* build 323: troca o PIS/CPF de cada pessoa do arquivo pelo código do relógio, antes de qualquer coisa ser guardada.
      Também troca o que já estava guardado em "fora da escala" com o número (versões antes do 322).
      Sem internet ou sem resposta do banco, a pessoa fica identificada pelo nome do relógio ("N:" + nome), nunca pelo número. */
   const EH_NUM = /^\d{11,14}$/;
@@ -232,7 +232,7 @@
   }
   function acha0(nome, emps) {
     const n = norm(nome);
-    /* build 322: primeiro o código do relógio (vale mesmo com o nome escrito diferente) */
+    /* build 323: primeiro o código do relógio (vale mesmo com o nome escrito diferente) */
     const cod = codPorNome.get(n);
     if (cod) {
       const ec = emps.find((x) => codDe(x).includes(cod));
@@ -741,6 +741,12 @@
               x.status = ferAberto ? 'feriado' : pos.key === 'domingo' ? 'domingo' : 'trabalho';
               Object.assign(x, { entrada: l.st, alm_ini: l.ls, alm_fim: l.le, saida: l.en });
               if (pos.key !== 'domingo') x.carga = l.carga;
+              /* build 322: os outros horários de entrada do mesmo posto, para achar troca de turno não lançada */
+              if (x.status === 'trabalho') {
+                const s0 = w.shifts[e.shift];
+                x.turno = s0 ? s0.name : '';
+                x.outros = w.shifts.filter((s) => s !== s0 && (!s.posto || !s0 || !s0.posto || s.posto === s0.posto) && mins(s.start) !== l.st).map((s) => ({ nome: s.name, entrada: mins(s.start) }));
+              }
             }
             out.push(x);
           });
@@ -1393,7 +1399,7 @@
         e = acha(nm, emps);
       porPis.set(pis, e);
       if (e) ds.forEach((d) => comBatida.add(d));
-      /* build 322: nome igual ou já confirmado: a ficha passa a guardar o código do relógio dessa pessoa */
+      /* build 323: nome igual ou já confirmado: a ficha passa a guardar o código do relógio dessa pessoa */
       if (e && nm && (norm(e.name) === norm(nm) || aliasDe(e).includes(norm(nm)))) guardaCod(registroDe(e), nm);
     });
     const antigos = Object.keys(h),
@@ -1409,7 +1415,7 @@
         const e = porPis.get(pis);
         if (!e) return;
         const hd = (h[d] = h[d] || {});
-        /* build 322: nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
+        /* build 323: nome mudado na escala: o mesmo ponto guardado com o nome antigo sai, para a pessoa não aparecer duas vezes */
         const sv = JSON.stringify(v);
         Object.keys(hd).forEach((k) => k !== e.name && !nomesEquipe.has(k) && JSON.stringify(hd[k]) === sv && delete hd[k]);
         hd[e.name] = v;

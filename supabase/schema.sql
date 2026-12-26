@@ -385,8 +385,8 @@ grant  execute on function public.escala_publica(text) to anon, authenticated;  
 --
 --     (Depois, contas são criadas e gerenciadas pelo botão "Administração" do app.)
 
--- ===== Build 322: código do relógio no lugar do PIS/CPF =====
--- Build 322: código do relógio no lugar do PIS/CPF.
+-- ===== Build 323: código do relógio no lugar do PIS/CPF =====
+-- Build 323: código do relógio no lugar do PIS/CPF.
 -- A chave fica no cofre do Supabase (vault), criada aqui com bytes aleatórios; ninguém precisa digitá-la.
 -- codigos_ponto devolve, para cada número do relógio, um código embaralhado (HMAC-SHA256) que não dá para desfazer sem a chave.
 do $$

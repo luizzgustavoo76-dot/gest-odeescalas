@@ -28,7 +28,7 @@ function carregarPdfLib(){
   if(window.PDFLib) return Promise.resolve();
   return new Promise((ok,erro)=>{ const sc=document.createElement('script'); sc.src='vendor/pdf-lib.min.js?v=1'; sc.onload=()=>ok(); sc.onerror=()=>erro(new Error('não consegui carregar o gerador de PDF')); document.head.appendChild(sc); });
 }
-function limpaCache(){ S._ptCache=null; S._ptMesCache=null; }
+function limpaCache(){ S._ptCache=null; S._ptMesCache=null; S._ptRep=null; }
 
 /* escala 5x2 a partir de 16/12/2026: 42h na semana = 8h24 por dia (antes, 6x1 de 7h20) */
 const ptJornada = dia => dia>=PT.inicio5x2? PT.jornada5x2 : PT.jornada;
@@ -87,10 +87,11 @@ function carregarPonto(dia, ini0){
     if(Object.keys(mais).length) poe(A.man,p,d,Object.fromEntries(Object.entries(mais).map(([h,m])=>[h,{motivo:m}])));
     if(Object.keys(menos).length) poe(A.rem,p,d,Object.fromEntries(Object.keys(menos).map(h=>[h,{motivo:'batida errada'}]))); }
   /* escala do app: folga, domingo, férias e horário de cada dia */
-  for(let d=ini; d<=dia; d=ptAddDia(d,1)) { const fech={}; for(const e of window.afdConferir.escalaDoDia(d)){ const p=chave(e.k,e.nome);
+  /* build 322: vai 7 dias para a frente, para os alertas de amanhã e da semana (batidas continuam só até o dia) */
+  for(let d=ini, ate=ptAddDia(dia,7); d<=ate; d=ptAddDia(d,1)) { const fech={}; for(const e of window.afdConferir.escalaDoDia(d)){ const p=chave(e.k,e.nome);
     if(!comPonto.has(p)) continue;
     const ja=A.esc[p]?.[d]; if(ja && !(ja.status==='folga' && e.status!=='folga')) continue; // está em dois setores: vale onde trabalha
-    (A.esc[p]=A.esc[p]||{})[d]={...e, setor:SECTORS[e.k], fech:(fech[e.k]=fech[e.k]??fechaDoSetor(e.k,d)), nome_escala:e.nome}; A.nomes[p]=A.nomes[p]||e.nome; A.setor[p]={setor:SECTORS[e.k], posto:e.posto}; } }
+    (A.esc[p]=A.esc[p]||{})[d]={...e, setor:SECTORS[e.k], fech:(fech[e.k]=fech[e.k]??fechaDoSetor(e.k,d)), nome_escala:e.nome}; A.nomes[p]=A.nomes[p]||e.nome; if(d<=dia||!A.setor[p]) A.setor[p]={setor:SECTORS[e.k], posto:e.posto}; } }
   for(const k of setores()) for(const r of (state.roster?.[k]||[])){ if(!r||!r.name) continue; const p=chave(k,r.name); if(r.aprendiz) A.apr[p]=true;
     if(A.nomes[p] && !A.setor[p]) A.setor[p]={setor:SECTORS[k], posto:''}; }
   /* pessoas da escala que o relógio não conhece (só setores com alguém de verdade) */
@@ -166,8 +167,12 @@ function conferirDia(A, dia, NOW, passado){
     const P={pis,n,apr,v,trab,J,FECH,intervalos, man:Object.keys(A.man?.[pis]?.[dia]||{}).length, just:A.just?.[pis]?.[dia]?.j||null};
     // escala da semana: bateu ponto na folga / entrou depois do horário da escala
     const esc=A.esc?.[pis]?.[dia]; P.esc=esc||null;
+    /* build 322: entrou longe do horário dela e em cima do horário de outro turno do mesmo posto */
+    const longe=esc?.entrada!=null? Math.abs(v[0]-esc.entrada) : 0;
+    const outro=!apr && longe>30? (esc.outros||[]).filter(o=>Math.abs(o.entrada-v[0])<=20).sort((a,b)=>Math.abs(a.entrada-v[0])-Math.abs(b.entrada-v[0]))[0] : null;
     if(esc && ['folga','ferias','feriado_fechado'].includes(esc.status)) add('TRABALHOU NA FOLGA',n,`pela escala era ${ESC_ST[esc.status]||esc.status}, mas bateu ponto às ${ptHm(v[0])}`,{tipo:'clt'});
-    else if(esc && esc.entrada!=null && v[0]>esc.entrada+PT.tol) add('ATRASO NA ENTRADA',n,`entrou ${ptHm(v[0])} — pela escala era ${ptHm(esc.entrada)} (${ptH(v[0]-esc.entrada)} de atraso)`,{tipo:'perda'});
+    else if(esc && esc.entrada!=null && v[0]>esc.entrada+PT.tol) add('ATRASO NA ENTRADA',n,`entrou ${ptHm(v[0])} — pela escala era ${ptHm(esc.entrada)} (${ptH(v[0]-esc.entrada)} de atraso)`,{tipo:'perda',troca:!!outro}); // com troca de turno, na tela do dia vale só o aviso da troca
+    if(outro) add('OUTRO TURNO',n,`entrou ${ptHm(v[0])}, horário do ${outro.nome} (${ptHm(outro.entrada)}), mas na escala está no ${esc.turno} (${ptHm(esc.entrada)}) — troca sem lançar?`,{m:Math.abs(v[0]-esc.entrada)});
     // almoço
     if(intervalos.length && !apr){ const alm=Math.max(...intervalos); P.alm=alm;
       if(alm>PT.almMax) add('ALMOÇO > 2h',n,`almoço de ${ptH(alm)} (${alm-PT.almMax} min a mais)`,{tipo:'alm',leve:alm-PT.almMax<=2});
@@ -237,10 +242,19 @@ function conferirDia(A, dia, NOW, passado){
     // CLT: interjornada e dias seguidos (7+ dias sem folga só conta de 16/12 em diante, a pedido do gerente: na 6x1 o rodízio do domingo emendava dias)
     const ontem=ptAddDia(dia,-1), bo=A.bat[pis][ontem];
     if(bo && bo.length){ const fim=Math.max(...bo), desc=(1440-fim)+v[0]; if(desc<11*60) add('INTERJORNADA < 11h',n,`saiu ontem ${ptHm(fim)} e entrou hoje ${ptHm(v[0])} — descanso de ${ptH(desc)}`,{tipo:'clt'}); }
+    /* build 322: 11h de descanso até a entrada de amanhã, antes de dar problema */
+    const am11=A.esc?.[pis]?.[ptAddDia(dia,1)]?.entrada;
+    if(!passado && am11!=null && (P.st==='saiu'||P.st==='trab')){
+      const lim=am11+1440-660, sai=P.st==='saiu'? P.saida : Math.max(NOW,P.prev);
+      if(sai>lim) add('DESCANSO ATÉ AMANHÃ',n, P.st==='saiu'? `saiu ${ptHm(sai)}: amanhã só pode entrar a partir das ${ptHm(sai+660-1440)}, e a escala é ${ptHm(am11)}`
+        : `amanhã entra às ${ptHm(am11)}: para ter 11h de descanso tinha que sair até ${ptHm(lim)}. Se sair às ${ptHm(sai)}, só pode entrar a partir das ${ptHm(sai+660-1440)}`,{tipo:'clt',m:sai-lim});
+    }
     let seq=1, d=ontem; while(A.bat[pis][d]?.length){ seq++; d=ptAddDia(d,-1); }
     P.seq=seq; if(seq>=7 && dia>=PT.inicio5x2) add('7+ DIAS SEGUIDOS SEM FOLGA',n,`${seq}º dia seguido trabalhando`,{tipo:'clt'});
     if(ptEh5x2(dia)){ // 5x2: no máximo 5 dias seguidos e 2 folgas por semana (segunda a domingo); conta só a partir do início da 5x2
       let s5=1, d5=ontem; while(d5>=PT.inicio5x2 && A.bat[pis][d5]?.length){ s5++; d5=ptAddDia(d5,-1); }
+      const am=A.esc?.[pis]?.[ptAddDia(dia,1)];
+      if(!passado && s5>=5 && am && am.entrada!=null) add('AMANHÃ PRECISA FOLGAR',n,`hoje é o ${s5}º dia seguido e na 5x2 o máximo é 5, mas amanhã a escala manda trabalhar às ${ptHm(am.entrada)}`,{tipo:'clt',m:s5});
       if(s5>=6 && seq<7) add('5x2: 6º DIA SEGUIDO',n,`${s5}º dia seguido trabalhando — na 5x2 o máximo é 5`,{tipo:'clt'});
       const dw=(new Date(dia+'T12:00:00Z').getUTCDay()+6)%7; let trabSem=0;
       for(let k=0;k<=dw;k++){ const dd=ptAddDia(dia,-k); if(dd>=PT.inicio5x2 && A.bat[pis][dd]?.length) trabSem++; }
@@ -248,6 +262,19 @@ function conferirDia(A, dia, NOW, passado){
     }
     if(P.just) for(let i=al.length-1;i>=0;i--) if(al[i].n===n && al[i].tipo==='perda') al.splice(i,1); // dia justificado (atestado, folga…)
     pessoas.push(P);
+  }
+  /* build 322: trabalhou na folga nesta semana (domingo a sábado) e não ganhou outra no lugar.
+     Conta as folgas da escala e os descansos de verdade: dia passado sem batida e folga que ainda vem. Dia passado só vale no sábado, com a semana fechada. */
+  const dSem=new Date(dia+'T12:00:00Z').getUTCDay();
+  if(!passado || dSem===6) for(const pis in (A.esc||{})){
+    let folgas=0, descansos=0, ok=true; const trabFolga=[];
+    for(let k=0;k<7 && ok;k++){ const d=ptAddDia(dia,k-dSem), e=A.esc[pis][d]; if(!e || e.status==='ferias'){ ok=false; break; }
+      const folga=e.status==='folga', bateu=!!A.bat[pis]?.[d]?.length; if(folga) folgas++;
+      if(d>dia){ if(folga) descansos++; continue; }
+      if(folga && bateu) trabFolga.push(d);
+      if(!bateu && e.status!=='feriado_fechado' && (folga || d<dia || passado)) descansos++; }
+    if(!ok || !trabFolga.length || descansos>=folgas || (trabFolga.length===1 && trabFolga[0]===dia && !passado)) continue; // a de hoje já tem o aviso "Bateu ponto na folga"
+    add('FOLGA SEM COMPENSAR',ptNome(A.nomes[pis]),`trabalhou na folga (${trabFolga.map(d=>fD(d).slice(0,5)).join(' e ')}) e não tem outra no lugar até sábado: a escala dá ${folgas} folga${folgas>1?'s':''} na semana e vai ficar com ${descansos}`,{tipo:'clt',m:folgas-descansos});
   }
   // quem trabalhou nos últimos 7 dias e não bateu neste dia
   // com a escala: folga não aparece como falta; dia de trabalho sem batida = FALTA (ou NÃO CHEGOU, hoje)
@@ -273,16 +300,19 @@ function conferirDia(A, dia, NOW, passado){
 }
 
 /* build 320: do mais perigoso para o menos (6h sem pausa e hora extra primeiro); dentro do mesmo problema, quem passou mais tempo vem antes */
-const PT_ORDEM = ['MAIS DE 6h SEM PAUSA','MAIS DE 2h EXTRAS','APRENDIZ PASSOU DE 4h','ATRASO NA VOLTA DO ALMOÇO','NÃO CHEGOU','FALTA','PASSOU DA SAÍDA','PERTO DE 6h SEM PAUSA',
-  'RISCO DE +2h EXTRAS','APRENDIZ PERTO DE 4h','PAUSA DE 15 MIN','PERTO DE 2h DE ALMOÇO'];
-const PT_GRAV = [...PT_ORDEM,'SEM INTERVALO','INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','TRABALHOU NA FOLGA','ATRASO NA ENTRADA','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA'];
+const PT_ORDEM = ['MAIS DE 6h SEM PAUSA','MAIS DE 2h EXTRAS','APRENDIZ PASSOU DE 4h','ATRASO NA VOLTA DO ALMOÇO','TRABALHOU NA FOLGA','AMANHÃ PRECISA FOLGAR','DESCANSO ATÉ AMANHÃ','FOLGA SEM COMPENSAR','NÃO CHEGOU','FALTA','PASSOU DA SAÍDA','PERTO DE 6h SEM PAUSA',
+  'RISCO DE +2h EXTRAS','APRENDIZ PERTO DE 4h','PAUSA DE 15 MIN','PERTO DE 2h DE ALMOÇO','OUTRO TURNO'];
+const PT_GRAV = [...PT_ORDEM,'SEM INTERVALO','INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','ATRASO NA ENTRADA','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA'];
 const ptPeso = a => { const i=PT_GRAV.indexOf(a.k); return (i<0?1:PT_GRAV.length-i+1)*1e4 + Math.min(4999,Math.max(0,a.m||0)) - (a.leve?5e3:0); };
 const PT_TIPOS = { '6h':['6h sem pausa',['MAIS DE 6h SEM PAUSA','PERTO DE 6h SEM PAUSA','PAUSA DE 15 MIN','SEM INTERVALO']],
   extra:['Hora extra',['MAIS DE 2h EXTRAS','PASSOU DA SAÍDA','RISCO DE +2h EXTRAS','APRENDIZ PASSOU DE 4h','APRENDIZ PERTO DE 4h']],
   almoco:['Almoço',['ATRASO NA VOLTA DO ALMOÇO','PERTO DE 2h DE ALMOÇO','ALMOÇO > 2h','ALMOÇO < 1h50','PAUSA EXTRA']],
   falta:['Falta',['FALTA','NÃO CHEGOU']],
   perda:['Perda de horas',['PERDA: NÃO VOLTOU / BATIDA FALTANDO','PERDA: SAIU ANTES / HORAS A MENOS','ATRASO NA ENTRADA']],
-  clt:['CLT e folga',['INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','TRABALHOU NA FOLGA']] };
+  folga:['Folga trabalhada',['TRABALHOU NA FOLGA','FOLGA SEM COMPENSAR']],
+  amanha:['Amanhã',['AMANHÃ PRECISA FOLGAR','DESCANSO ATÉ AMANHÃ']],
+  turno:['Outro turno',['OUTRO TURNO']],
+  clt:['CLT',['INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA']] };
 const ptTipoDe = a => Object.keys(PT_TIPOS).find(t=>PT_TIPOS[t][1].includes(a.k)) || '';
 /* cada lista (al = alertas, tab = batidas, est = quem estoura) guarda a sua ordem e o seu filtro */
 const ptFiltro = (onde, ord0='mais') => { const F=(S.ptFiltros=S.ptFiltros||{}); return F[onde]=F[onde]||{ord:ord0,tipo:''}; };
@@ -295,8 +325,8 @@ function ptBarra(onde, conta, total, ord0){
     <div class="tl-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">${chip('pttipo','',!f.tipo,`Todos (${total})`)}${tipos.map(t=>chip('pttipo',t,f.tipo===t,`${PT_TIPOS[t][0]} (${conta[t]||0})`)).join('')}</div>`;
 }
 const ptConta = listas => { const c={}; listas.forEach(l=>new Set(l).forEach(t=>{ if(t) c[t]=(c[t]||0)+1; })); return c; };
-const PT_COR = { 'FALTA':'bad','NÃO CHEGOU':'bad','MAIS DE 6h SEM PAUSA':'bad','APRENDIZ PASSOU DE 4h':'bad','MAIS DE 2h EXTRAS':'bad','ATRASO NA VOLTA DO ALMOÇO':'bad','PASSOU DA SAÍDA':'warn','APRENDIZ PERTO DE 4h':'warn','PERTO DE 6h SEM PAUSA':'warn','PAUSA DE 15 MIN':'warn','RISCO DE +2h EXTRAS':'warn','PERTO DE 2h DE ALMOÇO':'warn' };
-const PT_ROT = { 'FALTA':'Falta (pela escala)','NÃO CHEGOU':'Não chegou','TRABALHOU NA FOLGA':'Bateu ponto na folga','ATRASO NA ENTRADA':'Atraso na entrada','MAIS DE 6h SEM PAUSA':'Mais de 6h sem pausa','APRENDIZ PASSOU DE 4h':'Aprendiz passou de 4h','MAIS DE 2h EXTRAS':'Mais de 2h extras','ATRASO NA VOLTA DO ALMOÇO':'Atrasou a volta do almoço','PASSOU DA SAÍDA':'Passou da saída','APRENDIZ PERTO DE 4h':'Aprendiz perto de 4h','PERTO DE 6h SEM PAUSA':'Perto de 6h sem pausa','PAUSA DE 15 MIN':'Pausa de 15 min','RISCO DE +2h EXTRAS':'Risco de +2h extras','PERTO DE 2h DE ALMOÇO':'Perto de 2h de almoço',
+const PT_COR = { 'AMANHÃ PRECISA FOLGAR':'bad','DESCANSO ATÉ AMANHÃ':'bad','FOLGA SEM COMPENSAR':'warn','OUTRO TURNO':'warn','TRABALHOU NA FOLGA':'bad','FALTA':'bad','NÃO CHEGOU':'bad','MAIS DE 6h SEM PAUSA':'bad','APRENDIZ PASSOU DE 4h':'bad','MAIS DE 2h EXTRAS':'bad','ATRASO NA VOLTA DO ALMOÇO':'bad','PASSOU DA SAÍDA':'warn','APRENDIZ PERTO DE 4h':'warn','PERTO DE 6h SEM PAUSA':'warn','PAUSA DE 15 MIN':'warn','RISCO DE +2h EXTRAS':'warn','PERTO DE 2h DE ALMOÇO':'warn' };
+const PT_ROT = { 'AMANHÃ PRECISA FOLGAR':'Amanhã precisa folgar','DESCANSO ATÉ AMANHÃ':'Descanso até amanhã','FOLGA SEM COMPENSAR':'Folga sem compensar','OUTRO TURNO':'Horário de outro turno','FALTA':'Falta (pela escala)','NÃO CHEGOU':'Não chegou','TRABALHOU NA FOLGA':'Bateu ponto na folga','ATRASO NA ENTRADA':'Atraso na entrada','MAIS DE 6h SEM PAUSA':'Mais de 6h sem pausa','APRENDIZ PASSOU DE 4h':'Aprendiz passou de 4h','MAIS DE 2h EXTRAS':'Mais de 2h extras','ATRASO NA VOLTA DO ALMOÇO':'Atrasou a volta do almoço','PASSOU DA SAÍDA':'Passou da saída','APRENDIZ PERTO DE 4h':'Aprendiz perto de 4h','PERTO DE 6h SEM PAUSA':'Perto de 6h sem pausa','PAUSA DE 15 MIN':'Pausa de 15 min','RISCO DE +2h EXTRAS':'Risco de +2h extras','PERTO DE 2h DE ALMOÇO':'Perto de 2h de almoço',
   'ALMOÇO > 2h':'Almoço acima de 2h','ALMOÇO < 1h50':'Almoço abaixo de 1h50','PAUSA EXTRA':'Pausa a mais','INTERJORNADA < 11h':'Interjornada menor que 11h','7+ DIAS SEGUIDOS SEM FOLGA':'7 ou mais dias sem folga','5x2: 6º DIA SEGUIDO':'5x2: 6º dia seguido','5x2: SEM 2 FOLGAS NA SEMANA':'5x2: sem as 2 folgas na semana',
   'PERDA: NÃO VOLTOU / BATIDA FALTANDO':'Não voltou / batida faltando','PERDA: SAIU ANTES / HORAS A MENOS':'Saiu antes / horas a menos','SEM INTERVALO':'Sem intervalo' };
 
@@ -317,7 +347,7 @@ async function renderPonto(app){
   const dias=diasDb;
   const hoje = S.ptDia===agora.dia;
   const NOW = S.ptAgora!=null && hoje? S.ptAgora : (hoje? agora.min : 1440);
-  const R=conferirDia(A, S.ptDia, NOW, !hoje);
+  const R=conferirDia(A, S.ptDia, NOW, !hoje); R.al=R.al.filter(a=>!a.troca);
   const geradoTxt = A.gerado? `${fD(A.gerado.dia)} ${ptHm(A.gerado.min)}` : '—';
   const velho = hoje && (!A.gerado || A.gerado.dia!==agora.dia || agora.min-A.gerado.min>90);
   const nomeDia = d => new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'}).replace('.','');
@@ -341,7 +371,7 @@ async function renderPonto(app){
   const alDe=n=>R.al.filter(a=>a.n===n && PT_COR[a.k]).sort((a,b)=>ptPeso(b)-ptPeso(a));
   const situ=p=>{ const a=alDe(p.n);
     if(p.st==='aberto') return `<span class="pp-v bad">sem a batida de saída</span>`;
-    if(p.st==='saiu') return `<span class="pp-v good">✔ saiu ${ptHm(p.saida)}</span>`;
+    if(p.st==='saiu') return `<span class="pp-v good">✔ saiu ${ptHm(p.saida)}</span>${a.some(x=>x.k==='TRABALHOU NA FOLGA')?' <span class="pp-v bad">Bateu ponto na folga</span>':''}`;
     if(p.st==='intervalo') return `<span class="pp-v ${a.length?PT_COR[a[0].k]:'warn'}">🍽 almoço · volta até ${ptHm(p.volta)}</span>`;
     if(a.length) return `<span class="pp-v ${PT_COR[a[0].k]}">${esc(PT_ROT[a[0].k])}</span>`;
     return `<span class="pp-v good">no horário</span>`; };
@@ -401,11 +431,13 @@ async function renderPonto(app){
       <div class="card"><h2>🌙 Turno da noite</h2><p class="small muted" style="margin-top:-4px">Quem sai perto do fechamento (${ptHm(R.FECH)}).</p><div class="pp-l">${noite.map(itN).join('')||'<div class="small muted" style="padding:6px 0">ninguém no fechamento</div>'}</div></div>
       <div class="card"><h2>❔ Não bateram ponto ${hoje?'hoje':'neste dia'}</h2><p class="small muted" style="margin-top:-4px">${R.temEsc?'Pela escala da semana: <b>falta</b> = era dia de trabalho e não bateu.':'Trabalharam nos últimos 7 dias. Folga ou falta? <b>Ligue os nomes da escala</b> para o app separar folga de falta.'}</p>${mais(R.faltou,10,itF,'ptFl')||''}${R.faltou.length?'':'<div class="small muted" style="padding:6px 0">todo mundo bateu ✔</div>'}${R.folgaEsc.length?`<details style="margin-top:8px"><summary class="small muted">De folga pela escala: ${R.folgaEsc.length}</summary><div class="small" style="margin-top:4px">${R.folgaEsc.map(f=>`${esc(f.n)} <span class="muted">(${esc(ESC_ST[f.st]||f.st)})</span>`).join(' · ')}</div></details>`:''}</div>
     </div>
+    <div class="card" style="margin-top:12px" id="ptRep">${cartaoRepete(S._ptRep?.k===chaveRepete()?S._ptRep.r:null)}</div>
     <p class="small muted" style="margin-top:12px">Último arquivo: ${esc(A.arquivo||'')} · as batidas ficam guardadas na sua conta. ✏️ corrige batida que faltou ou está errada e justifica o dia.</p>`;
   ligarPonto();
   const dados={ordem,R};
   $('#ptDia')?.addEventListener('change',e=>{ S.ptDia=e.target.value; S.ptAgora=null; renderPonto(app); });
   $('#ptAgora')?.addEventListener('change',e=>{ const [h,m]=(e.target.value||'').split(':').map(Number); if(isFinite(h)&&isFinite(m)){ S.ptAgora=h*60+m; renderPonto(app); } });
+  if(S._ptRep?.k!==chaveRepete()) setTimeout(()=>{ const el=$('#ptRep'), k=chaveRepete(); if(!el || S.ptModo==='mes') return; if(S._ptRep?.k!==k) S._ptRep={k, r:quemRepete(k)}; el.innerHTML=cartaoRepete(S._ptRep.r); aplicaBusca(); },60);
   ligarEstouro(app, A, S.ptDia);
   const ligaF=(at,campo)=>app.querySelectorAll(`[data-${at}]`).forEach(b=>b.onclick=()=>{ const [onde,v]=b.dataset[at].split(':'); ptFiltro(onde)[campo]=v; renderPonto(app);
     app.querySelector(`[data-${at}="${onde}:${v}"]`)?.focus({preventScroll:true}); });
@@ -437,6 +469,29 @@ function ligarPonto(){
 function ptAbas(){
   const m=S.ptModo==='mes';
   return `<div class="tl-chips" style="display:flex;gap:6px;margin-bottom:10px"><button class="chip ${m?'':'on'}" data-ptmodo="dia">🕒 Dia a dia</button><button class="chip ${m?'on':''}" data-ptmodo="mes">📆 Resumo do mês</button></div>`;
+}
+/* build 322: quem repete no mês (3 ou mais atrasos, faltas ou batidas esquecidas), do dia 1 até ontem. Dia justificado não conta. */
+const PT_REPETE = 3;
+const chaveRepete = () => String(S.ptDia||'').slice(0,7)+'|'+ptAgoraBR().dia;
+function quemRepete(chave){
+  const [mes,hoje]=chave.split('|'), ult=fimDoMes(mes), ontem=ptAddDia(hoje,-1), fim=ult<ontem?ult:ontem, G={};
+  const fora=[]; // dia em que 1 em cada 5 chegou "atrasado": a escala lançada não é a que valeu, então atraso e falta desse dia não contam
+  if(fim<mes+'-01') return {L:[],fora};
+  const A=carregarPonto(fim, mes+'-01'), g=n=>G[n]=G[n]||{n,atraso:0,falta:0,batida:0};
+  for(let d=mes+'-01'; d<=fim; d=ptAddDia(d,1)){ const R=conferirDia(A,d,1440,true); if(!R.pessoas.length) continue; // dia sem arquivo não é falta de todo mundo
+    const atr=R.al.filter(a=>a.k==='ATRASO NA ENTRADA').length, ruim=atr>=5 && atr>=R.pessoas.length/5; if(ruim) fora.push(d);
+    R.al.forEach(a=>{ if(a.troca) return; if(a.k==='ATRASO NA ENTRADA'){ if(!ruim) g(a.n).atraso++; } else if(a.k==='FALTA'){ if(!ruim) g(a.n).falta++; } else if(a.k==='PERDA: NÃO VOLTOU / BATIDA FALTANDO') g(a.n).batida++; }); }
+  const L=Object.values(G).filter(x=>Math.max(x.atraso,x.falta,x.batida)>=PT_REPETE), t=x=>x.falta*3+x.batida+x.atraso;
+  return {L:L.sort((a,b)=>t(b)-t(a) || a.n.localeCompare(b.n)), fora};
+}
+function cartaoRepete(r){
+  const L=r&&r.L, fora=r?r.fora:[];
+  const p=(n,um,mais)=>n?`<span class="pp-v ${n>=PT_REPETE?'bad':''}">${n} ${n>1?mais:um}</span>`:'';
+  const li=x=>`<div class="pp-i"><div class="pp-p"><b>${esc(x.n)}</b></div><div class="pp-n" style="flex-direction:row;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p(x.falta,'falta','faltas')}${p(x.batida,'batida esquecida','batidas esquecidas')}${p(x.atraso,'atraso','atrasos')}</div></div>`;
+  return `<h2>🔁 Quem repete muito no mês</h2><p class="small muted" style="margin-top:-4px">${PT_REPETE} ou mais atrasos, faltas ou batidas esquecidas, do dia 1 até ontem. Dia justificado não conta.${fora.length?` Atrasos e faltas de ${fora.map(d=>fD(d).slice(0,5)).join(', ')} ficaram de fora: gente demais fora do horário, a escala lançada não bate com o que foi feito.`:''}</p>`+
+    (!L?'<div class="small muted" style="padding:6px 0"><span class="spin"></span> Conferindo o mês…</div>':
+    !L.length?'<div class="small muted" style="padding:6px 0">ninguém chegou a 3 neste mês ✔</div>':
+    `<div class="pp-l">${L.slice(0,8).map(li).join('')}</div>`+(L.length>8?`<details class="pt-mais"><summary>Ver mais ${L.length-8}</summary><div class="pp-l">${L.slice(8).map(li).join('')}</div></details>`:''));
 }
 const PT_CLT_K = ['MAIS DE 6h SEM PAUSA','SEM INTERVALO','INTERJORNADA < 11h','7+ DIAS SEGUIDOS SEM FOLGA','5x2: 6º DIA SEGUIDO','5x2: SEM 2 FOLGAS NA SEMANA','MAIS DE 2h EXTRAS','APRENDIZ PASSOU DE 4h','TRABALHOU NA FOLGA','PAUSA EXTRA'];
 async function renderPontoMes(app){
@@ -487,7 +542,7 @@ async function renderPontoMes(app){
       if(als.some(a=>(a.k==='ALMOÇO > 2h'||a.k==='ALMOÇO < 1h50') && !a.leve)) x.alm++;
       als.filter(a=>PT_CLT_K.includes(a.k)).forEach(a=>x.clt[a.k]=(x.clt[a.k]||0)+1);
       if(P.just){ const t=JT[P.just.tipo]||P.just.tipo; x.just[t]=(x.just[t]||0)+1; }
-      x.det.push({dia, v:P.v, trab:P.trab, saldo:okSaldo?P.saldo:null, st:P.st, ex, menos, oc:als.filter(a=>!/^PERTO|RISCO|PASSOU DA SA/.test(a.k)).map(a=>PT_ROT[a.k]||a.k)});
+      x.det.push({dia, v:P.v, trab:P.trab, saldo:okSaldo?P.saldo:null, st:P.st, ex, menos, oc:als.filter(a=>!/^PERTO|RISCO|PASSOU DA SA|FOLGA SEM COMP/.test(a.k)).map(a=>PT_ROT[a.k]||a.k)});
     }
     for(const f of R.faltou){ if(!f.esc) continue; const x=g(f.pis,f.n);
       if(f.just){ const t=JT[f.just.tipo]||f.just.tipo; x.just[t]=(x.just[t]||0)+1; x.det.push({dia,v:[],oc:[`justificado: ${t}`]}); }
