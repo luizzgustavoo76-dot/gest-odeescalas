@@ -395,6 +395,25 @@
     return r ? { ...r } : null;
   }
 
+  /* build 350: o dia pode ser de um ciclo já guardado. O ponto dos últimos dias do ciclo só fica completo depois da virada, e aí
+     esses dias não entravam no Relatório do mês. Roda fn com o ciclo do dia no lugar do que está na tela e volta ao de antes. */
+  const cicloGuardadoDe = (sec, isoD) => (diaNaEscala(isoD) ? null : (sec.ciclos || []).find((x) => x.inicio && x.semanas && isoD >= x.inicio && isoD < addIso(x.inicio, 28)) || null);
+  function noCicloGuardado(sec, c, fn) {
+    if (!c) return fn();
+    const base = state.baseMonday,
+      semanas = sec.weeks;
+    try {
+      state.baseMonday = c.inicio;
+      sec.weeks = c.semanas;
+      return fn();
+    } finally {
+      state.baseMonday = base;
+      sec.weeks = semanas;
+    }
+  }
+  /* dia guardado só é conferido de novo se ainda não tem o resultado ou se foi corrigido à mão */
+  const faltaConferir = (sec, d) => !(sec.confDia && sec.confDia[d]) || ['pontoAj', 'pontoJust'].some((x) => sec[x] && sec[x][d] && Object.keys(sec[x][d]).length);
+
   /* build 272: roda com o setor k como ativo e volta ao de antes */
   const setoresConta = () => (window.SETOR_TRAVADO ? [window.SETOR_TRAVADO] : Object.keys(SECTORS));
   function como(k, fn) {
@@ -406,7 +425,7 @@
       state.selectedSector = orig;
     }
   }
-  const analisa = (afd, isoD, k) => como(k || state.selectedSector, () => analisa1(afd, isoD));
+  const analisa = (afd, isoD, k) => como(k || state.selectedSector, () => noCicloGuardado(sector(), cicloGuardadoDe(sector(), isoD), () => analisa1(afd, isoD)));
   /* build 285: até que horas o ponto foi coletado (a última batida do dia no arquivo) */
   function ultimoCorte(afd, isoD) {
     const todas = Object.values(afd.punches[isoD] || {}).flat();
@@ -975,8 +994,10 @@
         const emps = equipeDe(sec);
         if (!Object.values(afd.names).some((n) => acha(n, emps))) return;
         afd.dias.forEach((d) => {
-          if (d >= ult || !diaNaEscala(d)) return; /* só dia completo e dentro do ciclo */
-          guardaRetrato(sec, d, analisa1(afd, d));
+          if (d >= ult) return; /* só dia completo */
+          const c = cicloGuardadoDe(sec, d);
+          if (!diaNaEscala(d) && !(c && faltaConferir(sec, d))) return;
+          noCicloGuardado(sec, c, () => guardaRetrato(sec, d, analisa1(afd, d)));
         });
       }),
     );
@@ -1053,8 +1074,9 @@
         const dias = new Set([...afd.dias, ...Object.keys(sec.confDia || {})].filter((d) => d >= ini && d <= fimMes && d <= hoje));
         [...dias].sort().forEach((d) => {
           let r = null;
-          if (afd.punches[d] && diaNaEscala(d) && d < ult) {
-            const a = analisa1(afd, d);
+          const c = cicloGuardadoDe(sec, d);
+          if (afd.punches[d] && d < ult && (diaNaEscala(d) || (c && faltaConferir(sec, d)))) {
+            const a = noCicloGuardado(sec, c, () => analisa1(afd, d));
             guardaRetrato(sec, d, a);
             r = retrato(a);
           } else if (sec.confDia && sec.confDia[d]) r = sec.confDia[d];

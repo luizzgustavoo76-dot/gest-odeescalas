@@ -26,7 +26,9 @@ function render() {
   document.getElementById('sectorLabel').textContent = 'PAINEL GERENCIAL · ' + name.toUpperCase();
   document.getElementById('mainTitle').textContent = 'Escala semanal · ' + name;
   document.getElementById('settingsTitle').textContent = 'Semana ' + (state.selectedWeek + 1);
-  document.getElementById('weekTitle').textContent = range() + ' · Semana ' + (state.selectedWeek + 1) + (semanaReal() ? ' · 🔒 realizada (conforme o ponto)' : '') + (w.travada ? ' · 🔒 travada' : '');
+  document.getElementById('weekTitle').textContent = range() + ' · Semana ' + (state.selectedWeek + 1) + (semanaReal() ? ' · 🔒 realizada (conforme o ponto)' : '');
+  /* build 352: no celular a semana travada aparece só no botão e na aba, sem repetir no título */
+  if (w.travada) document.getElementById('weekTitle').insertAdjacentHTML('beforeend', '<span class="so-pc"> · 🔒 travada</span>');
   {
     let lb = document.getElementById('lockWeekBtn');
     const h = document.getElementById('weekTitle');
@@ -38,7 +40,7 @@ function render() {
     }
     if (lb) {
       lb.className = 'lock-week' + (w.travada ? ' on' : '');
-      lb.textContent = w.travada ? '🔒 Semana travada · destravar' : '🔓 Travar esta semana';
+      lb.innerHTML = w.travada ? '🔒 <span class="so-pc">Semana travada · </span><span class="cap">destravar</span>' : '🔓 Travar<span class="so-pc"> esta semana</span>';
       lb.title = w.travada ? 'Destravar: volta a poder mudar esta semana' : 'Travar: nada muda nesta semana (nem Gerar, Corrigir, rodízio ou ponto)';
     }
   }
