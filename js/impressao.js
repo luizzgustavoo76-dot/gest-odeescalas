@@ -149,6 +149,7 @@ async function printFile() {
     const d = window.claude && claude.use ? await claude.use('downloads') : null;
     if (d) {
       await d.save({ filename: fname, data: html });
+      marcaImpressa([state.selectedWeek]);
       toast('Abra o arquivo baixado: ele já abre a impressão.', true);
       return;
     }
@@ -159,6 +160,7 @@ async function printFile() {
   a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   a.download = fname;
   a.click();
+  marcaImpressa([state.selectedWeek]);
 }
 async function printNow() {
   if (ordemFixa) {
@@ -181,6 +183,7 @@ async function printNow() {
       try {
         f.contentWindow.focus();
         f.contentWindow.print();
+        marcaImpressa([state.selectedWeek]);
       } catch (e) {
         toast('Não deu para imprimir aqui. Use "Baixar para imprimir".');
       }
@@ -321,6 +324,7 @@ async function printFile4() {
     const d = window.claude && claude.use ? await claude.use('downloads') : null;
     if (d) {
       await d.save({ filename: fname, data: html });
+      marcaImpressa(sector().weeks.map((_, i) => i));
       toast('Abra o arquivo baixado: ele já abre a impressão das 4 semanas.', true);
       return;
     }
@@ -331,6 +335,7 @@ async function printFile4() {
   a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   a.download = fname;
   a.click();
+  marcaImpressa(sector().weeks.map((_, i) => i));
 }
 document.getElementById('print4Button').addEventListener('click', printFile4);
 

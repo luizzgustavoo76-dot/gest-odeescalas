@@ -51,6 +51,7 @@
   const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
   const voando={};
   let offline=false,blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
+  window.nomeDaConta=()=>(perfil&&perfil.nome)||''; /* build 339: quem imprimiu, no aviso "mudou depois de impressa" */
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
   window.souAdmin=ehAdmin;
   /* build 323: o banco troca o PIS/CPF do relógio por um código (a chave fica no cofre do banco). Devolve {número: código} ou null. */
@@ -450,7 +451,9 @@
 
   /* ---------- desfazer / refazer (Ctrl+Z, Ctrl+Y) ---------- */
   const pilha=[],refaz=[];let ultimo=null,ultimaTela='',desfazendo=false;
-  const retrato=()=>JSON.stringify({sectors:state.sectors,roster:state.roster||{},baseMonday:state.baseMonday,settings:state.settings});
+  /* build 339: o registro do que foi impresso não é mudança da escala: fica fora do Desfazer */
+  const semImpressoes=o=>Object.fromEntries(Object.entries(o).map(([k,s])=>{if(!s||!s.impressoes)return[k,s];const{impressoes,...r}=s;return[k,r]}));
+  const retrato=()=>JSON.stringify({sectors:semImpressoes(state.sectors),roster:state.roster||{},baseMonday:state.baseMonday,settings:state.settings});
   const tela=()=>state.selectedSector+'/'+state.selectedWeek;
   /* build 307: o que cada passo da lista mudou (setor, semana e quem) */
   function descreveMudanca(a,b){
@@ -517,6 +520,7 @@
     para.push({r:agora,t:Date.now()});
     if(d.baseMonday!==state.baseMonday)state.undo={};
     desfazendo=true;
+    Object.keys(d.sectors).forEach(k=>{const p=state.sectors[k]&&state.sectors[k].impressoes;if(p&&d.sectors[k])d.sectors[k].impressoes=p});
     try{state.sectors=d.sectors;state.roster=d.roster;state.baseMonday=d.baseMonday;state.settings=d.settings;state.notice='';
       if(!state.sectors[state.selectedSector])state.selectedSector=Object.keys(state.sectors)[0];
       normalize();render()}finally{desfazendo=false}
@@ -579,7 +583,7 @@
     return [base,...(sec.ciclos||[]).map(c=>c.inicio)].filter(x=>!tinha.includes(x)).sort()[0];
   }
   /* o que não é a escala do ciclo aberto (ciclos guardados, ponto) fica como está ao voltar uma versão */
-  const FORA_DA_VERSAO=['ciclos','planos','realizado','confDia','puxaIgnora'];
+  const FORA_DA_VERSAO=['ciclos','planos','realizado','confDia','puxaIgnora','impressoes'];
   function versaoNaTela(d,sec){
     const out={...d};
     [...new Set([...Object.keys(sec),...Object.keys(d)])].filter(c=>FORA_DA_VERSAO.includes(c)||/^ponto/.test(c)).forEach(c=>{if(sec[c]===undefined)delete out[c];else out[c]=sec[c]});
