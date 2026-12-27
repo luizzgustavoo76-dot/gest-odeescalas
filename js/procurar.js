@@ -1,4 +1,4 @@
-/* build 340: "Achar pessoa": procura pelo nome em todos os setores da conta, mostra turno, posto e folgas, e o toque abre a ficha.
+/* build 342: "Achar pessoa": procura pelo nome em todos os setores da conta, mostra turno, posto e folgas, e o toque abre a ficha.
    Só lê a escala; nada é gravado aqui. */
 (function () {
   const limpa = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

@@ -259,7 +259,7 @@
   }
   let ondeAntes=null;
   function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);
-    /* build 340: só trocar de semana ou de setor não é alteração: não assusta com "Alterações pendentes" (o envio confere do mesmo jeito) */
+    /* build 342: só trocar de semana ou de setor não é alteração: não assusta com "Alterações pendentes" (o envio confere do mesmo jeito) */
     const onde=state.selectedSector+'|'+state.selectedWeek,soOlhou=ondeAntes!==null&&onde!==ondeAntes&&!timer;ondeAntes=onde;
     if(soOlhou&&ultStatus)status(...ultStatus);else status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
   /* atualização automática: confere se saiu versão nova e recarrega sozinho */

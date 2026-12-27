@@ -10,7 +10,7 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2200);
 await A.evaluate(()=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-13';state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6)}state.selectedWeek=0;render()});
 await A.waitForTimeout(500);
-await A.evaluate(()=>window.poeParte&&poeParte(PARTES_CEL[2],true));await A.waitForTimeout(300); /* build 340: no celular a Cobertura começa fechada */
+await A.evaluate(()=>window.poeParte&&poeParte(PARTES_CEL[2],true));await A.waitForTimeout(300); /* build 342: no celular a Cobertura começa fechada */
 const d=await A.evaluate(()=>{const w=document.getElementById('coverageBoard').closest('.table-wrap'),p=w.previousElementSibling;return {dica:p&&p.classList.contains('rola-dica')&&!p.hidden&&p.offsetHeight>0,larga:w.classList.contains('rola-lado')}});
 T('cobertura no celular mostra "arraste para o lado"',d.dica&&d.larga,JSON.stringify(d));
 await A.evaluate(()=>{const w=document.getElementById('coverageBoard').closest('.table-wrap');w.scrollLeft=w.scrollWidth;w.dispatchEvent(new Event('scroll'))});await A.waitForTimeout(100);

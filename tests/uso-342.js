@@ -1,4 +1,4 @@
-/* build 340: achar pessoa, partes fechadas no celular, domingo em linhas e "Alterações pendentes" só quando muda algo */
+/* build 342: achar pessoa, partes fechadas no celular, domingo em linhas e "Alterações pendentes" só quando muda algo */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

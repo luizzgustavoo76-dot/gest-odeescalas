@@ -1576,7 +1576,7 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 #admConteudo .adm-sit td.sit-ok{color:#14673f;font-weight:700}#admConteudo .adm-sit td.sit-at{color:#92400e;font-weight:700}#admConteudo .adm-sit td.sit-mal{color:#a1161a;font-weight:700}
 @media print{#avisosSemana{display:none!important}}
 
-/* build 340: achar pessoa, partes que abrem no celular e domingo em linhas no celular */
+/* build 342: achar pessoa, partes que abrem no celular e domingo em linhas no celular */
 .hero #acharBtn{margin-left:auto;margin-right:16px;align-self:center;white-space:nowrap}
 .achar-ov{align-items:flex-start!important;padding-top:7vh!important}.achar-box{width:min(520px,94vw)!important;max-width:none!important;max-height:80vh;display:flex;flex-direction:column;gap:10px}
 .achar-topo{display:flex;gap:8px}.achar-topo input{flex:1;min-width:0;margin:0!important;font-size:16px}

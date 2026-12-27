@@ -1,4 +1,4 @@
-/* build 340: no celular, as partes de baixo da página começam fechadas, só com o título; tocar no título (ou no atalho da faixa) abre.
+/* build 342: no celular, as partes de baixo da página começam fechadas, só com o título; tocar no título (ou no atalho da faixa) abre.
    É só visual e fica guardado no aparelho. No computador nada muda. */
 const PARTES_CEL = ['#sundaySchedule', '.operators', '.coverage-board:not(.off-analysis):not(.resumo-ciclo)', '.alerts-panel', '#offAnalysis', '#resumoCiclo', '#compliancePanel'],
   CHAVE_PARTES = 'bom-dia-partes-cel';
