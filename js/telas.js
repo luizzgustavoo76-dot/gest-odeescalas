@@ -931,6 +931,13 @@ function renderAlerts() {
     return `<article class="alert-card ${days.length ? 'critical' : 'ok'}"><strong>${label} · ${start}–${end}</strong><span>${days.length ? 'Atenção: ' + days.map((d) => d[1]).join(', ').replace(/\.?$/, '.') : 'Cobertura atende o mínimo de ' + min + '.'}</span><small>Mínimo planejado: ${min} ${min === 1 ? 'operadora' : 'operadoras'}.</small></article>`;
   }).join('');
 }
+/* impressão travada por erro: abre a lista e leva até ela */
+function mostraErrosSemana() {
+  const el = document.getElementById('scheduleWarning'),
+    d = el.querySelector('details');
+  if (d) d.open = true;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 function renderWarning() {
   const list = issues(),
     el = document.getElementById('scheduleWarning');

@@ -13,6 +13,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-ca
  sector().weeks.forEach(w=>w.employees.forEach((e,i)=>{e.station=st[i];roster()[i].station=st[i];e.sundayWork=i<2;e.offDays=[WD[i%5]]}));render()});
 const t=(n,ok,x)=>T(q+': '+n,ok,x),escala=()=>A.evaluate(()=>JSON.stringify([sector().weeks,state.settings])),antes=await escala();
 const linha=k=>A.locator('[data-posto-ab="'+k+'"]'),val=id=>A.locator('.regra[data-regra="'+id+'"] .regra-val').innerText();
+if(q==='celular')await A.click('#toggleSettings'); /* no celular a Configuração começa fechada */
 await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(200);
 t('começa tudo recolhido',await A.evaluate(()=>[...document.querySelectorAll('[data-panel=rules] .regra-corpo')].every(x=>!x.offsetParent)));
 t('linha do posto mostra o mínimo e o dia a evitar',/mínimo no domingo 2 · evitar folga sáb/.test(await linha('caixa').innerText()),await linha('caixa').innerText());

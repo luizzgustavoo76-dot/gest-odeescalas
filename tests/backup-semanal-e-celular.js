@@ -17,7 +17,7 @@ const abre=async vp=>{const A=await (await b.newContext({viewport:vp,acceptDownl
 // 2) celular: explicações de Regras ficam atrás do "?"
 {const {A,errs}=await abre({width:390,height:844});
  await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
- await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(10);render()});await A.click('[data-tab=rules]');await A.waitForTimeout(300);
+ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(10);render();const t=document.getElementById('toggleSettings');if(t.getAttribute('aria-expanded')==='false')t.click()});await A.click('[data-tab=rules]');await A.waitForTimeout(300);
  const ve=()=>A.locator('#funcCard p.helper:not(.fica)').first().isVisible();
  T('Regras: explicação começa escondida',!(await ve()));
  await A.click('.regra[data-regra=func] .ajuda-btn');await A.waitForTimeout(100);T('"?" abre a regra e mostra a explicação',await ve());
