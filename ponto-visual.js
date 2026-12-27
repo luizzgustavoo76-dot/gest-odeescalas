@@ -120,6 +120,20 @@ table.ord thead th:not([data-ord]):not(:empty)::after{content:' ⇅';opacity:.35
 .janela{width:100%;max-width:1240px;max-height:100%;overflow:auto;background:var(--bg);border-radius:14px;box-shadow:0 20px 60px #0006}
 .janela .hwrap{padding:6px 16px}.janela .logo{width:32px;height:32px;border-radius:8px}.janela main{padding-bottom:20px}
 @media(max-width:760px){:host{padding:8px 6px}.janela .hwrap{padding:6px 10px}}
+.pt-quadros{display:block;columns:2;column-gap:12px;margin-top:12px}.pt-quadros .card{break-inside:avoid;margin-bottom:12px}
+@media(max-width:900px){.pt-quadros{columns:1}}
+.pt-dob>summary{cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}.pt-dob>summary::-webkit-details-marker{display:none}
+.pt-dob>summary h2{margin:0}.pt-dob>summary::after{content:'▾';margin-left:auto;color:var(--muted)}.pt-dob[open]>summary::after{content:'▴'}.pt-dob>summary+p{margin:6px 0 4px}
+.pt-dia td[data-l="Saída"] .small{white-space:normal;max-width:250px;margin-left:auto}
+.pt-nada{margin-top:12px;padding:10px 16px}.pt-nada p{margin:0;line-height:1.7}.pt-nada p b{font-weight:600}.pt-nada p+.pt-folga{margin-top:6px}.pt-nada summary{cursor:pointer}
+@media(max-width:760px){.pt-dob{padding:12px 14px}.pt-quadros .card{margin-bottom:8px}.pt-nada{margin-top:4px}
+.pt-dia,.pt-dia tbody{display:block}.pt-dia thead{display:none}
+.pt-dia tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pt-dia tbody td,.pt-dia tbody td.n{display:block;border:0;padding:0;text-align:left;white-space:normal;min-width:0;max-width:none;order:3}
+.pt-dia tbody td:first-child{position:static;flex:1 1 60%;min-width:0;max-width:none;order:1}.pt-dia tbody td:last-child{order:1}
+.pt-dia tbody td:nth-child(9){flex:1 0 100%;order:2}.pt-dia tbody td[data-l]::before{content:attr(data-l) ' ';font:500 12px/1.3 'Barlow',system-ui,sans-serif;color:var(--muted)}
+.pt-dia tbody td[data-l="Saída"]{flex:1 0 100%;order:4}.pt-dia tbody td[data-l="Saída"] .small{display:inline;margin-left:6px;max-width:none}
+.pt-dia tbody td[data-l]:empty{display:none}.pt-dia tbody td[colspan]{flex-basis:100%}.so-pc{display:none}}
 .volta{background:#26241f;color:#fff;border:1px solid #3a3731;border-radius:9px;padding:8px 12px;cursor:pointer;font-weight:600}`;
 /* folha impressa ("Quem estoura"): fica fora do shadow root, só durante a impressão */
 window.PONTO_CSS_FOLHA = `#folhaImp{display:none}

@@ -568,6 +568,7 @@ function abreEscalaFeriado(isoD) {
   const rasc = atual ? JSON.parse(JSON.stringify(atual)) : { modo: 'duas', turnos: turnosModeloFeriado('duas', f.d, wi), pessoas: {} };
   rasc.modo = rasc.modo || 'livre';
   rasc.min = rasc.min || {};
+  const ajuda = {}; /* build 341: explicações longas atrás do "?" */
   let avisoMin = false; /* salvar abaixo do mínimo pede um segundo clique */
   const lojaToda = !window.SETOR_TRAVADO && setoresDoFeriado(wi).length > 1;
   rasc.turnos.forEach((t, i) => (t.nome = 'Turno ' + (i + 1)));
@@ -618,7 +619,7 @@ function abreEscalaFeriado(isoD) {
       avisos = Object.keys(rasc.pessoas).length ? problemasCoberturaFeriado(rasc, f.d) : [];
     const ano = f.d.getFullYear(),
       faltas = faltasFeriado(rasc);
-    const pessoasHtml = `<div class="fer-sug"><button type="button" class="button secondary" data-fer-sugere="1">✨ Sugerir quem trabalha</button><p class="helper">Escolhe o mínimo de cada posto, primeiro quem trabalhou menos feriados em ${ano}, sem quem passaria do limite de dias seguidos ou das 11h de descanso. Substitui a seleção atual.</p></div>${
+    const pessoasHtml = `<div class="fer-sug"><button type="button" class="button secondary" data-fer-sugere="1">✨ Sugerir quem trabalha</button><button type="button" class="ajuda-btn" data-fer-ajuda="sug" aria-expanded="${!!ajuda.sug}" title="Como funciona?" aria-label="Como funciona?">?</button><p class="helper fer-ajuda" ${ajuda.sug ? '' : 'hidden'}>Escolhe o mínimo de cada posto, primeiro quem trabalhou menos feriados em ${ano}, sem quem passaria do limite de dias seguidos ou das 11h de descanso. Substitui a seleção atual.</p></div>${
       faltas.length ? `<p class="fer-falta-min">⚠️ Abaixo do mínimo: ${faltas.map((x) => escape(x[0]) + ' ' + x[1] + ' de ' + x[2]).join(' · ')}</p>` : ''
     }<p class="fer-cob"><b>Na loja por hora:</b> ${cob.map(([h, n]) => `<span class="${n < 2 ? 'baixo' : ''}">${h} ${n}</span>`).join(' ')}</p>${
       rasc.turnos.length > 1 && Object.keys(rasc.pessoas).length ? '<p><button type="button" class="button outline" data-fer-dist="1">Distribuir nos turnos</button></p>' : ''
@@ -628,7 +629,7 @@ function abreEscalaFeriado(isoD) {
           mn = minFeriado(rasc, k),
           baixo = n < Math.min(mn, l.length);
         return (
-          `<div class="fer-posto${baixo ? ' baixo' : ''}"><span>${k ? escape(POST_NAMES[k] || k) : 'Equipe'} · ${n} escalada(s)</span><label>mínimo <input type="number" min="0" max="50" data-fmin="${k}" value="${mn}" aria-label="Mínimo de ${escape(k ? POST_NAMES[k] || k : 'pessoas')} no feriado"></label></div>` +
+          `<div class="fer-posto${baixo ? ' baixo' : ''}"><span>${k ? escape(POST_NAMES[k] || k) : 'Equipe'} · ${n} escalada${n === 1 ? '' : 's'}</span><label>mínimo <input type="number" min="0" max="50" data-fmin="${k}" value="${mn}" aria-label="Mínimo de ${escape(k ? POST_NAMES[k] || k : 'pessoas')} no feriado"></label></div>` +
           l
             .map((e) => {
               const sel = rasc.pessoas[e.name],
@@ -643,7 +644,7 @@ function abreEscalaFeriado(isoD) {
       })
       .join('')}`;
     const lojaHtml = lojaToda
-      ? `<p class="helper">Situação deste feriado em cada setor. Os outros setores podem usar os mesmos turnos deste e receber a sugestão de quem trabalha (o mínimo de cada posto, quem trabalhou menos feriados). Depois, confira em cada setor.</p><div class="table-wrap"><table class="fer-loja"><thead><tr><th>Setor</th><th>Situação</th><th></th></tr></thead><tbody>${setoresDoFeriado(wi)
+      ? `<p class="helper">Situação deste feriado em cada setor. <button type="button" class="ajuda-btn" data-fer-ajuda="loja" aria-expanded="${!!ajuda.loja}" title="Como funciona?" aria-label="Como funciona?">?</button></p><p class="helper fer-ajuda" ${ajuda.loja ? '' : 'hidden'}>Os outros setores podem usar os mesmos turnos deste e receber a sugestão de quem trabalha (o mínimo de cada posto, quem trabalhou menos feriados). Depois, confira em cada setor.</p><div class="table-wrap"><table class="fer-loja"><thead><tr><th>Setor</th><th>Situação</th><th></th></tr></thead><tbody>${setoresDoFeriado(wi)
           .map((k) => {
             const ef = k === state.selectedSector ? (Object.keys(rasc.pessoas).length ? { ok: true, pessoas: rasc.pessoas, rasc: 1 } : null) : state.sectors[k].feriadoEscala && state.sectors[k].feriadoEscala[isoD];
             const n = ef && ef.ok ? Object.keys(ef.pessoas || {}).length : 0;
@@ -653,7 +654,7 @@ function abreEscalaFeriado(isoD) {
           })
           .join('')}</tbody></table></div><label class="check-row fer-refaz"><input type="checkbox" id="ferRefaz"> Refazer também os setores que já estão escalados</label><button type="button" class="button secondary" data-fer-loja="1">Escalar os outros setores com os turnos deste</button>`
       : '';
-    box.innerHTML = `<h3>${escape(f.h.name)} · ${short(f.d)}</h3><p class="helper">Loja aberta ${time(loja.abre)}–${time(loja.fecha)} (horário do feriado na aba Regras). Até 6h de turno: sem almoço; mais de 6h: almoço de 2h. Esse dia não entra na escala da semana: quem não for escalado não trabalha e não perde folga.</p>
+    box.innerHTML = `<h3>${escape(f.h.name)} · ${short(f.d)} <button type="button" class="ajuda-btn" data-fer-ajuda="dia" aria-expanded="${!!ajuda.dia}" title="Como funciona?" aria-label="Como funciona?">?</button></h3><p class="helper">Loja aberta ${time(loja.abre)}–${time(loja.fecha)}</p><p class="helper fer-ajuda" ${ajuda.dia ? '' : 'hidden'}>O horário do feriado se muda na aba Regras. Até 6h de turno: sem almoço; mais de 6h: almoço de 2h. Esse dia não entra na escala da semana: quem não for escalado não trabalha e não perde folga.</p>
 <div class="fer-abas" role="tablist"><button type="button" role="tab" data-fer-aba="turnos" class="${aba === 'turnos' ? 'on' : ''}">1. Turnos do feriado</button><button type="button" role="tab" data-fer-aba="pessoas" class="${aba === 'pessoas' ? 'on' : ''}">2. Quem trabalha (${Object.keys(rasc.pessoas).length})</button>${
       lojaToda ? `<button type="button" role="tab" data-fer-aba="loja" class="${aba === 'loja' ? 'on' : ''}">3. Loja toda</button>` : ''
     }</div>
@@ -698,7 +699,11 @@ function abreEscalaFeriado(isoD) {
   box.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.ferAba) {
+    if (b.dataset.ferAjuda) {
+      ev.stopPropagation(); /* o "?" das outras telas tem um clique próprio no documento */
+      ajuda[b.dataset.ferAjuda] = !ajuda[b.dataset.ferAjuda];
+      desenha();
+    } else if (b.dataset.ferAba) {
       aba = b.dataset.ferAba;
       desenha();
     } else if (b.dataset.ferDom) {

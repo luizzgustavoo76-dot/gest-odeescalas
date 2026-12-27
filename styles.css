@@ -1597,6 +1597,10 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 @media(max-width:620px){.fer-box .ask-actions{bottom:-16px;margin:16px -16px 0;padding:10px 16px 12px;gap:8px}.fer-box .ask-actions .button{flex:1 1 auto;padding:10px 12px;font-size:13px}.fer-box .ask-actions [data-fer-aba]{order:3;flex-basis:100%}}
 .fer-box .ask-actions .fer-msg{flex:1 0 100%;margin:0}.fer-box .ask-actions .fer-msg:empty{display:none}
 
+/* build 341: explicações do balão do feriado atrás do "?" */
+.fer-box .fer-ajuda{background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:8px 10px;font-size:13px}.fer-box .fer-ajuda[hidden]{display:none}
+.fer-box .fer-sug .fer-ajuda{flex-basis:100%}
+
 /* build 342: achar pessoa, partes que abrem no celular e domingo em linhas no celular */
 .hero #acharBtn{margin-left:auto;margin-right:16px;align-self:center;white-space:nowrap}
 .achar-ov{align-items:flex-start!important;padding-top:7vh!important}.achar-box{width:min(520px,94vw)!important;max-width:none!important;max-height:80vh;display:flex;flex-direction:column;gap:10px}
