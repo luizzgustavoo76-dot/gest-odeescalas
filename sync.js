@@ -15,7 +15,8 @@
   const travaSetor=()=>{if(typeof window.travaSetor==='function')window.travaSetor(setorFixo())};
   const nomeSetor=s=>(typeof SECTORS!=='undefined'&&SECTORS[s])||(s==='_config'?'configurações gerais':s);
   const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  const status=(t,cls)=>{const e=$('statusText');if(e){e.textContent=t;e.dataset.sync=cls||''}};
+  let ultStatus=null;
+  const status=(t,cls)=>{ultStatus=[t,cls];const e=$('statusText');if(e){e.textContent=t;e.dataset.sync=cls||''}};
   const warn=m=>{try{toast(m)}catch(e){console.warn(m)}};
 
   /* ---------- telas de bloqueio: login / carregando / erro ---------- */
@@ -260,7 +261,7 @@
   function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);
     /* build 340: só trocar de semana ou de setor não é alteração: não assusta com "Alterações pendentes" (o envio confere do mesmo jeito) */
     const onde=state.selectedSector+'|'+state.selectedWeek,soOlhou=ondeAntes!==null&&onde!==ondeAntes&&!timer;ondeAntes=onde;
-    if(!soOlhou)status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
+    if(soOlhou&&ultStatus)status(...ultStatus);else status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
   /* atualização automática: confere se saiu versão nova e recarrega sozinho */
   const meuBuild=(document.querySelector('meta[name=build]')||{}).content;
   let verificando=false,novaVersao=null;

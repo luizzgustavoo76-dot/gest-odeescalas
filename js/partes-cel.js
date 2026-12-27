@@ -29,6 +29,7 @@ function poeParte(sel, abrir) {
     localStorage.setItem(CHAVE_PARTES, JSON.stringify([...partesAbertas]));
   } catch (e) {}
   pintaPartes();
+  if (abrir) dicaRolagem();
 }
 /* quem leva a tela até um ponto da página abre antes a parte onde ele está */
 function abreParteDe(el) {
