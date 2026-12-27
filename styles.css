@@ -1463,3 +1463,7 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 @media(max-width:1199px){.ciclo-fecha .tx-ciclo{display:none}}
 /* tablet em pé: o topo quebra em duas linhas em vez de passar da largura da tela */
 @media(min-width:761px) and (max-width:960px){.top-main{flex-wrap:wrap}}
+/* build 334: colunas da cobertura com largura fixa: "era 3" ou "−1 no rascunho" não alargam a coluna nem empurram a tabela para o lado */
+#coverageBoard{table-layout:fixed}
+#coverageBoard th:first-child,#coverageBoard td:first-child{width:112px}
+#coverageBoard td{white-space:normal}
