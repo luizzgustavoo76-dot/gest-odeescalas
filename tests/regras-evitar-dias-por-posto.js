@@ -7,7 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
-await A.evaluate(()=>document.querySelector('.tab[data-tab=rules]').click());await A.waitForTimeout(200);
+await A.evaluate(()=>{document.querySelector('.tab[data-tab=rules]').click();document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click())});await A.waitForTimeout(200);
 T('cada posto em uso tem a linha "Evitar folga em"',await A.evaluate(()=>document.querySelectorAll('#offRulesPanel .rule-days').length===document.querySelectorAll('#offRulesPanel [data-rule-post]:checked').length&&document.querySelectorAll('#offRulesPanel .rule-days').length>0));
 T('padrão: só o sábado marcado em todos',await A.evaluate(()=>[...document.querySelectorAll('#offRulesPanel [data-rule-avoid]:checked')].every(x=>x.dataset.ruleAvoid.endsWith('|sábado'))&&document.querySelectorAll('#offRulesPanel [data-rule-avoid]:checked').length===document.querySelectorAll('#offRulesPanel .rule-days').length));
 T('domingo não aparece como opção',await A.evaluate(()=>![...document.querySelectorAll('[data-rule-avoid]')].some(x=>x.dataset.ruleAvoid.endsWith('|domingo'))));

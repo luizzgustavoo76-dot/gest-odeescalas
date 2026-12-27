@@ -24,7 +24,7 @@ T('"Evitar folga em" muda só a Semana 2',await A.evaluate(()=>sector().weeks.ma
 await A.evaluate(()=>{const c=document.querySelector('[data-rule-vazio="recepcao"]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(100);
 T('"Pode ficar sem ninguém" muda só a Semana 2',await A.evaluate(()=>sector().weeks.map(w=>podeVazio('recepcao',w)?1:0).join(''))==='0100');
 T('o Gerar da Semana 2 usa os dias a evitar dela',await A.evaluate(()=>evitaDia('pacote','quarta',sector().weeks[1])&&!evitaDia('pacote','quarta',sector().weeks[2])));
-T('aba Regras explica o que é da semana e tem os 2 botões',await A.evaluate(()=>/só da Semana 2/.test(document.querySelector('.postos-semana').innerText)&&!!document.querySelector('[data-replicate="postos"][data-alvo="todas"]')&&!!document.querySelector('[data-replicate="postos"][data-alvo="prox"]')));
+T('aba Regras explica o que é da semana e tem os 2 botões',await A.evaluate(()=>/Só da Semana 2/.test(document.getElementById('regrasSemanaTit').textContent)&&!!document.querySelector('[data-replicate="postos"][data-alvo="todas"]')&&!!document.querySelector('[data-replicate="postos"][data-alvo="prox"]')));
 /* aviso */
 let av=await A.evaluate(()=>{const e=document.getElementById('difSemana');return e.hidden?'':e.innerText});
 T('aviso: Semana 2 diferente nas regras dos postos',/Semana 2 está diferente/.test(av)&&/regras dos postos/.test(av),av);

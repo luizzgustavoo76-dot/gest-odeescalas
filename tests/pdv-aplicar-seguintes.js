@@ -13,7 +13,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';s
  window.__t=[];const o=toast;toast=(m,...a)=>{window.__t.push(m);return o(m,...a)};state.selectedWeek=2;render()});
 await A.click('#lockWeekBtn');await A.waitForTimeout(200);
 await A.evaluate(()=>{state.selectedWeek=1;render()});
-const bts=await A.evaluate(()=>[...document.querySelectorAll('.pdv-plan-btns button')].map(b=>b.textContent));
+const bts=await A.evaluate(()=>[...document.querySelectorAll('#applyPdvPlan,#applyPdvPlanSeg')].map(b=>b.textContent));
 T('dois botões: só esta semana / esta e as próximas',bts.length===2&&/nesta semana/.test(bts[0])&&/próximas/.test(bts[1]),bts.join(' | '));
 await A.evaluate(()=>document.getElementById('applyPdvPlan').click());await A.waitForTimeout(150);
 let r=await A.evaluate(()=>({p:sector().weeks.map(w=>w.employees.map(e=>e.pdv).join(',')),pl:sector().weeks.map(w=>JSON.stringify(w.pdvPlan||{}))}));

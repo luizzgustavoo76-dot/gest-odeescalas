@@ -117,7 +117,7 @@
 .pdv-swaps{margin:8px 0;font-size:11px;background:#fff8dc;border:1px solid #e6d27a;border-radius:6px;padding:6px 8px}.pdv-swaps ul{margin:4px 0 0;padding-left:16px}@media print{.pdv-swaps{display:none}}
 .swap-note{font-weight:bold;color:#b00020;white-space:nowrap}@media print{.swap-note{display:inline!important;font-weight:bold;color:#b00020;font-size:inherit}}
 @media print{#toast{display:none!important}}
-@media print{.sunday-dashboard td:nth-child(2),.sunday-dashboard th:nth-child(2){display:none!important}#pdvActivePanel{display:none}}
+@media print{.sunday-dashboard td:nth-child(2),.sunday-dashboard th:nth-child(2){display:none!important}}
 #pdvPlanPanel:empty{display:none}#pdvPlanPanel .pdv-plan{margin:0;padding:0;border:0}
 @media print{
  .schedule-title{display:block!important;text-align:center}.schedule-title>div{text-align:center}.schedule-title h2{text-align:center;font-size:15px}
@@ -315,13 +315,9 @@ body.adm-aberto{overflow:hidden}
   #histOverlay{padding:0}.hist-box{border-radius:0;min-height:100%}
 }
 /* regras configuráveis e aviso de ordem */
-.rule-posts{display:grid;gap:4px;margin:8px 0}.rule-head,.rule-row{display:grid;grid-template-columns:1fr 70px 150px;gap:8px;align-items:center;font-size:13px}
-.rule-head{font-size:11px;font-weight:700;text-transform:uppercase;color:#697386}.rule-head span:not(:first-child),.rule-row input{justify-self:center}
-.rule-row{border-top:1px solid #eef0f4;padding:5px 0}.rule-row small{color:#697386}
 .rule-add{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.rule-add input{flex:1;min-width:160px;padding:9px 10px;border:1px solid #cfd5de;border-radius:8px;font-size:14px}.rule-add .button{min-height:0;padding:8px 14px;font-size:13px}
 .ordem-aviso{margin:6px 0 0;font-size:12px;color:#7a4b00;background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:6px 10px}
 @media print{.ordem-aviso,.mob-view{display:none!important}}
-@media(max-width:760px){.rule-head,.rule-row{grid-template-columns:1fr 54px 96px}}
 
 /* ===== Abas Turnos e Regras: espaçamento e alinhamento ===== */
 .settings .tab-panel.active[data-panel="shifts"]{display:block}
@@ -334,32 +330,8 @@ body.adm-aberto{overflow:hidden}
 .settings [data-panel="shifts"] .shift-card .time-grid{gap:10px 12px}
 .settings [data-panel="shifts"]>.button{margin-top:16px}
 
-.settings .tab-panel.active[data-panel="rules"]{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:stretch}
-.settings [data-panel="rules"]>div:empty{display:none}
-.settings [data-panel="rules"]>.setting-block,.settings [data-panel="rules"]>#pdvPlanPanel,.settings [data-panel="rules"]>#pdvSundayPanel,.settings [data-panel="rules"]>#sundayMinPanel,.settings [data-panel="rules"]>#pdvActivePanel{border:1px solid var(--line);border-radius:10px;background:#fff;padding:16px;margin:0;align-self:stretch;min-width:0}
-.settings [data-panel="rules"]>#pdvPlanPanel{grid-column:1/-1}
-.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 24px}
-.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>label,.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>.helper,.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>.button,.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>button{grid-column:1/-1}
-.settings [data-panel="rules"]>#offRulesPanel{grid-column:span 1}
-.settings [data-panel="rules"] .setting-block>label:first-child,.settings [data-panel="rules"] #pdvSundayPanel>label:first-child{display:block;font-weight:700;margin:0 0 8px}
-.settings [data-panel="rules"] .setting-block .helper{margin:8px 0 0}
-.settings [data-panel="rules"] input[type=time]{width:100%;max-width:220px}
-.settings [data-panel="rules"] textarea{width:100%;min-height:96px}
-.rule-head,.rule-row{grid-template-columns:minmax(0,1fr) 64px 96px}
-.rule-head span:not(:first-child){text-align:center;line-height:1.2}
-@media(max-width:760px){.settings .tab-panel.active[data-panel="rules"],.settings [data-panel="shifts"] .shifts-editor{grid-template-columns:1fr}.settings [data-panel="rules"]>div{padding:12px}}
+@media(max-width:760px){.settings [data-panel="shifts"] .shifts-editor{grid-template-columns:1fr}}
 .settings .tab-panel.active[data-panel="shifts"]:not([data-panel="team"])>.button{margin:18px 0 4px}
-.settings [data-panel="rules"]>div>.pdv-plan,.settings [data-panel="rules"] .pdv-plan{border:0;margin:0;padding:0}
-.settings [data-panel="rules"]>div>*:first-child{margin-top:0}
-.settings [data-panel="rules"]>div>hr,.settings [data-panel="rules"]>div>*:last-child{margin-bottom:0}
-.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>.button,.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>button{width:100%;margin:10px 0 0}
-.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>button:not(.button){padding:10px;border:1px solid #cfd5de;border-radius:8px;background:#fff;color:var(--navy);font:inherit;font-weight:700;cursor:pointer;min-height:44px}
-.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>.button,.settings [data-panel="rules"]>#pdvPlanPanel .pdv-plan>button{width:100%;max-width:none;min-width:0;box-sizing:border-box;font-size:13px;font-weight:700;min-height:44px}
-.settings [data-panel="rules"]>#sundayMinPanel,.settings [data-panel="rules"]>#pdvSundayPanel{padding-top:16px}
-.settings [data-panel="rules"]>#sundayMinPanel>*:first-child,.settings [data-panel="rules"]>#sundayMinPanel .setting-block,.settings [data-panel="rules"]>#sundayMinPanel .post-plan{margin-top:0;padding-top:0;border-top:0;border-bottom:0}
-.settings [data-panel="rules"]>#sundayMinPanel .post-plan{padding:0;margin:0;border:0}
-.settings [data-panel="rules"]>#sundayMinPanel .post-plan>.button{width:100%;max-width:none}
-.settings [data-panel="rules"] .post-grid{max-width:none}
 
 /* Rodízio por turno dos postos */
 .post-shift-wrap{overflow-x:auto;margin-top:10px}
@@ -518,16 +490,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .rule-day{display:inline-flex;align-items:center;gap:3px;cursor:pointer;color:#1f2937}.rule-day input{margin:0}
 
 /* aba Regras: um cartão claro por posto, fechamentos juntos */
-.settings [data-panel="rules"]>#offRulesPanel{grid-column:1/-1}
-.regras-titulo{margin:0 0 10px;font-size:18px;color:var(--navy)}
-.postos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.posto-card{border:1px solid var(--line);border-left:5px solid var(--navy);border-radius:10px;padding:12px 14px;background:#fbfcfe}
-.posto-card.off{border-left-color:#c3c9d4;background:#f4f5f8;opacity:.85}
-.posto-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-.posto-nome{margin:0;font-size:20px;font-weight:800;color:var(--navy)}.posto-nome small{font-size:11px;font-weight:600;color:#697386}
-.posto-uso{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
-.posto-grid{display:grid;gap:12px}
-.posto-bloco{display:grid;gap:6px;align-content:start}
+
 .posto-rot{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#697386}.posto-rot.sub{margin-top:4px}
 .posto-bloco .number-row{margin:0;max-width:210px}.posto-bloco .number-row input{font-size:22px;font-weight:800;text-align:center}
 .posto-hoje{color:#697386;font-size:12px}.posto-bloco small{display:block}
@@ -535,11 +498,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .rule-days{padding:0;gap:6px}
 .rule-day{border:1px solid #cfd5de;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;background:#fff}
 .rule-day:has(input:checked){background:#fde8e8;border-color:#b91c1c;color:#b91c1c}
-.regras-gerais{margin-top:12px;padding-top:12px;border-top:1px solid #eef0f4}.regras-gerais .check-row{font-size:14px}
 .close-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.close-grid label{display:grid;gap:4px;font-size:12px;font-weight:800;text-transform:uppercase;color:#697386}
 .close-grid input[type=time]{font-size:18px;font-weight:700;color:var(--navy);max-width:none!important}
-@media(max-width:760px){.postos-grid{grid-template-columns:1fr}.posto-bloco .number-row{max-width:none}}
-.posto-nso input,.posto-uso input,.rule-day input{width:auto!important;flex:none;margin:0}
+.posto-nso input,.rule-day input{width:auto!important;flex:none;margin:0}
 .posto-nso{justify-content:flex-start;text-align:left}
 .posto-bloco .post-warn{color:#b91c1c;font-weight:700;font-size:12px;line-height:1.35}
 
@@ -771,8 +732,8 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pp-row input{width:76px;text-align:center;padding:7px 4px;border:1px solid #cfd5de;border-radius:8px;font:inherit;font-weight:700}
 @media(max-width:620px){.pp-grid{grid-template-columns:1fr}}
 /* Regras: PDVs no domingo na largura toda, números numa linha */
-.settings [data-panel="rules"]>#pdvSundayPanel{grid-column:1/-1}
-.settings [data-panel="rules"]>#pdvSundayPanel .pdv-chips,.settings [data-panel="rules"]>#pdvSundayPanel .chips{display:flex;flex-wrap:wrap;gap:6px}
+
+
 .pdv-dom-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .pdv-dom-head label{font-weight:700;margin:0!important}
 .pdv-dom-badge{font-size:12px;background:#fff4d6;color:#7a4a00;border:1px solid #f3d08a;border-radius:999px;padding:3px 10px}
@@ -811,7 +772,6 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pdv-inicio input { width: 80px; }
 .fer-row.fer-excl { opacity: .65; }
 .fer-row .fer-excluir { color: #b3261e; }
-.posto-top .posto-excluir { color: #b3261e; margin-left: 8px; font-size: 13px; }
 .dom-fixos { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fff4e5; color: #6b3d00; font-size: 14px; }
 .lock-week { margin: 6px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #c9d2e3; background: #fff; color: #173766; font-weight: 600; font-size: 14px; cursor: pointer; }
 .lock-week.on { background: #173766; color: #fff; border-color: #173766; }
@@ -923,12 +883,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .func-grid .fr{margin-top:10px}
 /* build 216: Regras — 3 colunas embaixo: (dias seguidos + domingo com vários turnos) · (horário de funcionamento) · (domingos + feriados).
    Cada coluna empilha os cartões sem buraco embaixo do menor. */
-.settings [data-panel="rules"]>.rules-col{display:grid;gap:16px;align-content:start;border:0!important;background:none!important;padding:0!important;margin:0;min-width:0}
-.settings [data-panel="rules"]>.rules-col>.setting-block{border:1px solid var(--line);border-radius:10px;background:#fff;padding:16px;margin:0;min-width:0}
-.settings [data-panel="rules"]>.rules-col>.setting-block:empty{display:none}
-.settings [data-panel="rules"]>.rules-col>.setting-block>*:first-child{margin-top:0}
-.settings [data-panel="rules"]>.rules-col>.setting-block>*:last-child{margin-bottom:0}
-@media(max-width:760px){.settings [data-panel="rules"]>.rules-col>.setting-block{padding:12px}}
+
 /* build 218: seletor de turno da prévia do domingo igual ao da prévia da semana (arredondado, com a bolinha da cor do turno) */
 #sundaySchedule .tbl-sel{font:inherit;font-size:12px;padding:4px 6px;border:1px solid #c5ccd6;border-radius:6px;background:#fff;max-width:150px;margin:2px 4px 2px 0;color:var(--ink)}
 #sundaySchedule td .shift-pill{vertical-align:middle}
@@ -1056,8 +1011,7 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block,
 .settings .tab-panel.active[data-panel="gen"] .gen-col,
 .settings [data-panel="rotation"]>.rodizio-periodo,
-.settings [data-panel="shifts"] .load-info,.settings [data-panel="shifts"] .shifts-top>.auto-flags,
-.settings [data-panel="rules"]>.rules-col>.setting-block,.settings [data-panel="rules"]>#pdvPlanPanel,.settings [data-panel="rules"]>#pdvSundayPanel:not(:empty){border:1px solid var(--line)!important;border-left:4px solid var(--navy)!important;border-radius:10px;background:#fff;padding:14px 16px;box-sizing:border-box}
+.settings [data-panel="shifts"] .load-info,.settings [data-panel="shifts"] .shifts-top>.auto-flags{border:1px solid var(--line)!important;border-left:4px solid var(--navy)!important;border-radius:10px;background:#fff;padding:14px 16px;box-sizing:border-box}
 .settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block{height:100%;margin:0}
 .settings .tab-panel.active[data-panel="gen"]{align-items:stretch}
 .settings .tab-panel.active[data-panel="gen"] .gen-col{height:100%}
@@ -1068,7 +1022,7 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .settings [data-panel="shifts"] .load-info{color:var(--navy)}
 .settings [data-panel="shifts"] .shifts-top>.auto-flags{justify-content:center}
 @media(max-width:760px){.settings .tab-panel.active[data-panel="gen"] .gen-col,.settings [data-panel="team"] .cfg-top>.setting-block,.settings [data-panel="team"] .cfg-top>#pdvGroup>.setting-block{padding:12px}}
-.settings [data-panel="rules"]>#pdvSundayPanel .pdv-dom{border:0!important;padding:0!important;margin:0!important;background:none!important}
+
 
 /* build 247: alerta de trecho descoberto dentro da hora (quadro de cobertura) */
 .cov-nota.baixa{color:#a1161a!important;font-weight:800;opacity:1}
@@ -1082,13 +1036,11 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .ds-box .ask-actions{gap:8px}
 .ds-tab select.ds-pdv{min-width:0!important;width:auto!important;padding:2px 22px 2px 6px!important;font:inherit;font-weight:700;border:1px solid #c5ccd6;border-radius:6px;background-color:#fff;height:auto!important;min-height:28px}
 .ds-tab small.ds-nota.mao{color:#92400e}
-.pdv-plan-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pdv-plan-btns .button{flex:1 1 200px}
 
 /* build 257: etiqueta de alcance da configuração (semana ou 4 semanas) */
 .escopo{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.2px;text-transform:none;vertical-align:middle;white-space:nowrap;cursor:help}
 .escopo.semana{background:#e8eefb;color:#1e3a8a;border:1px solid #b9c8ee}
 .escopo.todas{background:#e7f5ec;color:#166534;border:1px solid #b5dec3}
-.escopo.setores{background:#f3e8ff;color:#6b21a8;border:1px solid #dcc3f5}
 .cov-pdv{display:block;font-size:10px;font-weight:600;color:var(--navy);opacity:.85;margin-top:2px;white-space:normal;line-height:1.2}
 /* build 258: Quem pode trocar de turno */
 .pt-box{flex-basis:100%;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:10px 14px;margin-top:8px}
@@ -1106,7 +1058,6 @@ body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana
 .dif-semana{border:1px solid #f59e0b;border-left:4px solid #f59e0b;background:#fffbeb;border-radius:10px;padding:10px 14px;margin:0 0 12px}
 .dif-semana p{margin:0 0 4px;font-size:13px;color:#78350f}.dif-semana .helper{color:#92400e}
 .dif-semana .dif-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.postos-semana{margin:10px 0}.postos-semana .escopo{margin-right:4px}
 
 /* build 260: travar cadastro da semana */
 .cad-trava{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;padding:6px 10px;border:1px solid #d5dbe4;border-radius:999px;background:#fff;white-space:nowrap}
@@ -1456,6 +1407,33 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 @media(max-width:620px){.cont-tab th,.cont-tab td{padding:6px 4px;font-size:12px}}
 .cont-tab th{position:sticky;top:0;background:#f1f5f9;color:var(--navy);z-index:1}.cont-tab th:first-child,.cont-tab td:first-child{text-align:left}
 .cont-tab td.mudou{background:#e7f5ec;color:#166534;font-weight:700}.cont-tab em{font-style:normal;font-size:11px;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 5px}
+/* aba Regras em linhas: cada regra mostra só o valor atual e abre ao tocar; explicações no "?" */
+.settings .tab-panel.active[data-panel="rules"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.regras-grupo{display:grid;gap:8px;min-width:0}
+.regras-titulo{margin:0;padding-bottom:6px;border-bottom:2px solid var(--navy);font-size:18px;color:var(--navy)}
+.postos-lista{display:grid;gap:8px;min-width:0}.postos-tit{margin:4px 0 0;font-size:14px;color:var(--ink)}
+.regra,.posto-card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;background:#fff;padding:0 14px;min-width:0}
+.regra[hidden]{display:none}.posto-card.off{border-left-color:#c3c9d4;background:#f4f5f8}
+.regra-head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:46px;padding:8px 0;cursor:pointer}
+.regra-head:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;border-radius:6px}
+.regra-nome{font-size:14px;font-weight:800;color:var(--navy)}.regra-nome small{font-size:11px;font-weight:600;color:var(--muted)}
+.regra-val{flex:1 1 200px;font-size:13px;color:#4b5565;min-width:0}.regra-val b{color:var(--navy)}
+.regra-alerta{color:#b91c1c;font-weight:700}
+.regra-abrir{margin-left:auto;font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+.regra-head .ajuda-btn{margin:0}
+.regra.fechado:hover,.posto-card.fechado:hover{border-color:#c9d1dc;border-left-color:var(--navy);background:#fbfcfd}
+.regra:not(.fechado),.posto-card:not(.fechado){box-shadow:0 2px 10px rgba(23,55,102,.08)}
+.regra-corpo{padding:4px 0 14px;min-width:0}.fechado>.regra-corpo{display:none}
+.tem-ajuda:not(.mostra-ajuda) p.helper:not(.fica){display:none}
+.tem-ajuda.mostra-ajuda p.helper:not(.fica){background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:13px}
+.tem-ajuda p.fica{margin:4px 0}
+.posto-card .regra-corpo{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 20px}.posto-card.fechado .regra-corpo{display:none}
+.posto-bloco{display:grid;gap:8px;align-content:start;justify-items:start}.posto-campo{font-size:13px;font-weight:700}
+.regras-grupo .link-btn{border:0;background:none;padding:6px 0;font-size:13px;text-decoration:underline;color:var(--navy);cursor:pointer;justify-self:start}.regras-grupo .posto-excluir,.regras-grupo .fer-excluir{color:#b3261e}
+#copiaRegras{border:1px dashed var(--line);border-radius:10px;padding:10px 14px;background:#f8fafc}#copiaRegras .rep-par{margin:8px 0 0}#copiaRegras .rep-rot{flex:1 1 100%}#copiaRegras .button{white-space:normal}
+#pdvPlanPanel .pdv-plan{margin:0;padding:0;border:0;display:grid;gap:12px}#pdvSundayPanel .pdv-dom{border:0;padding:0;margin:0;background:none}
+@media(max-width:900px){.settings .tab-panel.active[data-panel="rules"]{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.regra-val{flex-basis:100%;order:1}.regra-nome{flex:1}#copiaRegras .button{flex:1 1 100%}}
 /* build 332: Fechar ciclo no topo, ao lado das datas; "Alterar a data" na aba Gerar */
 .ciclo-fecha{white-space:nowrap}
 .topbar .ciclo-fecha.on{background:#fff;color:#173766;border-color:#fff}
@@ -1467,3 +1445,111 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 #coverageBoard{table-layout:fixed}
 #coverageBoard th:first-child,#coverageBoard td:first-child{width:112px}
 #coverageBoard td{white-space:normal}
+
+/* build 335: acertos de alinhamento da varredura visual (só tela; a impressão não muda) */
+@media screen{
+  main section>.section-heading{margin-bottom:14px}
+  main section.collapsed>.section-heading{margin-bottom:0}
+  .settings .tab-panel.active{margin-top:14px}
+  .status:has([data-sync="ok"]){color:var(--green)}.status:has([data-sync="ok"]) span{background:var(--green)}
+  .model-toggle:has(>:only-child){grid-template-columns:1fr}
+  .cov-pdv .junto{white-space:nowrap}
+  .notice-icon{flex:none}
+  .resumo-table thead th{padding:8px}
+  .sort-button{white-space:nowrap}
+}
+@media screen and (min-width:761px){
+  main .section-heading .button{min-height:38px!important;height:38px;padding:0 14px!important;font-size:13px!important}
+  .top-actions .button.print4-action{min-height:38px}
+}
+@media screen and (max-width:760px){
+  .hero h1{font-size:20px}
+  /* Desfazer, erros, Imprimir e ⋯ numa linha só */
+  .top-actions{column-gap:6px!important}
+  .top-undo .undo-main{padding:0 8px!important}.top-undo .undo-mais{padding:0 7px!important}
+  .top-actions .err-chip{gap:6px;padding-right:10px}.top-actions .err-chip .ec-dot{width:20px;height:20px;font-size:12px}
+  .top-actions:not(.aberta) .mais-acoes{min-width:42px;padding:0 8px!important}
+  /* quadro de folgas: o nome do posto não invade a coluna do domingo */
+  .off-analysis .oa-table thead th:first-child{width:29%}
+  .off-analysis .oa-table thead th{font-size:9.5px;letter-spacing:0}
+  .rel-tbl td:first-child{justify-content:flex-start;white-space:normal}
+}
+@media screen and (max-width:385px){
+  .hero h1{font-size:18px}
+  .top-undo .undo-main{font-size:0!important}.top-undo .undo-main::before{content:'↶';font-size:17px}
+}
+
+/* build 335: tela mais limpa (prévias aprovadas pelo Luiz em 27/12/2026) */
+.erros-dobra>summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 0;list-style:none;display:flex;align-items:center;gap:8px}
+.erros-dobra>summary::-webkit-details-marker{display:none}
+.erros-dobra>summary::after{content:'▾ ver';color:var(--red);font-size:12px}
+.erros-dobra[open]>summary::after{content:'▴ fechar'}
+.findings .erros-dobra>summary{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;padding:10px 14px;color:var(--navy);justify-content:space-between}
+.findings .erros-dobra.erro>summary{border-left-color:var(--red);color:#a1161a}
+.findings .erros-dobra.atencao>summary{border-left-color:#d97706}
+.findings .erros-dobra[open]>.finding{margin-top:8px}
+@media screen{
+  /* cobertura: só o maior e o menor número do quadro têm cor */
+  #coverageBoard td.coverage-mid{background:#fff;color:var(--ink)}
+  /* cadastro: linhas sem a faixa amarela; Excluir só com a ficha aberta */
+  .operator-card::before{display:none}
+  .operator-card.fechado .remove-btn{display:none}
+  .operator-card:not(.fechado){border-left:4px solid var(--navy)}
+  /* o modelo é sempre 5x2: sai dos números do topo e da aba Equipe */
+  .metrics .metric:has(#modelMetric),[data-panel="team"] .setting-block:has(>.model-toggle){display:none}
+  .notice{background:transparent;border:0;padding:0 4px;margin-top:14px}.notice strong{display:none}.notice p{margin:3px 0 0;color:var(--muted)}
+  
+}
+@media screen and (min-width:761px){
+  .cfg-group .cfg-btns{grid-template-columns:repeat(4,1fr)!important}
+  .hoje-slot .button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+}
+@media screen and (max-width:760px){
+  /* título e botão Recolher lado a lado */
+  .settings .section-heading{flex-direction:row;align-items:center!important}
+  .settings .section-heading .button{width:auto}
+  .metrics{grid-template-columns:1fr 1fr!important}
+  .table-wrap #scheduleTable td.c-name,.table-wrap #scheduleTable td.c-name button{text-align:left!important;margin:0!important;justify-content:flex-start}
+  .settings.collapsed .cfg-foot{display:none}
+  .hoje-slot .hoje-btn{white-space:nowrap}
+  /* turnos numa caixa só */
+  .coverage{gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+  .coverage-card{border:0;border-radius:0;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff}
+  .coverage-card+.coverage-card{border-top:1px solid var(--line)}
+  /* resumo da escala: ficha baixa, nome e horário na mesma linha */
+  body.resumo-cel #scheduleTable tr:has(.c-name){grid-template-columns:1fr auto auto;gap:0 6px;padding:8px 12px;margin-bottom:6px}
+  body.resumo-cel #scheduleTable td.c-name{grid-column:1;grid-row:1;padding:0}
+  body.resumo-cel #scheduleTable td.c-name .employee-link{min-height:28px;text-align:left}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td[data-label="Entrada"]{grid-column:2;grid-row:1;font-weight:700}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td[data-label="Saída"]{grid-column:3;grid-row:1;font-weight:700}
+  body.resumo-cel #scheduleTable td[data-label="Entrada"]::before{display:none}
+  body.resumo-cel #scheduleTable td[data-label="Saída"]::before{content:'às'}
+  body.resumo-cel #scheduleTable td[data-label="Posto"]::before{display:none}
+  body.resumo-cel #scheduleTable td.c-off::before{content:'Folgas'}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td:is(.c-max,[data-label^="Saída máx"]){display:none}
+  /* cadastro: nome e "editar" na mesma linha */
+  .operator-card h3.oc-head .oc-abrir{grid-column:2;grid-row:1}
+  .operator-card:not(.fechado) h3.oc-head .remove-btn{grid-column:2;grid-row:2}
+  .operator-card:not(.fechado) h3.oc-head .oc-res{grid-column:1}
+  /* resumo por colaboradora: 4 números por linha */
+  .resumo-table tr{grid-template-columns:repeat(4,1fr)!important;gap:2px 8px!important;padding:8px 12px;margin-bottom:6px}
+  .resumo-table td{flex-direction:column-reverse!important;justify-content:flex-end!important;align-items:flex-start!important;border:0!important;padding:3px 0!important;font-size:14px}
+  .resumo-table td::before{font-size:10px!important;line-height:1.15}
+  .resumo-table td.oa-bad{padding:3px 6px!important}
+  /* períodos críticos em duas colunas; números da CLT também */
+  .alerts-list,.legal-cards{grid-template-columns:1fr 1fr!important;gap:6px}
+}
+@media(min-width:761px) and (max-width:1500px){.hoje-slot .tx-mes{display:inline}.brand small{display:none}.brand strong{font-size:19px}.top-main .brand{min-width:0}}
+
+/* build 336: usabilidade */
+.operator-card{scroll-margin-top:130px}
+.troca-grid select{min-height:42px;padding:0 10px;border:1px solid #c5ccd6;border-radius:8px;background-color:#fff;font:inherit;font-size:16px;width:100%}
+/* escala do dia no celular: o almoço e a saída ficavam cortados; o posto vai para a linha de baixo */
+@media screen and (max-width:560px){
+  .ds-tab.com-posto,.ds-tab.com-posto thead,.ds-tab.com-posto tbody{display:block}
+  .ds-tab.com-posto tr{display:grid;grid-template-columns:minmax(0,1fr) 44px 86px 44px;align-items:center;border-bottom:1px solid #eef0f3}
+  .ds-tab.com-posto td,.ds-tab.com-posto th{border-bottom:0}
+  .ds-tab.com-posto thead th:nth-child(2){display:none}
+  .ds-tab.com-posto td:first-child{white-space:normal}
+  .ds-tab.com-posto td:nth-child(2){grid-row:2;grid-column:1/-1;padding-top:0;color:var(--muted)}
+}

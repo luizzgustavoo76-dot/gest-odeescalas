@@ -136,7 +136,7 @@
       state.selectedWeek = ruim;
       render();
       renderWarning();
-      document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      mostraErrosSemana();
       return toast('A Semana ' + (ruim + 1) + ' tem erro. Corrija antes de imprimir as escalas individuais.');
     }
     const { lista } = dadosFichas();

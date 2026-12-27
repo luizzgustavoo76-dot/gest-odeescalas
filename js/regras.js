@@ -30,36 +30,125 @@ function cctNomeCurto() {
   return cctIvai() ? 'CCT de Ivaiporã e Região' : cctCia() ? 'CCT de Cianorte e Região' : 'CCT dos mercados';
 }
 
-/* ===== Regras configuráveis (aba Regras): sábado, postos do setor e quem não folga junto ===== */
+/* ===== Regras configuráveis (aba Regras) =====
+   Tudo começa recolhido em uma linha com o valor atual e abre ao tocar (como no cadastro), em dois grupos:
+   "Só da Semana N" (postos e PDVs de cada turno) e "Vale sempre". As explicações ficam no "?"; avisos em vermelho aparecem também com a linha fechada. */
+const postosAbertos = new Set();
+const postoAberto = (k) => postosAbertos.has(state.selectedSector + ':' + k);
+const diaCurto = (d) => (DAYS.find((x) => x[0] === d) || ['', d])[1].replace('.', '').toLowerCase();
+function mostraAberto(caixa, cabeca, abrir) {
+  caixa.classList.toggle('fechado', !abrir);
+  cabeca.setAttribute('aria-expanded', abrir);
+  const r = cabeca.querySelector('.regra-abrir');
+  r.textContent = abrir ? '▴ fechar' : '▾ ' + (r.dataset.rot || 'editar');
+}
+function abreRegra(id, abrir) {
+  const r = document.querySelector('.regra[data-regra="' + id + '"]');
+  if (r) mostraAberto(r, r.querySelector('.regra-head'), abrir === undefined ? r.classList.contains('fechado') : abrir);
+}
+function abrePosto(k) {
+  const h = [...document.querySelectorAll('[data-posto-ab]')].find((x) => x.dataset.postoAb === k),
+    c = state.selectedSector + ':' + k,
+    vai = !postosAbertos.has(c);
+  vai ? postosAbertos.add(c) : postosAbertos.delete(c);
+  if (h) mostraAberto(h.closest('.posto-card'), h, vai);
+}
+function tocaRegra(h) {
+  h.dataset.postoAb !== undefined ? abrePosto(h.dataset.postoAb) : abreRegra(h.closest('.regra').dataset.regra);
+}
+document.addEventListener('click', (ev) => {
+  const h = ev.target.closest && ev.target.closest('.regra-head');
+  if (h && !ev.target.closest('button')) tocaRegra(h);
+});
+document.addEventListener('keydown', (ev) => {
+  const h = ev.target.closest && ev.target.closest('.regra-head');
+  if (!h || ev.target !== h || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+  ev.preventDefault();
+  tocaRegra(h);
+});
+/* linha do posto: as regras em poucas palavras + avisos em vermelho */
+function resumoPosto(k) {
+  const { mn, n, tem, pouco } = situacaoMinimo(k),
+    ev = DAYS.filter((d) => d[0] !== 'domingo' && evitaDia(k, d[0])).map((d) => diaCurto(d[0])),
+    p = ['mínimo no domingo <b>' + mn + '</b>'];
+  if (ev.length) p.push('evitar folga ' + ev.join(', '));
+  if (noSameOff().includes(k)) p.push('não folgam no mesmo dia');
+  if (podeVazio(k)) p.push('pode ficar sem ninguém');
+  if (n < mn) p.push(`<span class="regra-alerta">hoje ${n} no domingo</span>`);
+  if (pouco) p.push(`<span class="regra-alerta">equipe pequena: precisa de ${2 * mn}, tem ${tem}</span>`);
+  return p.join(' · ');
+}
 function renderRegras() {
   const el = document.getElementById('offRulesPanel');
   if (!el) return;
   const ativos = postKeys(),
     nso = noSameOff(),
     custom = (regras().custom || []).map((c) => c.k),
-    todos = todosPostos(),
-    dias = DAYS.filter((d) => d[0] !== 'domingo');
-  const ocultos = regras().ocultos || [];
-  const cards = todos
+    dias = DAYS.filter((d) => d[0] !== 'domingo'),
+    ocultos = regras().ocultos || [],
+    semana = 'Só da Semana ' + (state.selectedWeek + 1),
+    ajuda = el.querySelector('.postos-lista.mostra-ajuda') ? ' mostra-ajuda' : '';
+  document.getElementById('regrasSemanaTit').textContent = semana;
+  const cards = todosPostos()
     .filter((k) => !ocultos.includes(k))
     .map((k) => {
       const on = ativos.includes(k),
+        ab = postoAberto(k),
         nome = escape(POST_NAMES[k] || k);
-      return `<div class="posto-card ${on ? '' : 'off'}"><div class="posto-top"><h4 class="posto-nome">${nome}${custom.includes(k) ? ' <small>(criado por você)</small>' : ''}</h4><label class="posto-uso"><input type="checkbox" data-rule-post="${k}" ${on ? 'checked' : ''} aria-label="Posto ${nome} em uso" /> Em uso</label><button type="button" class="link-btn posto-excluir" data-rule-del="${k}" title="Excluir o posto ${nome}">Excluir</button></div>${
+      return `<div class="posto-card${on ? '' : ' off'}${ab ? '' : ' fechado'}"><div class="regra-head" data-posto-ab="${k}" role="button" tabindex="0" aria-expanded="${ab}"><span class="regra-nome">${nome}${custom.includes(k) ? ' <small>(criado por você)</small>' : ''}</span><span class="regra-val">${on ? resumoPosto(k) : 'fora de uso'}</span><span class="regra-abrir">${ab ? '▴ fechar' : '▾ editar'}</span></div><div class="regra-corpo">${
         on
-          ? `<div class="posto-grid"><div class="posto-bloco"><span class="posto-rot">Mínimo no domingo</span>${postoMinimo(k)}</div><div class="posto-bloco"><span class="posto-rot">Folgas do posto</span><label class="posto-nso"><input type="checkbox" data-rule-nso="${k}" ${nso.includes(k) ? 'checked' : ''} aria-label="${nome} não folgam no mesmo dia" /> Não folgam no mesmo dia</label><label class="posto-nso"><input type="checkbox" data-rule-vazio="${k}" ${podeVazio(k) ? 'checked' : ''} aria-label="${nome} pode ficar sem ninguém no dia" /> Pode ficar sem ninguém no dia (folga junta)</label><span class="posto-rot sub">Evitar folga em</span><div class="rule-days">${dias
+          ? `<div class="posto-bloco"><span class="posto-rot">${semana}</span><span class="posto-campo">Mínimo no domingo</span>${postoMinimo(k)}<label class="posto-nso"><input type="checkbox" data-rule-vazio="${k}" ${podeVazio(k) ? 'checked' : ''} aria-label="${nome} pode ficar sem ninguém no dia" /> Pode ficar sem ninguém no dia (folga junta)</label><span class="posto-campo">Evitar folga em</span><div class="rule-days">${dias
               .map((d) => `<label class="rule-day"><input type="checkbox" data-rule-avoid="${k}|${d[0]}" ${evitaDia(k, d[0]) ? 'checked' : ''} aria-label="${nome} evitar folga em ${d[0]}" />${d[1].replace('.', '')}</label>`)
-              .join('')}</div></div></div>`
-          : '<p class="helper">Posto fora de uso: some das listas até você reativar.</p>'
-      }</div>`;
+              .join('')}</div></div>`
+          : ''
+      }<div class="posto-bloco"><span class="posto-rot">Vale sempre</span><label class="posto-nso"><input type="checkbox" data-rule-post="${k}" ${on ? 'checked' : ''} aria-label="Posto ${nome} em uso" /> Posto em uso</label>${on ? `<label class="posto-nso"><input type="checkbox" data-rule-nso="${k}" ${nso.includes(k) ? 'checked' : ''} aria-label="${nome} não folgam no mesmo dia" /> Não folgam no mesmo dia</label>` : ''}<button type="button" class="link-btn posto-excluir" data-rule-del="${k}" title="Excluir o posto ${nome}">Excluir o posto</button></div></div></div>`;
     })
     .join('');
-  el.innerHTML = `<h3 class="regras-titulo">Postos de ${escape(SECTORS[state.selectedSector])}</h3>
-    <div class="postos-grid">${cards}</div>
-    <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button>${ocultos.length ? `<button type="button" class="link-btn" id="rulePostRestaura">Restaurar postos excluídos (${ocultos.map((k) => escape(POST_NAMES[k] || k)).join(', ')})</button>` : ''}</div>
-    <div class="postos-semana"><p class="helper"><span class="escopo semana">só da Semana ${state.selectedWeek + 1}</span> <b>Mínimo no domingo</b>, <b>Pode ficar sem ninguém</b> e <b>Evitar folga em</b> valem só para esta semana. <b>Em uso</b> e <b>Não folgam no mesmo dia</b> valem para as 4 semanas.</p>${copiaRegrasBtn()}${repPar('postos', 'Regras dos postos desta semana')}</div>
-    <div class="regras-gerais"><p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>${ativos.length ? sundayMinResumo() : ''}</div>
-    <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. <b>Pode ficar sem ninguém no dia</b> libera o posto para todos folgarem juntos (ex.: Depósito, Vigia, Administrativo com folga fixa no mesmo dia): some o alerta de posto vazio e o Gerar/Sugerir folgas não separa mais essas folgas. Para a folga não mudar, use a folga fixa (cadeado) de cada pessoa. Desmarcar <b>Em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>`;
+  el.innerHTML = `<div class="postos-lista tem-ajuda${ajuda}"><h4 class="postos-tit">Postos de ${escape(SECTORS[state.selectedSector])} <button type="button" class="ajuda-btn" aria-expanded="${!!ajuda}" title="O que é isto?" aria-label="O que é isto?">?</button></h4>
+    <p class="helper">O sábado vem marcado em cada posto; desmarque nos postos em que a folga de sábado pode ser usada. Soma-se ao “Movimento esperado por dia” da aba Gerar.</p>
+    <p class="helper"><b>Evitar folga em</b> é uma preferência: se a equipe não permitir outra saída, o app ainda pode usar o dia. <b>Não folgam no mesmo dia</b> vale para o conjunto dos postos marcados (ex.: Fiscal e Recepção nunca folgam juntas), nas sugestões, na marcação manual e nos alertas. <b>Pode ficar sem ninguém no dia</b> libera o posto para todos folgarem juntos (ex.: Depósito, Vigia, Administrativo com folga fixa no mesmo dia): some o alerta de posto vazio e o Gerar/Sugerir folgas não separa mais essas folgas. Para a folga não mudar, use a folga fixa (cadeado) de cada pessoa. Desmarcar <b>Posto em uso</b> tira o posto das listas; quem estava nele passa para outro posto até você reativar.</p>
+    ${cards}
+    ${ativos.length ? sundayMinResumo() : ''}
+    <div class="rule-add"><input id="rulePostName" type="text" maxlength="30" placeholder="Novo posto (ex.: Balcão)" /><button type="button" class="button outline" id="rulePostAdd">Adicionar posto</button>${ocultos.length ? `<button type="button" class="link-btn" id="rulePostRestaura">Restaurar postos excluídos (${ocultos.map((k) => escape(POST_NAMES[k] || k)).join(', ')})</button>` : ''}</div></div>`;
+  document.getElementById('copiaRegras').innerHTML = `<h4 class="postos-tit">Levar para outras semanas</h4>${repPar('postos', 'Regras dos postos')}${copiaPdvBtns()}${copiaRegrasBtn()}`;
+}
+/* valor atual de cada regra recolhida; regra que não existe no setor (ex.: PDV fora da Frente de Caixa) some */
+function resumoRegras() {
+  const S = state.settings,
+    lim = maxSeguidos(),
+    passam = compliance().filter((x) => /dias seguidos/.test(x.text)).length,
+    ab = aberturaSetor(),
+    plano = planoPdv(week()),
+    nPlano = week().shifts.filter((s, i) => (plano[i] || []).length).length,
+    pdvDom = hasPdv() ? sundayPdvList() : [],
+    pref = [folgasSeparadas() && 'folgas não seguidas', autoCorrigir() && 'corrigir sozinho', domingosIguais() && 'domingos por igual'].filter(Boolean),
+    hoje = iso(new Date()),
+    fer = feriadosDoPeriodo().find(([k]) => k >= hoje && ((S.feriados || {})[k] || {}).tipo !== 'excluido'),
+    ferTxt = () => {
+      const [k, { d, base }] = fer,
+        ov = (S.feriados || {})[k] || {},
+        tipo = ov.tipo || (base && base.closed ? 'fechado' : 'normal');
+      return `próximo: ${short(d).slice(0, 5)} ${escape(ov.nome || (base ? base.name : 'Horário especial'))}, ${{ fechado: 'loja fechada', normal: 'horário normal', especial: 'horário especial' }[tipo]}`;
+    };
+  return {
+    pdvTurno: hasPdv() ? (nPlano ? `escolhidos em ${nPlano} turno${nPlano === 1 ? '' : 's'}` : 'automático') : null,
+    seguidos: `até ${lim} dias · todos os setores${passam ? ` · <span class="regra-alerta">${passam} ${passam === 1 ? 'pessoa passa' : 'pessoas passam'} do limite</span>` : ''}`,
+    func: `${ab.sem} às ${fechaSem()} · domingo ${ab.dom} às ${fechaDom()}`,
+    periodos: ehCaixa() ? 'mínimo ' + periodosCriticos().map(([n, , , m]) => n.toLowerCase() + ' ' + m).join(' · ') : null,
+    domingos: 'nunca dois seguidos · no mínimo 2 de folga por mês',
+    feriados: fer ? ferTxt() : 'nenhum nos próximos meses',
+    pref: pref.length ? pref.join(' · ') : 'nenhuma ligada',
+    pdvUso: ehCaixa() ? (S.semPdv ? 'desligado' : 'aparecem na escala') : null,
+    pdvDom: hasPdv() ? (pdvDom.length ? 'PDV ' + pdvDom.map(pdvN).join(', ') : 'automático') : null,
+  };
+}
+function renderResumoRegras() {
+  const v = resumoRegras();
+  document.querySelectorAll('.regra[data-regra]').forEach((r) => {
+    const x = v[r.dataset.regra];
+    r.hidden = x === null;
+    r.querySelector('.regra-val').innerHTML = x || '';
+  });
 }
 /* quadro "Dias seguidos de trabalho" (aba Regras, entre os postos e o horário de fechamento) */
 function renderSeguidos() {
@@ -68,7 +157,7 @@ function renderSeguidos() {
   const lim = escolhaSeguidos() === 6 ? 6 : 5,
     escolha = escolhaSeguidos(),
     nErros = compliance().filter((x) => /dias seguidos/.test(x.text)).length;
-  el.innerHTML = `<label>Dias seguidos de trabalho</label><div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
+  el.innerHTML = `<div class="seg-ops"><label class="seg-op"><input type="checkbox" data-max-seg="5" ${escolha === 5 ? 'checked' : ''} /> Até 5 dias (6º dia folga · padrão)</label><label class="seg-op"><input type="checkbox" data-max-seg="6" ${escolha === 6 ? 'checked' : ''} /> Até 6 dias (7º dia folga · mínimo da lei)</label></div>` +
     `<div class="seg-recalc"><button type="button" class="button secondary" data-recalc-seg>Recalcular as semanas</button><small>${nErros ? `<b>${nErros}</b> ${nErros === 1 ? 'pessoa passa' : 'pessoas passam'} de ${lim} dias seguidos em ${escape(SECTORS[state.selectedSector])}.` : `Nenhuma sequência acima de ${lim} dias em ${escape(SECTORS[state.selectedSector])}.`} Refaz as folgas das 4 semanas deste setor respeitando o limite. Dá para voltar com Desfazer.</small></div>` +
     `<p class="helper">Vale para erros, Corrigir, Completar e ciclo novo. A escala já montada não muda sozinha: use o botão acima se precisar.</p>`;
 }
@@ -252,36 +341,27 @@ document.addEventListener('keydown', (e) => {
     adicionaPosto();
   }
 });
-/* build 236/238: textos de ajuda longos em Regras ficam resumidos (2 linhas) com "Saiba mais".
+/* build 236/238: textos de ajuda longos ficam resumidos (2 linhas) com "Saiba mais".
    O botão só aparece quando há bastante texto escondido (mais de 3 linhas na largura atual);
    se o texto cabe em até 3 linhas, mostra inteiro e sem botão. Recalcula ao mudar o tamanho da tela. */
-/* build 257: etiqueta ao lado do título de cada configuração dizendo se vale só para a semana aberta ou para as 4 semanas */
+/* build 257: etiqueta ao lado do título de cada configuração dizendo se vale só para a semana aberta ou para as 4 semanas.
+   A aba Regras não usa etiqueta: lá os dois grupos já dizem isso. */
 const ESCOPOS = [
   ['Quantidade de colaboradoras ativas', 'semana'],
   ['Modelo de escala', 'semana'],
   ['PDVs disponíveis', 'semana'],
-  ['PDVs em funcionamento', 'semana'],
   ['Quantidade de turnos', 'semana'],
   ['Domingo com vários turnos', 'semana'],
-  ['Domingos', 'todas'],
   ['Domingo', 'semana'],
   ['Modelo do rodízio', 'todas'],
   ['Rodízio de turnos dos postos', 'semana'],
-  ['Usar números de PDV', 'todas'],
-  ['PDVs de cada turno', 'semana'],
-  ['Postos de', 'todas'],
-  ['Dias seguidos de trabalho', 'setores'],
-  ['Preferências do Gerar', 'todas'],
-  ['Horário de funcionamento', 'todas'],
-  ['Feriados e horários especiais', 'todas'],
 ];
 function marcaEscopos() {
   const n = state.selectedWeek + 1,
-    txt = { semana: 'só da Semana ' + n, todas: 'vale para as 4 semanas', setores: 'vale para todos os setores' },
+    txt = { semana: 'só da Semana ' + n, todas: 'vale para as 4 semanas' },
     dica = {
       semana: 'Muda só a Semana ' + n + '. Para levar às outras semanas use os botões "Em todas as semanas" ou "Nesta e nas próximas".',
       todas: 'É uma regra do setor: vale igual para as 4 semanas.',
-      setores: 'Regra geral da conta: vale para todos os setores.',
     };
   document.querySelectorAll('.config-tabs ~ * .setting-block > label:first-child, [data-panel] .setting-block > label:first-child, [data-panel] .pdv-plan > label:first-child').forEach((l) => {
     const t = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : l.textContent).trim();
@@ -303,11 +383,8 @@ function marcaEscopos() {
 }
 const ajudaAberta = new Set();
 function resumeAjudas() {
-  /* build 309: também o texto do "Domingo com vários turnos" (aba Turnos) */
-  const ps = [];
-  ['[data-panel="rules"] p.helper', '#domVariosPanel p.helper'].forEach((q) =>
-    document.querySelectorAll(q).forEach((p) => p.offsetParent && ps.push(p)),
-  ); /* aba fechada: mede quando abrir */
+  /* só o texto do "Domingo com vários turnos" (aba Turnos); na aba Regras as explicações ficam no "?" */
+  const ps = [...document.querySelectorAll('#domVariosPanel p.helper')].filter((p) => p.offsetParent); /* aba fechada: mede quando abrir */
   ps.forEach((p) => {
     const txt = p.textContent.trim();
     if (txt.length < 130) return;
@@ -398,7 +475,7 @@ function renderPeriodos() {
   const ps = periodosCriticos(),
     padrao = TRAFFIC.map(([n, de, ate, m]) => `${n} ${de}–${ate}: ${m}`).join(' · ');
   el.innerHTML =
-    `<label>Períodos críticos · ${escape(SECTORS[state.selectedSector])}</label><div class="func-grid per-grid">${ps
+    `<div class="func-grid per-grid">${ps
       .map(
         ([nome, de, ate, min], i) =>
           `<span class="fr">${nome}</span><label class="fc">Início<input type="time" data-per="${i}" data-per-f="de" value="${de}" aria-label="${nome}: início" /></label><label class="fc">Fim<input type="time" data-per="${i}" data-per-f="ate" value="${ate}" aria-label="${nome}: fim" /></label><label class="fc">Mínimo<input type="number" min="0" max="50" inputmode="numeric" data-per="${i}" data-per-f="min" value="${min}" aria-label="${nome}: mínimo de operadoras" /></label>`,
@@ -455,6 +532,7 @@ document.addEventListener('click', (e) => {
     const tg = document.getElementById('toggleSettings');
     if (tg && tg.getAttribute('aria-expanded') === 'false') tg.click();
     activateTab('rules');
+    abreRegra('periodos', true);
     const el = document.getElementById('periodosPanel');
     if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   }

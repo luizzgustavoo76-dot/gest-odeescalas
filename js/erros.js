@@ -815,13 +815,21 @@ function renderCompliance() {
         : 'EC 141/2026 na fase final: limite de 40h semanais e 2 dias de descanso.';
   const sorted = [...list].sort((a, b) => order[a.level] - order[b.level]),
     errors = list.filter((x) => x.level === 'erro').length;
-  const items = sorted.length
-    ? sorted
+  const abertos = [...document.querySelectorAll('#compliancePanel .findings details[open]')].map((d) => d.dataset.nivel),
+    dobra = (nivel, rot, html) => (html ? `<details class="erros-dobra ${nivel}" data-nivel="${nivel}"${abertos.includes(nivel) ? ' open' : ''}><summary>${rot}</summary>${html}</details>` : ''),
+    conta = (n, um, varios) => n + ' ' + (n === 1 ? um : varios),
+    cartoes = (l) =>
+      l
         .map(
           (x) =>
             `<article class="finding ${x.level === 'atenção' ? 'atencao' : x.level}"><span class="finding-level">${label[x.level]}</span><p>${escape(x.text)}</p>${fixBtn(x.fix && { k: x.fix, wi: x.weeks[0] }, x.text)}</article>`,
         )
-        .join('')
+        .join('');
+  const deNivel = (n) => sorted.filter((x) => x.level === n);
+  const items = sorted.length
+    ? dobra('erro', conta(errors, 'erro de lei', 'erros de lei'), cartoes(deNivel('erro'))) +
+      dobra('atencao', conta(deNivel('atenção').length, 'ponto de atenção', 'pontos de atenção'), cartoes(deNivel('atenção'))) +
+      dobra('info', conta(deNivel('info').length, 'informação', 'informações') + ' sobre feriados e CCT', cartoes(deNivel('info')))
     : '<p class="empty-alert">Nenhuma pendência encontrada nas quatro semanas deste setor.</p>';
   document.getElementById('compliancePanel').innerHTML =
     `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') + ' de lei' : 'Sem erros de lei'}</span></div>

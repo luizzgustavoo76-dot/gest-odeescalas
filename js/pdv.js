@@ -26,7 +26,13 @@ function pdvPlanPanel() {
       return `<div class="pdv-shift"><b>${escape(sh.name)} · ${horarioTurno(sh)}</b><small class="${warn ? 'post-warn' : ''}">${n} operadora${n === 1 ? '' : 's'} neste horário · ${sel.length ? sel.length + ' de ' + n + ' PDV' + (n === 1 ? '' : 's') + ' marcado' + (sel.length === 1 ? '' : 's') : 'pode marcar até ' + n + ' PDV' + (n === 1 ? '' : 's') + ' (ou deixe automático)'}${warn ? ' (faltam PDVs marcados: o restante usa outros números livres ou faz troca)' : ''}</small><div class="pdv-chips">${chips}</div></div>`;
     })
     .join('');
-  return `<div class="pdv-plan"><label>PDVs de cada turno (Operadora Caixa)</label><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). <b>Vale só para a semana aberta</b> (cada semana pode ter os seus PDVs, se faltar gente numa delas); use o botão abaixo para levar para as próximas semanas. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}${trav ? '<p class="helper">Semana travada: os PDVs não mudam.</p>' : `<div class="pdv-plan-btns"><button class="button outline" id="applyPdvPlan" type="button">Só nesta semana</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button class="button secondary" id="applyPdvPlanSeg" type="button">↪ Nesta e nas próximas</button>' : ''}</div>`}<button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
+  return `<div class="pdv-plan"><p class="helper">Marque quais PDVs cada turno usa, no máximo um por operadora do horário (4 operadoras cedo = até 4 PDVs); sem marcação, o sistema escolhe automático (1º turno nos números mais baixos). <b>Vale só para a semana aberta</b> (cada semana pode ter os seus PDVs, se faltar gente numa delas); use os botões de “Levar para outras semanas” para levar para as próximas semanas. O mesmo PDV pode ser marcado em mais de um turno: quando não há PDV livre, a operadora do turno seguinte assume o PDV de quem sai antes (troca de operadora). Quem passar da quantidade marcada usa outro PDV livre.</p>${rows}${pdvSwaps()}${trav ? '<p class="helper fica">Semana travada: os PDVs não mudam.</p>' : ''}<button class="link-btn" id="clearPdvPlan" type="button">Limpar escolha (automático)</button></div>`;
+}
+/* botões que aplicam os PDVs de cada turno: ficam em "Levar para outras semanas" (renderRegras) */
+function copiaPdvBtns() {
+  const w = week();
+  if (!hasPdv() || w.travada || w.realizada) return '';
+  return `<div class="rep-par" role="group" aria-label="Aplicar os PDVs de cada turno"><span class="rep-rot">PDVs de cada turno:</span><button class="button outline" id="applyPdvPlan" type="button">Só nesta semana</button>${state.selectedWeek < sector().weeks.length - 1 ? '<button class="button outline" id="applyPdvPlanSeg" type="button">↪ Nesta e nas próximas</button>' : ''}</div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
@@ -55,7 +61,7 @@ document.addEventListener('change', (e) => {
   render();
 });
 document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('#applyPdvPlan,#applyPdvPlanSeg,#clearPdvPlan,#applyPdvActive');
+  const b = e.target.closest && e.target.closest('#applyPdvPlan,#applyPdvPlanSeg,#clearPdvPlan');
   if (!b) return;
   const w0 = week();
   if (b.id === 'clearPdvPlan') {
@@ -143,19 +149,6 @@ function activePdvs(w) {
     sel = [];
   return sel.length ? all.filter((n) => sel.includes(n)) : all;
 }
-function pdvActivePanel() {
-  return ''; /* removido: só os PDVs de domingo são escolhidos na aba Regras */
-  if (!hasPdv()) return '';
-  const w = week(),
-    act = activePdvs(w),
-    chips = Array.from({ length: w.pdvCount }, (_, k) => k + 1)
-      .map(
-        (p) =>
-          `<label class="pdv-chip"><input type="checkbox" data-pdvactive value="${p}" ${act.includes(p) ? 'checked' : ''} /><span>${pdvN(p)}</span></label>`,
-      )
-      .join('');
-  return `<div class="setting-block pdv-plan"><label>PDVs em funcionamento (Frente de Caixa)</label><p class="helper">Marque quais PDVs vão funcionar. Só eles recebem operadoras (hoje: ${act.length} de ${w.pdvCount}). Sem nenhum marcado, todos funcionam. Depois de mudar, clique em aplicar para redistribuir nas 4 semanas.</p><div class="pdv-chips">${chips}</div><button class="button outline full" id="applyPdvActive" type="button">Aplicar PDVs nas 4 semanas</button></div>`;
-}
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (!t.matches || !t.matches('[data-pdvactive]')) return;
@@ -228,10 +221,10 @@ function pdvSundayPanel() {
         `<label class="pdv-chip"><input type="checkbox" data-pdvsunday value="${p}" ${sel.includes(p) ? 'checked' : ''} ${!sel.includes(p) && sel.length >= n ? 'disabled' : ''} /><span>${pdvN(p)}</span></label>`,
     )
     .join('');
-  return `<div class="pdv-dom"><div class="pdv-dom-head"><label>PDVs no domingo <small>${(() => {
+  return `<div class="pdv-dom"><div class="pdv-dom-head"><small>${(() => {
     const sd = w.sunday || {};
     return sd.start ? 'entrada ' + sd.start + (sd.mode === 'dia' && sd.lunchStart ? ' · almoço ' + sd.lunchStart : '') + ' · saída ' + (sd.end || fechaDom()) : '';
-  })()}</small></label><span class="pdv-dom-badge${n && sel.length === n ? ' ok' : ''}">${n} operadora${n === 1 ? '' : 's'} de caixa no domingo · ${sel.length} de ${n} PDV${n === 1 ? '' : 's'} marcado${sel.length === 1 ? '' : 's'}</span></div><div class="pdv-chips">${chips}</div><p class="helper">Marque quais PDVs abrem no domingo (até ${n}); cada operadora escalada assume um deles, na ordem da numeração. Sem marcar, cada uma usa o PDV da semana.</p>${sel.length ? '<button class="link-btn" id="clearPdvSunday" type="button">Limpar escolha (automático)</button>' : ''}</div>`;
+  })()}</small><span class="pdv-dom-badge${n && sel.length === n ? ' ok' : ''}">${n} operadora${n === 1 ? '' : 's'} de caixa no domingo · ${sel.length} de ${n} PDV${n === 1 ? '' : 's'} marcado${sel.length === 1 ? '' : 's'}</span></div><div class="pdv-chips">${chips}</div><p class="helper">Marque quais PDVs abrem no domingo (até ${n}); cada operadora escalada assume um deles, na ordem da numeração. Sem marcar, cada uma usa o PDV da semana.</p>${sel.length ? '<button class="link-btn" id="clearPdvSunday" type="button">Limpar escolha (automático)</button>' : ''}</div>`;
 }
 document.addEventListener('change', (e) => {
   const t = e.target;

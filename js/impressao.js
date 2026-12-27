@@ -135,8 +135,10 @@ async function printFile() {
     render();
   }
   if (issues().length) {
+    const n = issues().length;
     renderWarning();
-    document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mostraErrosSemana();
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
   const html = await buildPrintHtml(true),
@@ -164,8 +166,10 @@ async function printNow() {
     render();
   }
   if (issues().length) {
+    const n = issues().length;
     renderWarning();
-    document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mostraErrosSemana();
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
   const html = await buildPrintHtml(false),
@@ -287,7 +291,7 @@ async function printFile4() {
     state.selectedWeek = ruim;
     render();
     renderWarning();
-    document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mostraErrosSemana();
     toast('A Semana ' + (ruim + 1) + ' tem erro. Corrija antes de baixar as 4 semanas.');
     return;
   }
@@ -408,7 +412,7 @@ document.addEventListener('click', (e) => {
   /* mesmo bloqueio da impressão: com erro (ex.: mais de 6 dias seguidos) a escala não sai */
   if (issues().length) {
     renderWarning();
-    document.getElementById('scheduleWarning').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mostraErrosSemana();
     toast('Erro: corrija os erros da semana antes de enviar a escala.');
     return;
   }

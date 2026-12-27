@@ -11,7 +11,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;window.defineCidade('campo-mour
 // liberado para todos: ligado por padrão, mas feriado em horário normal segue a escala da semana
 T('ligado por padrão em toda conta',await A.evaluate(()=>betaFeriado()));
 T('feriado em horário normal: segue a escala da semana, sem escalar feriado',await A.evaluate(()=>!closedDay('sábado',1)&&!document.querySelector('#feriadoEscala:not([hidden])')));
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 T('sem opção de teste: liberado direto para todos',!(await A.$('#betaFeriado')));
 await A.evaluate(()=>{state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'07:00',fecha:'19:30'}};render()});await A.waitForTimeout(300);
 T('o dia do feriado sai da escala da semana',await A.evaluate(()=>closedDay('sábado',1)));

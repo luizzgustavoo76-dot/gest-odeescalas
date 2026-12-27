@@ -114,8 +114,7 @@ function prefGerarPanel() {
   const fs = folgasSeparadas(),
     ac = autoCorrigir(),
     di = domingosIguais();
-  return `<label>Preferências do Gerar</label>
-  <label class="check-row"><input type="checkbox" id="prefFolgasSep" ${fs ? 'checked' : ''} /> <b>Folgas não seguidas</b></label><p class="helper">Ao sortear (Gerar, Sugerir folgas, Corrigir), o app tenta não colocar as folgas da pessoa uma do lado da outra (ex.: segunda e terça, ou sábado e o domingo seguinte). Folga fixa, cobertura dos postos e quem não folga junto vêm antes; se não houver outro jeito, ele junta, sem dar erro. Você pode juntar à mão quando quiser.</p>
+  return `<label class="check-row"><input type="checkbox" id="prefFolgasSep" ${fs ? 'checked' : ''} /> <b>Folgas não seguidas</b></label><p class="helper">Ao sortear (Gerar, Sugerir folgas, Corrigir), o app tenta não colocar as folgas da pessoa uma do lado da outra (ex.: segunda e terça, ou sábado e o domingo seguinte). Folga fixa, cobertura dos postos e quem não folga junto vêm antes; se não houver outro jeito, ele junta, sem dar erro. Você pode juntar à mão quando quiser.</p>
   <label class="check-row"><input type="checkbox" id="prefAutoCorrigir" ${ac ? 'checked' : ''} /> <b>Corrigir sozinho ao Gerar</b></label><p class="helper">${ac ? 'Ligado: no fim do Gerar e do ciclo novo o app faz o "Corrigir todos" sozinho e avisa só o que não teve jeito.' : 'Desligado: o Gerar monta a escala e só avisa o que ficou fora da regra; você corrige um por um (ou "Corrigir todos") na caixinha de erros.'} Os domingos da CCT e os dias seguidos continuam sendo acertados na montagem.</p>
   <label class="check-row"><input type="checkbox" id="prefDomIguais" ${di ? 'checked' : ''} /> <b>Domingos divididos por igual</b></label><p class="helper">Ao escolher quem trabalha no domingo (Gerar e ciclo novo), entra primeiro quem trabalhou menos domingos, somando os ciclos guardados deste setor. Se alguém ficou com 2 ou mais domingos a mais que uma colega do mesmo posto, o app troca, sempre sem domingo seguido e sem passar de 2 no mês.</p>
   <p class="helper">Vale para este setor. Nada muda na escala já montada: só no próximo Gerar.</p>`;
@@ -884,20 +883,19 @@ function suggestSundays() {
 
 /* ===== mínimo de colaboradoras por domingo (aba Regras) ===== */
 /* controle do mínimo no domingo de um posto (usado no cartão do posto, na aba Regras) */
+function situacaoMinimo(k) {
+  const mn = sundayPostMin(k),
+    n = sundayWorkers().filter((e) => e.station === k).length,
+    tem = week().employees.filter((e) => e.station === k).length;
+  return { mn, n, tem, pouco: mn > 0 && tem < 2 * mn };
+}
 function postoMinimo(k) {
-  const sw = sundayWorkers(),
-    mn = sundayPostMin(k),
-    n = sw.filter((e) => e.station === k).length,
-    tem = week().employees.filter((e) => e.station === k).length,
-    pouco = mn > 0 && tem < 2 * mn;
+  const { mn, n, tem, pouco } = situacaoMinimo(k);
   return `<div class="number-row"><button class="stepper" data-spm="${k}" data-d="-1" type="button" aria-label="Diminuir mínimo de ${escape(POST_NAMES[k])}">−</button><input type="number" min="0" max="50" data-spm-in="${k}" value="${mn}" aria-label="Mínimo de ${escape(POST_NAMES[k])} no domingo" /><button class="stepper" data-spm="${k}" data-d="1" type="button" aria-label="Aumentar mínimo de ${escape(POST_NAMES[k])}">+</button></div><small class="${n < mn ? 'post-warn' : 'posto-hoje'}">hoje ${n} no domingo</small>${pouco ? `<small class="post-warn" data-pouco="${k}">Equipe pequena: para alternar os domingos este posto precisa de ${2 * mn} pessoas (tem ${tem}). Aumente a equipe ou baixe o mínimo para ${Math.floor(tem / 2)}.</small>` : ''}`;
 }
 function sundayMinResumo() {
   const custom = !!(sector().sundayPostMin && Object.keys(sector().sundayPostMin).length);
-  return `<p class="helper">Total mínimo no domingo: <b>${sundayMin()}</b> (este domingo tem ${sundayWorkers().length}). O painel de conformidade avisa quando um posto fica abaixo e a sugestão de domingos tenta cumprir cada posto.</p>${custom ? '<button class="link-btn" id="spmReset" type="button">Voltar ao padrão do setor</button>' : ''}`;
-}
-function sundayMinPanel() {
-  return ''; /* agora faz parte do cartão de cada posto (renderRegras) */
+  return `<p class="helper fica">Total mínimo no domingo: <b>${sundayMin()}</b> (este domingo tem ${sundayWorkers().length}).</p><p class="helper">O painel de conformidade avisa quando um posto fica abaixo e a sugestão de domingos tenta cumprir cada posto.</p>${custom ? '<button class="link-btn" id="spmReset" type="button">Voltar ao padrão do setor</button>' : ''}`;
 }
 function setSundayPostMin(k, v) {
   /* build 260: muda só a semana aberta (na 1ª mudança a semana guarda os mínimos de todos os postos) */
@@ -941,7 +939,7 @@ function addBars() {
           .join('')}</select></label>`
       : '';
     const keep = document.getElementById('addEmpName') ? document.getElementById('addEmpName').value : '';
-    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>Entra nas 4 semanas, com folgas, turno${hasPdv() ? ' e PDV' : ''} recalculados.</small>`;
+    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>${state.selectedWeek > 0 ? 'Entra da Semana ' + (state.selectedWeek + 1) + ' em diante' : 'Entra nas 4 semanas'}. As folgas das outras só mudam se você pedir.</small>`;
   }
   const sd = document.getElementById('sundaySchedule');
   if (sd && sd.querySelector('#addSunBar')) infoAddSun(false);

@@ -20,7 +20,7 @@ await A.evaluate(()=>{sector().weeks[1].employees[0].offDays=['segunda','sábado
 const so5x2=await erroSeq();
 T('todo 5x2: 15 a 20 (6 dias) dá erro com limite 5',/^erro: Maria Luísa: 6 dias seguidos/.test(so5x2)&&/no máximo 5/.test(so5x2),so5x2);
 await A.evaluate(()=>document.querySelector('.tab[data-tab=rules]').click());await A.waitForTimeout(200);
-T('o quadro "Dias seguidos de trabalho" fica na aba Regras',await A.evaluate(()=>/Dias seguidos de trabalho/.test(document.getElementById('seguidosPanel').innerText)));
+T('o quadro "Dias seguidos de trabalho" fica na aba Regras',await A.evaluate(()=>/Dias seguidos de trabalho/.test(document.getElementById('seguidosPanel').closest('[data-panel=rules] .regra').textContent)));
 /* build 297: semana que vinha em 6x1 vira 5x2 e segue o mesmo limite das outras */
 await A.evaluate(()=>{sector().weeks[3].model='6x1';normalize();render()});
 T('semana vinda do 6x1 vira 5x2 com o limite da aba Regras',await A.evaluate(()=>sector().weeks[3].model==='5x2'&&maxSeguidos(1)===5&&maxSeguidos(3)===5));
