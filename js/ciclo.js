@@ -18,7 +18,7 @@ function ciclosPanel() {
   const cs = sector().ciclos || [];
   return `<div class="setting-block ciclos-block"><label>Ciclo de 4 semanas</label><p class="helper">Ciclo atual: <b>${cicloTxt(state.baseMonday)}</b>. Ao chegar na Semana 4, avance para o próximo ciclo: equipe, turnos, postos e rodízio continuam, os domingos seguem a sequência (quem trabalhou no último domingo folga no primeiro do novo ciclo) e o ciclo atual fica guardado. Vale para todos os setores.</p>
   <button class="button secondary full" id="cicloAvancar" type="button">Avançar para o próximo ciclo (${cicloTxt(addDias(state.baseMonday, 28))})</button>
-  ${cs.length ? `<p class="helper"><b>Ciclos anteriores</b> (${SECTORS[state.selectedSector]})</p><ul class="ciclos-lista">${cs.map((c) => `<li><span>${cicloTxt(c.inicio)}</span><button type="button" class="button outline" data-ciclo="${c.inicio}">Voltar a este ciclo</button></li>`).join('')}</ul>` : '<p class="helper">Nenhum ciclo anterior guardado ainda.</p>'}</div>`;
+  ${cs.length ? `<p class="helper"><b>Ciclos anteriores</b> (${SECTORS[state.selectedSector]})</p><ul class="ciclos-lista">${cs.map((c) => `<li><span>${cicloTxt(c.inicio)}</span><button type="button" class="button outline" data-ciclo="${c.inicio}">Voltar a este ciclo</button></li>`).join('')}</ul>` : '<p class="helper">Nenhum ciclo anterior guardado ainda.</p>'}${alterarDataBox()}</div>`;
 }
 function avancaDomingos(velhas, novas, reais = velhas) {
   /* continua a sequência: quem trabalhou no último domingo do ciclo anterior não trabalha no primeiro do novo; mantém a quantidade de cada semana */
@@ -88,7 +88,7 @@ async function cicloVai(dir) {
      (ao avançar de novo ele era guardado com a data errada e o ciclo era refeito, perdendo o cadeado). Agora não deixa. */
   const temPlano = Object.values(state.sectors).some((x) => x && ((x.planos && x.planos[alvo]) || (x.realizado && Object.keys(x.realizado).length)));
   if (dir < 0 && !temPlano) {
-    toast('Não existe ciclo anterior a ' + cicloTxt(state.baseMonday) + ' guardado.' + (podeAlterarData() ? ' Para mudar a data de início do ciclo, use "Alterar a data".' : ' Se a data de início precisar mudar, fale com o administrador.'));
+    toast('Não existe ciclo anterior a ' + cicloTxt(state.baseMonday) + ' guardado.' + (podeAlterarData() ? ' Para mudar a data de início do ciclo, use "Alterar a data" na aba Gerar.' : ' Se a data de início precisar mudar, fale com o administrador.'));
     return;
   }
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
@@ -98,10 +98,10 @@ async function cicloVai(dir) {
 }
 /* turnos das semanas abertas do setor girando a partir da última semana do ciclo anterior (âncora), conforme o modelo do rodízio.
    Usado ao avançar o ciclo e no botão "Continuar os turnos do ciclo anterior". Devolve false se não deu para aplicar. */
-function giraDoCiclo(ancora) {
+function giraDoCiclo(ancora, quieto = false) {
   const sec = sector(),
     comPostos = hasPosts() && (state.gen || {}).posts !== false && postKeys().some((k) => postShiftsCustom(k) || postCfg()[k].cedo + postCfg()[k].tarde > 0);
-  if (comPostos) return applyPostPlan(true, { semana: ancora }) !== false;
+  if (comPostos) return applyPostPlan(true, { semana: ancora, quieto }) !== false;
   const per = RODIZIO[sec.rodizio] || 1;
   sec.weeks.forEach((w, wi) => {
     if (w.realizada || w.travada) return;
@@ -162,10 +162,11 @@ function ultimaSemanaAlinhada(ultima) {
 }
 /* calcula sem gravar: devolve as 4 semanas novas, quem falta neste ciclo e quais semanas não mudam (ou null se não deu).
    incluir = põe junto quem estava na última semana do ciclo anterior e falta aqui (só se o gerente marcar na janela) */
-function calculaContinuacao(incluir = false) {
+function calculaContinuacao(incluir = false, quieto = false) {
   const ant = cicloAnteriorGuardado();
   if (!ant) return null;
   const sec = sector(),
+    originais = sec.weeks,
     antes = clone(sec.weeks),
     anc = ultimaSemanaAlinhada(ant.ultima),
     fechadas = sec.weeks.map((w, wi) => semanaFechada(w, wi)),
@@ -177,6 +178,8 @@ function calculaContinuacao(incluir = false) {
     menor = Math.min(...antes.filter((w, wi) => !fechadas[wi]).map((w) => w.employees.length)),
     faltam = anc.employees.map((e, i) => i).filter((i) => i >= menor && !anc.employees[i].ausente && !saiu(i) && !aqui.has(chaveNome(anc.employees[i].name)));
   let novas = null;
+  /* a conta é feita numa cópia; as semanas da escala voltam a ser as mesmas (a tela pode estar no meio do desenho) */
+  sec.weeks = clone(originais);
   try {
     sec.weeks.forEach((w, wi) => {
       if (fechadas[wi]) return;
@@ -206,7 +209,7 @@ function calculaContinuacao(incluir = false) {
         if (t && ops.length) e.shift = ops.sort((x, y) => Math.abs(mins(w.shifts[x].start) - mins(t.start)) - Math.abs(mins(w.shifts[y].start) - mins(t.start)))[0];
       });
     });
-    if (giraDoCiclo(anc)) {
+    if (giraDoCiclo(anc, quieto)) {
       sec.weeks.forEach((w, wi) => {
         if (fechadas[wi]) return;
         if (hasPdv() && (state.gen || {}).pdv !== false) assignPdvs(w, wi, true);
@@ -214,7 +217,7 @@ function calculaContinuacao(incluir = false) {
       novas = sec.weeks.map((w, wi) => (fechadas[wi] ? antes[wi] : w));
     }
   } finally {
-    sec.weeks = antes;
+    sec.weeks = originais;
   }
   return novas && { ant, antes, novas, fechadas, entraram: [...entraram], faltam: faltam.filter((i, n) => i === menor + n).map((i) => ({ i, name: anc.employees[i].name })) };
 }
@@ -225,10 +228,34 @@ const turnosTxt = (w) => {
     .filter((p) => w.employees.some((e) => e.station === p))
     .map((p) => [POST_NAMES[p] || p, hora(w.shifts.filter((s) => s.posto === p))]);
 };
+/* build 331: os botões que puxam do ciclo anterior só aparecem quando têm o que mudar.
+   Turnos e rodízio: compara a escala de agora com o que o botão faria (horários dos postos em uso e turno de cada pessoa, nas semanas abertas).
+   A conta fica guardada e só é refeita quando a escala, o cadastro, as regras ou o ciclo anterior mudam. */
+let contCache = { chave: '', muda: false };
+function continuacaoMudaAlgo(ant) {
+  const sec = sector();
+  if (semanaFechada(sec.weeks[0], 0)) return false;
+  const { ciclos, planos, ponto, realizado, confDia, ...leve } = sec,
+    chave = JSON.stringify([state.selectedSector, state.baseMonday, iso(new Date()), leve, ant.ultima, roster(), state.settings, state.gen]);
+  if (contCache.chave === chave) return contCache.muda;
+  const c = calculaContinuacao(false, true);
+  let muda = true;
+  if (c) {
+    const hora = (s) => (s ? [s.start, s.lunchStart, s.lunchEnd, s.end].join('/') : ''),
+      foto = (w, wi) => {
+        const fora = sec.weeks[wi].employees.map((e) => foraSemana(e, wi)),
+          postos = new Set(w.employees.filter((e, i) => !fora[i]).map((e) => e.station));
+        return JSON.stringify([w.shifts.filter((s) => !s.posto || postos.has(s.posto)).map((s) => (s.posto || '') + hora(s)).sort(), w.employees.map((e, i) => (fora[i] ? '' : hora(w.shifts[e.shift])))]);
+      };
+    muda = c.novas.some((w, wi) => !c.fechadas[wi] && foto(w, wi) !== foto(c.antes[wi], wi));
+  }
+  contCache = { chave, muda };
+  return muda;
+}
 function continuaTurnosBtn() {
   if (state.selectedWeek !== 0) return '';
   const ant = cicloAnteriorGuardado();
-  if (!ant) return '';
+  if (!ant || !continuacaoMudaAlgo(ant)) return '';
   return `<div class="rep-par cont-ciclo"><span class="rep-rot">Ciclo anterior (${cicloTxt(ant.inicio)}):</span><button type="button" class="button secondary" id="continuaTurnos" title="Traz os horários da última semana do ciclo anterior e continua o rodízio nas 4 semanas. Mostra tudo antes de aplicar.">⟲ Continuar os turnos do ciclo anterior</button></div>`;
 }
 async function continuaTurnosDoCiclo() {
@@ -313,12 +340,11 @@ async function continuaTurnosDoCiclo() {
 function copiaRegrasBtn() {
   if (state.selectedWeek !== 0) return '';
   const ant = cicloAnteriorGuardado();
-  if (!ant || !postKeys().length) return '';
+  if (!ant || !postKeys().length || !regrasDoCicloAnterior(ant).mudas.length) return '';
   return `<div class="rep-par cont-ciclo"><span class="rep-rot">Ciclo anterior (${cicloTxt(ant.inicio)}):</span><button type="button" class="button secondary" id="copiaRegrasCiclo" title="Traz as regras dos postos da última semana do ciclo anterior para as 4 semanas. Mostra tudo antes de aplicar.">⟲ Copiar as regras do ciclo anterior</button></div>`;
 }
-async function copiaRegrasDoCiclo() {
-  const ant = cicloAnteriorGuardado();
-  if (!ant) return;
+/* o que mudaria nas regras dos postos das semanas abertas (build 331: também decide se o botão aparece) */
+function regrasDoCicloAnterior(ant) {
   const src = ant.ultima,
     abertas = sector().weeks.map((w, wi) => wi).filter((wi) => !semanaFechada(sector().weeks[wi], wi)),
     fechadas = sector().weeks.map((w, wi) => wi).filter((wi) => !abertas.includes(wi)),
@@ -329,7 +355,6 @@ async function copiaRegrasDoCiclo() {
       ['evitar folga em', (k, w) => dias(diasEvitar(k, w))],
     ],
     mudas = [];
-  if (!abertas.length) return toast('Todas as semanas deste ciclo estão travadas 🔒 ou já aconteceram: nada foi alterado.');
   postKeys().forEach((k) =>
     campos.forEach(([nome, le]) => {
       const novo = le(k, src),
@@ -337,6 +362,13 @@ async function copiaRegrasDoCiclo() {
       if (dif.length) mudas.push('• ' + (POST_NAMES[k] || k) + ', ' + nome + ': ' + novo + ' (era ' + [...new Set(dif.map((wi) => le(k, sector().weeks[wi])))].join(' / ') + ')');
     }),
   );
+  return { src, abertas, fechadas, mudas };
+}
+async function copiaRegrasDoCiclo() {
+  const ant = cicloAnteriorGuardado();
+  if (!ant) return;
+  const { src, abertas, fechadas, mudas } = regrasDoCicloAnterior(ant);
+  if (!abertas.length) return toast('Todas as semanas deste ciclo estão travadas 🔒 ou já aconteceram: nada foi alterado.');
   if (!mudas.length) return toast('As regras dos postos já estão iguais às do ciclo anterior.', true);
   const ok = await askConfirm(
     'Tem certeza? Copiar as regras dos postos do ciclo ' + cicloTxt(ant.inicio) + ' para as 4 semanas deste ciclo, em ' + SECTORS[state.selectedSector] + '?\n\n' + mudas.join('\n') +
@@ -705,16 +737,85 @@ function migraSemanaDomingo() {
 function podeAlterarData() {
   return typeof window.souAdmin !== 'function' || !!window.souAdmin();
 }
-/* "Alterar a data": a janelinha fecha ao escolher a data ou ao clicar fora */
-document.addEventListener('click', (ev) => {
-  const d = document.querySelector('.ciclo-avancado[open]');
-  if (d && !d.contains(ev.target)) d.open = false;
-});
-document.addEventListener('change', (ev) => {
-  if (ev.target && ev.target.id === 'weekStart') {
-    const d = ev.target.closest('.ciclo-avancado');
-    if (d) d.open = false;
+/* build 332: "Alterar a data" saiu do topo e fica na aba Gerar, no bloco do ciclo, só para o administrador
+   (ele usa "Ver como" para mudar na conta de um gerente) */
+const alterarDataBox = () =>
+  `<details class="ciclo-avancado" ${podeAlterarData() ? '' : 'hidden'}><summary>Alterar a data</summary><label for="weekStart">Domingo de referência (início da semana)</label><input id="weekStart" type="date" value="${monday(state.baseMonday)}" /><small>A semana vai de domingo a sábado; a data é sempre ajustada para o domingo.</small></details>`;
+
+/* ===== build 332: "Fechar ciclo" (topo, ao lado das datas) =====
+   Põe o cadeado nas 4 semanas de todos os setores de uma vez. Não muda turno, folga, domingo nem PDV.
+   A semana que o fechamento travou leva a marca travada.ciclo: reabrir solta só essas, e a que o gerente já tinha travado continua travada. */
+const setoresDoCiclo = () => (window.SETOR_TRAVADO ? [window.SETOR_TRAVADO] : Object.keys(SECTORS));
+const semanasDoCiclo = () => setoresDoCiclo().flatMap((k) => ((state.sectors[k] || {}).weeks || []).map((w, wi) => ({ k, w, wi })));
+function cicloFechado() {
+  return setoresDoCiclo().every((k) => {
+    const ws = (state.sectors[k] || {}).weeks || [];
+    return ws.length > 0 && ws.every((w) => w.travada);
+  });
+}
+function mostraFecharCiclo() {
+  const b = document.getElementById('fecharCicloBtn');
+  if (!b) return;
+  const f = cicloFechado(),
+    txt = f ? 'Ciclo fechado' : 'Fechar ciclo';
+  b.classList.toggle('on', f);
+  b.innerHTML = `<span aria-hidden="true">${f ? '🔒' : '🔓'}</span><span class="tx-ciclo"> ${txt}</span>`;
+  b.setAttribute('aria-label', f ? 'Ciclo fechado. Reabrir' : txt);
+  b.title = f ? 'As 4 semanas estão travadas em todos os setores. Toque para reabrir.' : 'Trava as 4 semanas de todos os setores de uma vez. Não muda nada na escala.';
+}
+function fechaCiclo() {
+  const sel = state.selectedSector;
+  try {
+    setoresDoCiclo().forEach((k) => {
+      state.selectedSector = k;
+      /* deixa o setor como ele aparece ao ser aberto, para o cadeado guardar exatamente o que o gerente vê */
+      normalize();
+      restauraTravadas();
+      sector().weeks.forEach((w, wi) => {
+        if (w.travada) return;
+        if (w.realizada && !semanaReal(wi) && window.afdRealizado) window.afdRealizado.restauraPlano(w);
+        w.travada = { em: new Date().toISOString(), foto: fotoSemana(w), ciclo: true };
+      });
+    });
+  } finally {
+    state.selectedSector = sel;
   }
+}
+async function alternaCiclo() {
+  const base = state.baseMonday,
+    um = setoresDoCiclo().length === 1,
+    onde = um ? 'de ' + SECTORS[setoresDoCiclo()[0]] : 'de todos os setores',
+    mudou = () => state.baseMonday !== base && (toast('O ciclo da tela mudou enquanto a pergunta estava aberta. Nada foi alterado.'), true);
+  if (cicloFechado()) {
+    const minhas = semanasDoCiclo().filter((x) => !x.w.travada.ciclo),
+      ficam = minhas.length < semanasDoCiclo().length ? minhas : [];
+    const r = await askEscolha(
+      'Tem certeza? Reabrir o ciclo ' + cicloTxt(base) + '?\n\nAs semanas ' + onde + ' voltam a poder ser mudadas. A escala fica como está.' +
+        (ficam.length ? '\n\nContinuam travadas, porque já estavam antes de fechar: ' + ficam.map((x) => SECTORS[x.k] + ' semana ' + (x.wi + 1)).join(', ') + '.' : '') +
+        '\n\nPara mudar só uma semana, use o cadeado dela.',
+      [['manter', 'Manter fechado'], ['reabrir', 'Reabrir ciclo']],
+    );
+    if (r !== 'reabrir' || mudou()) return;
+    const todas = semanasDoCiclo(),
+      doCiclo = todas.filter((x) => x.w.travada && x.w.travada.ciclo);
+    (doCiclo.length ? doCiclo : todas).forEach((x) => delete x.w.travada);
+    render();
+    toast('Ciclo ' + cicloTxt(base) + ' reaberto. A escala não mudou.', true);
+    return;
+  }
+  const hoje = iso(new Date()),
+    faltam = [0, 1, 2, 3].filter((wi) => iso(date('sábado', wi)) >= hoje).map((wi) => wi + 1);
+  const ok = await askConfirm(
+    'Tem certeza? Fechar o ciclo ' + cicloTxt(base) + '?\n\nTrava as 4 semanas ' + onde + '. Nada muda na escala, e a conferência do ponto continua funcionando.' +
+      (faltam.length ? '\n\nAtenção: ' + (faltam.length === 1 ? 'a Semana ' + faltam[0] + ' ainda não terminou' : 'as Semanas ' + faltam.join(', ') + ' ainda não terminaram') + '. Se precisar trocar alguma folga, é só reabrir.' : ''),
+  );
+  if (!ok || mudou()) return;
+  fechaCiclo();
+  render();
+  toast('Ciclo ' + cicloTxt(base) + ' fechado 🔒: as 4 semanas ' + onde + ' estão travadas. A escala não mudou.', true);
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest && ev.target.closest('#fecharCicloBtn')) alternaCiclo();
 });
 /* build 326: "Puxar quem falta" (aba Equipe, Semana 1). Mostra quem estava em alguma semana dos ciclos guardados deste setor
    e não está em nenhum setor no ciclo aberto (build 327: sem os nomes do relógio). Ninguém entra sozinho:
@@ -761,7 +862,12 @@ function quemFaltaNoCiclo() {
     .sort((x, y) => (y.quando > x.quando ? 1 : y.quando < x.quando ? -1 : x.nome.localeCompare(y.nome, 'pt-BR')));
 }
 function puxaQuemFaltaBtn() {
-  if (state.selectedWeek !== 0) return '';
+  if (state.selectedWeek !== 0 || !sector().weeks.some((w, wi) => !semanaFechada(w, wi))) return '';
+  /* build 331: ninguém faltando, o botão some; se só restaram ignorados, fica um link para voltar a mostrar */
+  if (!quemFaltaNoCiclo().length) {
+    const n = (sector().puxaIgnora || []).length;
+    return n ? `<p class="helper"><button type="button" class="link-btn" id="puxaQuemFalta">Ver ignorados do ciclo anterior (${n})</button></p>` : '';
+  }
   return `<div class="rep-par cont-ciclo"><span class="rep-rot">Cadastro do ciclo anterior:</span><button type="button" class="button secondary" id="puxaQuemFalta" title="Mostra quem estava nas escalas anteriores deste setor e não está na escala agora. Só entra quem você marcar.">⟲ Puxar quem falta</button></div>`;
 }
 async function puxaQuemFalta() {
@@ -826,7 +932,10 @@ async function puxaQuemFalta() {
     document.body.appendChild(ov);
   });
   if (marcados === 'reabrir') return puxaQuemFalta();
-  if (!marcados || !marcados.length) return toast('Ninguém foi incluído.', true);
+  if (!marcados || !marcados.length) {
+    if ((sector().puxaIgnora || []).length !== nIgn) render(); /* ignorou alguém: o botão pode ter que sumir */
+    return toast('Ninguém foi incluído.', true);
+  }
   const volta = state.selectedWeek;
   state.selectedWeek = abertas[0];
   const undo0 = { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) };
@@ -842,7 +951,6 @@ async function puxaQuemFalta() {
 }
 /* build 326: na aba Rodízio, o mesmo "continuar do ciclo anterior" da aba Turnos (traz horários e o rodízio da última semana) */
 function continuaRodizioBtn() {
-  if (state.selectedWeek !== 0 || !cicloAnteriorGuardado()) return '';
   return continuaTurnosBtn().replace('id="continuaTurnos"', 'id="continuaRodizio"').replace('⟲ Continuar os turnos do ciclo anterior', '⟲ Continuar o rodízio do ciclo anterior');
 }
 document.addEventListener('click', (ev) => {
