@@ -114,8 +114,9 @@ table.ord thead th:hover{color:var(--red,#c00)}
 .pt-tab td:first-child{white-space:normal;min-width:170px}
 .pt-tab td .pp-v{white-space:nowrap}
 .pt-tab td:first-child,.pt-tab th:first-child{position:sticky;left:0;background:var(--card,#fff);z-index:1}
+.pt-tab th:first-child{background:#f6f4ef;z-index:2}
 @media(max-width:700px){.pt-tab td:first-child{min-width:130px;max-width:150px}}
-table.ord thead th:not([data-ord])::after{content:' ⇅';opacity:.35;font-size:.85em}
+table.ord thead th:not([data-ord]):not(:empty)::after{content:' ⇅';opacity:.35;font-size:.85em}
 .janela{width:100%;max-width:1240px;max-height:100%;overflow:auto;background:var(--bg);border-radius:14px;box-shadow:0 20px 60px #0006}
 .janela .hwrap{padding:6px 16px}.janela .logo{width:32px;height:32px;border-radius:8px}.janela main{padding-bottom:20px}
 @media(max-width:760px){:host{padding:8px 6px}.janela .hwrap{padding:6px 10px}}
