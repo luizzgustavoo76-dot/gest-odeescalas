@@ -1,4 +1,4 @@
-/* build 353: ao abrir o ciclo seguinte, feito antes de alguém entrar, sair ou tirar férias, o app avisa e não muda a escala */
+/* build 354: ao abrir o ciclo seguinte, feito antes de alguém entrar, sair ou tirar férias, o app avisa e não muda a escala */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

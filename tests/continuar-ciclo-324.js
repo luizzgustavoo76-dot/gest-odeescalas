@@ -26,7 +26,7 @@ const dez=()=>A.evaluate(()=>{const w=sector().ciclos.find(c=>c.inicio==='2026-1
 for(const pp of [false,true])for(const rod of ['semanal','mensal','nenhum']){const q=(pp?'por posto, ':'gerais, ')+rod+': ';
  await monta(rod,pp);const a=await est(),d=await dez(),ciclosAntes=await A.evaluate(()=>JSON.stringify(sector().ciclos));
  T(q+'montagem: janeiro nasceu com os turnos antigos',!a[0].h.join().includes('07:45')&&a[0].e.length===7&&d.length===8,a[0].h.join(' '));
- /* build 353: a pessoa admitida não está em janeiro, e o app avisa ao abrir */
+ /* build 354: a pessoa admitida não está em janeiro, e o app avisa ao abrir */
  T(q+'ao reabrir janeiro, avisa quem não está nele',(await A.textContent('.ask-overlay')).includes(N[7]));await entendi();
  await A.click('.tab[data-tab="shifts"]');await A.click('#continuaTurnos');await A.waitForSelector('.cont-box');
  const tx=await A.textContent('.cont-box');

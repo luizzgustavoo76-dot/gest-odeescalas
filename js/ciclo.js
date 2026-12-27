@@ -580,7 +580,7 @@ function fichaDoCiclo(sk) {
     else delete x.fixo;
   });
 }
-/* build 353: o ciclo seguinte pode ter sido criado antes de alguém entrar, sair ou marcar férias, e ele abre como foi guardado.
+/* build 354: o ciclo seguinte pode ter sido criado antes de alguém entrar, sair ou marcar férias, e ele abre como foi guardado.
    Só avisa (em todos os setores): quem não está nele e quem tem domingo marcado mas está fora. A escala não muda. */
 function avisoEquipeMudou(ini, anterior) {
   if (ini <= anterior) return '';
