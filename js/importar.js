@@ -373,11 +373,13 @@ function planoImportacao(sec, L) {
       casa.push({ i, x, renomeia: r[i].name !== x.name ? r[i].name : null });
     } else novos.push(x);
   });
+  /* build 344: o setor aceita até 50 pessoas; o que passa disso fica de fora com aviso (antes o texto dizia que entrava) */
+  const sobra = novos.splice(Math.max(0, 50 - base));
   const fora = r.slice(0, base).map((y, i) => (!ehVaga(y) && !usados.has(i) ? y.name : null)).filter(Boolean),
     travadas = weeks.map((w, wi) => (w.travada || w.realizada || w.cadTravado ? wi + 1 : 0)).filter(Boolean),
     curtas = weeks.map((w, wi) => (!(w.travada || w.realizada || w.cadTravado) && novos.length && w.employees.length < base ? wi + 1 : 0)).filter(Boolean);
   state.selectedSector = orig;
-  return { sec, base, casa, novos, fora, travadas, curtas, cad: weeks.some((w) => w.cadTravado) };
+  return { sec, base, casa, novos, sobra, fora, travadas, curtas, cad: weeks.some((w) => w.cadTravado) };
 }
 function textoPlanoImportacao(pl) {
   const nm = SECTORS[pl.sec],
@@ -385,6 +387,7 @@ function textoPlanoImportacao(pl) {
     sem = (a) => (a.length === 1 ? 'Semana ' + a[0] : 'Semanas ' + a.join(', '));
   const l = ['— ' + nm + ' —', pl.casa.length + ' já estão no app e continuam com a escala delas.'];
   if (pl.novos.length) l.push('Entram ' + pl.novos.length + ' novas: ' + lst(pl.novos.map((x) => x.name)) + '.');
+  if (pl.sobra.length) l.push('⚠ NÃO entram ' + pl.sobra.length + ', porque cada setor aceita até 50 pessoas: ' + lst(pl.sobra.map((x) => x.name)) + '.');
   const ren = pl.casa.filter((c) => c.renomeia);
   if (ren.length && pl.cad) l.push('🔒 Cadastro travado: os nomes ficam como estão no app.');
   else if (ren.length) l.push('Nome atualizado: ' + lst(ren.map((c) => c.renomeia + ' → ' + c.x.name)) + '.');
@@ -395,10 +398,12 @@ function textoPlanoImportacao(pl) {
 }
 function aplicarPlanilha(res) {
   const orig = state.selectedSector,
-    secs = Object.keys(res.bySector);
+    secs = Object.keys(res.bySector),
+    entrou = {};
   secs.forEach((sec) => {
-    const L = res.bySector[sec].slice(0, 50),
+    const L = res.bySector[sec],
       pl = planoImportacao(sec, L);
+    entrou[sec] = L.length - pl.sobra.length;
     state.selectedSector = sec;
     const weeks = sector().weeks,
       r = roster();
@@ -458,7 +463,7 @@ function aplicarPlanilha(res) {
   state.selectedWeek = 0;
   const msg =
     'Planilha importada: ' +
-    secs.map((s) => SECTORS[s] + ' (' + res.bySector[s].length + ')').join(', ') +
+    secs.map((s) => SECTORS[s] + ' (' + entrou[s] + ')').join(', ') +
     '. Quem já estava no app ficou com a escala dela; as novas entraram no fim da lista; semanas travadas não mudaram. Dá para desfazer na aba Gerar.' +
     (res.warn.length ? ' Avisos: ' + res.warn.slice(0, 5).join('; ') + (res.warn.length > 5 ? '…' : '') + '.' : '');
   state.notice = msg;
@@ -496,7 +501,7 @@ async function importarPlanilha(file) {
       return;
     }
     /* build 259: alerta com o que vai acontecer em cada setor antes de importar */
-    const planos = secs.map((s) => planoImportacao(s, res.bySector[s].slice(0, 50)));
+    const planos = secs.map((s) => planoImportacao(s, res.bySector[s]));
     if (
       !(await askConfirm(
         '⚠ ATENÇÃO: importar planilha de funcionárias\n\n' +
