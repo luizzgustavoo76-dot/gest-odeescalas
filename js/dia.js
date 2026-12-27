@@ -263,6 +263,7 @@ document.addEventListener('change', (ev) => {
   if (!sel) return;
   const ov = document.getElementById('diaModal'),
     key = ov.dataset.dia,
+    rolou = ov.querySelector('.ds-box').scrollTop,
     w = week();
   if (w.travada) return abreDia(key);
   snapDesfazer();
@@ -274,6 +275,7 @@ document.addEventListener('change', (ev) => {
   if (!Object.keys(w.pdvDia).length) delete w.pdvDia;
   render();
   abreDia(key);
+  ov.querySelector('.ds-box').scrollTop = rolou; /* build 353: a lista continua no lugar */
   toast(sel.value === '' ? 'PDV voltou para o automático neste dia.' : 'PDV trocado só neste dia; a escala da semana continua igual.', true);
 });
 document.addEventListener('keydown', (ev) => {

@@ -1758,3 +1758,7 @@ section.operators.cad-travado .operator-card.flutua .oc-head .remove-btn{display
 }
 /* "Todos os setores": férias compridas quebram a linha em vez de sumir na borda */
 .vg-escala td:last-child{white-space:normal}
+/* build 353: janelas no celular */
+.ds-box .ask-actions{position:sticky;bottom:-20px;background:#fff;padding:10px 0;margin-bottom:-10px;border-top:1px solid var(--line);z-index:1}
+#errPanel .ep-x{min-width:44px;min-height:44px;margin:-10px -10px -10px 0}
+@media(max-width:380px){.top-actions .imp-menu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:46dvh;overflow:auto}}

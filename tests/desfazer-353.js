@@ -1,0 +1,31 @@
+/* build 353: o Desfazer do topo volta também a mudança que troca de semana ou de setor no caminho */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x&&!ok?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1366,height:900}})).newPage();await A.clock.setFixedTime(new Date('2026-12-16T10:00:00-03:00'));const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='padaria';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(8)}
+['Ana Lima','Bia Reis','Carla Dias','Dora Melo','Eva Cruz','Fabi Luz','Gil Paz','Hugo Sá'].forEach((n,i)=>{state.roster.padaria[i].name=n;sector().weeks.forEach(w=>{w.employees[i].name=n})});render()});
+const foto=()=>A.evaluate(()=>JSON.stringify([sector().weeks.map(w=>w.employees.map(e=>[e.name,e.offDays,e.shift,e.sundayWork])),state.roster.padaria.map(r=>r.aus||[])]));
+const vai=async w=>{await A.evaluate(w=>{state.selectedSector='padaria';state.selectedWeek=w;render()},w);await A.waitForTimeout(80)};
+const sim=async()=>{for(let i=0;i<3;i++){await A.waitForTimeout(200);if(!await A.evaluate(()=>{const o=[...document.querySelectorAll('.ask-overlay')].pop(),c=o&&o.querySelector('[data-a="1"]');if(c)c.click();return !!c}))break}await A.waitForTimeout(500)};
+const confere=async(n,faz)=>{const antes=await foto();await faz();await sim();const meio=await foto();await A.evaluate(()=>{document.querySelectorAll('.ask-overlay,#hojeOv').forEach(x=>x.remove())});
+T(n+': mudou a escala',meio!==antes);const lig=await A.evaluate(()=>!document.getElementById('undoBtn').disabled);await A.evaluate(()=>document.getElementById('undoBtn').click());await A.waitForTimeout(150);
+T(n+': um Desfazer volta tudo',lig&&(await foto())===antes,lig?'ficou diferente':'botão desligado')};
+const baguncar=()=>A.evaluate(()=>{sector().weeks[0].employees.slice(0,3).forEach(e=>{e.sundayWork=true});sector().weeks[1].employees[0].offDays=['segunda'];sector().weeks[1].employees[1].offDays=['segunda'];sector().weeks[1].employees[4].offDays=['segunda'];render()});
+await baguncar();
+await vai(2);await confere('Restaurar as 4 semanas, a partir da Semana 3',()=>A.evaluate(()=>document.getElementById('resetAllButton').click()));
+await baguncar();
+await vai(2);await confere('Gerar, a partir da Semana 3',()=>A.evaluate(()=>{document.querySelector('.tab[data-tab="generate"]')?.click();document.getElementById('genRun').click()}));
+await A.evaluate(()=>{state.selectedSector='acougue-frios';state.selectedWeek=0;render()});
+const fa=await A.evaluate(()=>JSON.stringify(state.roster.padaria.map(r=>r.aus||[])));
+await A.click('#hojeBtn');await A.waitForTimeout(400);await A.locator('[data-hj-p]',{hasText:/Ana|Bia|Carla|Dora|Eva/}).first().click();await A.waitForTimeout(150);await A.click('[data-falta="falta"]');await sim();
+const fm=await A.evaluate(()=>JSON.stringify(state.roster.padaria.map(r=>r.aus||[])));await A.evaluate(()=>{document.querySelectorAll('.ask-overlay,#hojeOv').forEach(x=>x.remove());document.getElementById('undoBtn').click()});await A.waitForTimeout(150);
+T('falta pela tela Hoje, de outro setor: um Desfazer volta',fm!==fa&&await A.evaluate(()=>JSON.stringify(state.roster.padaria.map(r=>r.aus||[])))===fa,fm);
+await vai(0);await A.evaluate(()=>{const u=document.getElementById('undoBtn');for(let i=0;i<50&&!u.disabled;i++)u.click()});
+await A.click('.period-tab[data-week="2"]');await A.waitForTimeout(100);await A.click('.period-tab[data-week="1"]');await A.waitForTimeout(100);
+T('só trocar de semana não liga o Desfazer',await A.evaluate(()=>document.getElementById('undoBtn').disabled));
+T('sem erro de código',!errs.length,errs.join(' | '));await b.close()})();

@@ -678,6 +678,7 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
     )
   ) {
     /* build 337: a equipe continua do mesmo tamanho (voltava sempre com 12 pessoas) */
+    snapDesfazer();
     sector().weeks = sector().weeks.map((w) => ({ ...newWeek(), activeCount: w.employees.length }));
     state.selectedWeek = 0;
     state.notice = '';
