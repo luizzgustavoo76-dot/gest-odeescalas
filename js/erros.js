@@ -206,6 +206,9 @@ document.addEventListener('click', (ev) => {
 
 /* ===== Caixinha de erros ao lado de "Baixar para imprimir": vermelha com a quantidade de erros, verde quando está tudo certo ===== */
 function errosPorSemana() {
+  return naTela('erros|' + state.selectedSector, errosPorSemana0).map((l) => l.slice());
+}
+function errosPorSemana0() {
   const keep = state.selectedWeek,
     out = [];
   try {
@@ -438,6 +441,9 @@ document.addEventListener('click', async (ev) => {
   toast('Outras semanas igualadas à Semana ' + (state.selectedWeek + 1) + ': ' + nomes + '.', true);
 });
 function compliance() {
+  return naTela('clt|' + state.selectedSector + '|' + state.selectedWeek, compliance0).slice();
+}
+function compliance0() {
   const out = [],
     S = state.settings,
     weeks = sector().weeks,

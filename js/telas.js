@@ -13,6 +13,7 @@ function render() {
   }
   /* uma vez: a ordem padrão da tela passa a ser "por posto" (igual à impressão); quem já tinha escolhido outra ordenação mantém */
   if (sector().weeks && hasPosts()) sector().weeks.forEach((x) => { if (!x.sortV2) { x.sortV2 = 1; if (x.sortField === 'start') { x.sortField = 'station'; x.sortDirection = 'asc'; } } });
+  if (!window.SEM_MEMO_TELA) memoTela = new Map();
   const w = week(),
     name = SECTORS[state.selectedSector];
   document.getElementById('sectorSelect').value = state.selectedSector;

@@ -40,7 +40,7 @@
         .map((e) => {
           const s = w.shifts[e.shift] || {};
           const aus = ausente(e, 'segunda', wi);
-          return `<tr><td>${esc(e.name)}${cadTurno(e)}</td><td>${esc(s.name || '')}</td><td>${s.start || ''}–${s.end || ''}</td><td>${esc(offText(e))}</td></tr>`;
+          return `<tr><td class="vg-nome">${esc(e.name)}${cadTurno(e)}</td><td>${esc(s.name || '')}</td><td>${s.start || ''}–${s.end || ''}</td><td>${esc(offText(e))}</td></tr>`;
         })
         .join('');
       let ciclo = '';
@@ -53,12 +53,12 @@
       return { n: emps.length, pend, linhas, ciclo, cob, modelo: w.model };
     });
     if (!r) return '';
-    const tag = r.pend.erro ? `<span class="vg-tag erro">${r.pend.erro} erro(s)</span>` : '';
+    const tag = r.pend.erro ? `<span class="vg-tag erro">${r.pend.erro} erro${r.pend.erro === 1 ? '' : 's'} de lei</span>` : '';
     const tag2 = r.pend['atenção'] ? `<span class="vg-tag aten">${r.pend['atenção']} atenção</span>` : '';
     const ok = !r.pend.erro && !r.pend['atenção'] ? '<span class="vg-tag ok">sem pendências</span>' : '';
-    return `<section class="vg-bloco"><div class="vg-cab"><h3>${esc(SECTORS[k])}</h3><span class="vg-meta">${r.n} colaboradoras · ${r.modelo}</span>${tag}${tag2}${ok}<button type="button" class="button outline" data-vg-abrir="${k}">Abrir setor</button></div>
+    return `<section class="vg-bloco"><div class="vg-cab"><h3>${esc(SECTORS[k])}</h3><span class="vg-meta">${r.n} colaboradora${r.n === 1 ? '' : 's'} · ${r.modelo}</span>${tag}${tag2}${ok}<button type="button" class="button outline" data-vg-abrir="${k}">Abrir setor</button></div>
       <p class="helper">${r.cob}</p>
-      <div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th><th>Turno</th><th>Horário</th><th>Folgas</th></tr></thead><tbody>${r.linhas}</tbody></table></div>
+      <div class="afd-scroll"><table class="afd-tbl vg-escala"><thead><tr><th>Colaboradora</th><th>Turno</th><th>Horário</th><th>Folgas</th></tr></thead><tbody>${r.linhas}</tbody></table></div>
       <details><summary>Análise individual do ciclo (4 semanas)</summary><div class="afd-scroll"><table class="afd-tbl"><thead><tr><th>Colaboradora</th><th>Dom. trab.</th><th>Dom. folga</th><th>Folgas</th><th>Dias</th><th>Horas</th></tr></thead><tbody>${r.ciclo}</tbody></table></div></details></section>`;
   }
 
@@ -165,5 +165,9 @@
     },
     true,
   );
+  /* build 343: Esc fecha, como nas outras janelas */
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && document.getElementById('vgOv') && !document.querySelector('.ask-overlay')) fecha();
+  });
   window.visaoGeral = { abre, fecha, imprimeTodos };
 })();

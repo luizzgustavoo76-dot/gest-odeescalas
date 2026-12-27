@@ -88,7 +88,8 @@ function horarioEspecial(d) {
   return { abre: ov.abre ? mins(ov.abre) : 0, fecha: ov.fecha ? mins(ov.fecha) : 1440, nome: ov.nome || (base && base.name) || 'Horário especial', txt: (ov.abre ? ov.abre : '') + (ov.abre && ov.fecha ? '–' : '') + (ov.fecha ? (ov.abre ? '' : 'até ') + ov.fecha : '') };
 }
 /* fechado para a escala da semana: feriado com loja fechada, ou feriado aberto com escala própria */
-const closedDay = (key, idx = state.selectedWeek) => !!holiday(date(key, idx))?.closed || !!feriadoAberto(date(key, idx));
+const closedDay = (key, idx = state.selectedWeek) =>
+  naTela('dia|' + state.baseMonday + '|' + idx + '|' + key, () => !!holiday(date(key, idx))?.closed || !!feriadoAberto(date(key, idx)));
 /* ===== Escala separada do feriado com a loja ABERTA (beta: só contas com settings.betaFeriado) =====
    O dia do feriado sai da escala normal da semana (é dia livre extra: ninguém perde folga) e ganha uma escala própria,
    feita no balão "Escalar feriado": turnos do feriado (dentro do horário da loja nesse dia) e quem trabalha.

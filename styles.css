@@ -1631,3 +1631,15 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   #sundaySchedule .d-ent::before{content:'Entrada '}#sundaySchedule .d-int::before{content:'Intervalo '}#sundaySchedule .d-sai::before{content:'Saída '}
   .rel-vazio thead{display:none}
 }
+
+/* build 343: visão geral no celular em linhas (as folgas ficavam fora da tela) e respiros da aba Gerar */
+.settings [data-panel="gen"] .helper+.button,.settings [data-panel="gen"] .helper+button{margin-top:12px}
+@media screen and (max-width:760px){
+  .vg-box .afd-top{flex-wrap:wrap;gap:8px}.vg-box .afd-top h3{flex:1 0 auto}.vg-box #vgFecha{order:1}.vg-box #vgImprime{order:2;flex:1 0 100%}
+  .vg-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .vg-escala,.vg-escala tbody{display:block;width:100%;min-width:0!important}.vg-escala thead{display:none}
+  .vg-escala tr{display:flex;flex-wrap:wrap;gap:0 10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+  .vg-escala td{display:block;padding:1px 0!important;border:0!important;white-space:normal!important}
+  .vg-escala td.vg-nome,.vg-escala td:last-child{flex:1 0 100%}.vg-escala td.vg-nome{font-weight:700;color:var(--navy)}.vg-escala td:last-child::before{content:'Folgas ';color:var(--muted)}
+  .settings [data-panel="gen"] .mov-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
