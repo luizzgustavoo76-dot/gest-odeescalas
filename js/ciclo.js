@@ -474,7 +474,15 @@ function avancaCiclo() {
   render();
   const msg = ['Novo ciclo ' + cicloTxt(state.baseMonday) + ' criado a partir da última semana do anterior.'];
   if (avisos.length) msg.push('Faltam colaboradoras sem domingo na semana vizinha em: ' + avisos.join('; ') + '.');
-  msg.push(sobras.length ? 'Sobrou ' + sobras.length + ' que não tem como arrumar sozinho (veja o aviso).' : 'Sem erros.');
+  if (sobras.length) {
+    /* diz quantos em cada setor: o "erros" do topo é só do setor aberto, e o total não batia com ele */
+    const porSetor = {};
+    sobras.forEach((t) => {
+      const s = t.split(' — ')[0];
+      porSetor[s] = (porSetor[s] || 0) + 1;
+    });
+    msg.push('Falta corrigir à mão: ' + Object.entries(porSetor).map(([s, q]) => s + ' ' + q).join(', ') + '. Abra o setor e toque em "erros" no topo.');
+  } else msg.push('Sem erros.');
   toast(msg.join(' '), !avisos.length && !sobras.length);
 }
 /* acerta as folgas de uma semana com o mínimo de mudança: tira a folga de feriado com a loja fechada e completa/ajusta a quantidade

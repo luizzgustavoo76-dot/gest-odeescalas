@@ -1045,10 +1045,11 @@ function painelRecolhivel(secao, botao, chave, fechadoNaPrimeira = false) {
 /* build 334: + e − das tabelas (Cobertura por horário e Análise de folgas), Aplicar e Descartar redesenham a tela e a barra do rascunho
    muda de tamanho: a tela pulava para cima/baixo e para o lado. Aqui o botão tocado (ou a tabela, no Aplicar/Descartar) volta para o
    mesmo lugar da tela antes do próximo quadro, na página e dentro da tabela que rola para o lado. */
-const ANCORA_SEL = '[data-oa],[data-ajuste],[data-bpost],[data-bpasso],#cobAplicar,#cobDescartar,#rascAplicar,#rascDescartar';
+const ANCORA_SEL = '[data-oa],[data-ajuste],[data-bpost],[data-bpasso],#cobAplicar,#cobDescartar,#rascAplicar,#rascDescartar,#decreaseActive,#increaseActive,#decreasePdv,#increasePdv';
 function chaveAncora(el) {
   if (el.id === 'cobAplicar' || el.id === 'cobDescartar') return { sel: '#coverageBoard', i: 0 };
   if (el.id === 'rascAplicar' || el.id === 'rascDescartar') return { sel: '#offAnalysis .oa-unif', i: 0 };
+  if (el.id) return { sel: '#' + CSS.escape(el.id), i: 0 };
   const sel = el.tagName.toLowerCase() + [...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => '[' + a.name + '="' + CSS.escape(a.value) + '"]').join('');
   return { sel, i: [...document.querySelectorAll(sel)].indexOf(el) };
 }
@@ -1059,25 +1060,40 @@ function posAncora(k) {
     w = el.closest('.table-wrap');
   return { el, top: r.top, left: r.left, w };
 }
+function seguraNoLugar(t) {
+  const k = chaveAncora(t),
+    p0 = posAncora(k);
+  if (!p0) return;
+  const corrige = () => {
+    const p1 = posAncora(k);
+    if (!p1) return;
+    const dx = p1.left - p0.left,
+      dy = p1.top - p0.top;
+    if (p1.w && Math.abs(dx) >= 1) p1.w.scrollLeft += dx;
+    if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
+  };
+  /* depois de todos os cliques terem redesenhado a tela, antes de pintar */
+  setTimeout(corrige, 0);
+  requestAnimationFrame(() => {
+    corrige();
+    requestAnimationFrame(corrige); /* textos resumidos ("Saiba mais") só acertam a altura no quadro seguinte */
+  });
+}
 document.addEventListener(
   'click',
   (ev) => {
     const t = ev.target.closest && ev.target.closest(ANCORA_SEL);
-    if (!t) return;
-    const k = chaveAncora(t),
-      p0 = posAncora(k);
-    if (!p0) return;
-    const corrige = () => {
-      const p1 = posAncora(k);
-      if (!p1) return;
-      const dx = p1.left - p0.left,
-        dy = p1.top - p0.top;
-      if (p1.w && Math.abs(dx) >= 1) p1.w.scrollLeft += dx;
-      if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
-    };
-    /* depois de todos os cliques terem redesenhado a tela, antes de pintar */
-    setTimeout(corrige, 0);
-    requestAnimationFrame(corrige);
+    if (t) seguraNoLugar(t);
+  },
+  true,
+);
+/* build 336: o mesmo para os campos da configuração (quantidade, turnos, domingo, caixinhas) e da ficha: o aviso "A Semana 2 está
+   diferente" aparece em cima deles e empurrava a tela */
+document.addEventListener(
+  'change',
+  (ev) => {
+    const t = ev.target;
+    if (t.closest && t.closest('.settings,.operator-card') && (t.id || Object.keys(t.dataset).length)) seguraNoLugar(t);
   },
   true,
 );

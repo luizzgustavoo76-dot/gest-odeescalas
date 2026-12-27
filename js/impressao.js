@@ -135,8 +135,10 @@ async function printFile() {
     render();
   }
   if (issues().length) {
+    const n = issues().length;
     renderWarning();
     mostraErrosSemana();
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
   const html = await buildPrintHtml(true),
@@ -164,8 +166,10 @@ async function printNow() {
     render();
   }
   if (issues().length) {
+    const n = issues().length;
     renderWarning();
     mostraErrosSemana();
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
   const html = await buildPrintHtml(false),

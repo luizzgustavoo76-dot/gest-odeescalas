@@ -129,7 +129,7 @@ function abreDia(key) {
     corpo = grupos
       .map(
         (g) =>
-          `<h4 class="ds-grupo">${g.cor ? `<i class="shift-pill" style="background:${g.cor}"></i>` : ''}${escape(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h4><table class="ds-tab"><thead><tr><th>Nome</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th></tr></thead><tbody>${g.l
+          `<h4 class="ds-grupo">${g.cor ? `<i class="shift-pill" style="background:${g.cor}"></i>` : ''}${escape(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h4><table class="ds-tab${hasPosts() ? ' com-posto' : ''}"><thead><tr><th>Nome</th>${hasPosts() ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th></tr></thead><tbody>${g.l
             .map((x) => `<tr><td>${nome(x)}</td>${hasPosts() ? `<td>${x.pdv != null && !trav ? `Operadora Caixa · <select class="ds-pdv" data-ds-pdv="${escape(String(x.e.id))}" aria-label="PDV de ${escape(x.e.name)} neste dia">${pdvOpcoesDia(x)}</select>` : escape(x.posto || '—')}${x.nota ? `<small class="ds-nota${x.manual ? ' mao' : ''}">${x.manual ? '✎' : '↺'} ${escape(x.nota)}</small>` : ''}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td></tr>`)
             .join('')}</tbody></table>`,
       )

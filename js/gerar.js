@@ -349,7 +349,7 @@ async function generateAll() {
   render();
   toast(
     (auto ? 'Escala gerada e corrigida. ' : 'Escala gerada (sem correção automática). ') +
-      (er ? (auto ? 'Sobrou ' + er + ' que não tem como arrumar sozinho — veja o aviso.' : er + ' para corrigir na caixinha de erros.') : 'Sem erros nas 4 semanas.'),
+      (er ? (auto ? (er === 1 ? 'Sobrou 1 erro' : 'Sobraram ' + er + ' erros') + ' para corrigir à mão: toque em "erros" no topo.' : er + ' para corrigir na caixinha de erros.') : 'Sem erros nas 4 semanas.'),
     !er,
   );
 }
