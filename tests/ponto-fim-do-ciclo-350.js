@@ -1,0 +1,33 @@
+/* build 350: o ponto dos últimos dias do ciclo, importado depois da virada, entra no Relatório do mês com a escala daquele ciclo */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.clock.setFixedTime(new Date('2027-01-04T10:00:00-03:00'));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';const R=['Maria da Silva','Joana Souza','Ana Pereira'];
+ for(let i=0;i<4;i++){state.selectedWeek=i;setActive(3)}R.forEach((n,k)=>roster()[k].name=n);
+ sector().weeks.forEach(w=>{Object.assign(w.shifts[0],{start:'07:00',lunchStart:'11:00',lunchEnd:'13:00',end:'17:24'});w.employees.forEach((e,k)=>{e.name=R[k];e.offDays=['quarta'];e.sundayWork=false;e.shift=0})});
+ state.selectedWeek=0;render();avancaCiclo()});
+const pad=(s,n)=>String(s).padEnd(n,' ');let nsr=0;const L=[];
+['MARIA DA SILVA','JOANA SOUZA','ANA PEREIRA'].forEach((n,i)=>{nsr++;L.push(String(nsr).padStart(9,'0')+'5'+'01122026'+'0800'+'I'+'00000000000'+(i+1)+pad(n,52))});
+const bat=(dt,p,hs)=>hs.forEach(h=>{nsr++;L.push(String(nsr).padStart(9,'0')+'3'+dt+h+'00000000000'+p)});
+const ch=['0700','1100','1300','1724'];
+/* 31/12: Maria atrasa 20 min; Ana falta. 02/01 (último dia do ciclo): Joana faz 30 min a mais; Ana falta. 04/01: dia de hoje, incompleto */
+bat('31122026',1,['0720','1100','1300','1724']);bat('31122026',2,ch);bat('02012027',1,ch);bat('02012027',2,['0700','1100','1300','1754']);bat('04012027',1,['0700']);bat('04012027',3,['0700']);
+fs.writeFileSync('/tmp/afd-350.txt',L.join('\r\n')+'\r\n');
+const esc=()=>A.evaluate(()=>JSON.stringify([state.baseMonday,sector().weeks,sector().ciclos]));const e0=await esc();
+await A.setInputFiles('#afdFile','/tmp/afd-350.txt');await A.waitForTimeout(900);
+T('ao importar depois da virada, guarda o resultado dos últimos dias do ciclo anterior',await A.evaluate(()=>!!(sector().confDia||{})['2026-12-31']&&!!sector().confDia['2027-01-02']&&!sector().confDia['2027-01-04']));
+const rel=m=>A.evaluate(m=>Object.fromEntries(afdRelatorio.relatorio(m,'frente-caixa').lista.map(p=>[p.nome.split(' ')[0],{f:[...p.faltas],a:p.atrasoMin,e:p.extra}])),m);
+const d=await rel('2026-12'),j=await rel('2027-01');
+T('dezembro: atraso da Maria e falta da Ana em 31/12',d.Maria&&d.Maria.a===20&&d.Ana&&d.Ana.f.join()==='2026-12-31',JSON.stringify(d));
+T('janeiro: hora extra da Joana e falta da Ana em 02/01',j.Joana&&j.Joana.e===30&&j.Ana&&j.Ana.f.join()==='2027-01-02',JSON.stringify(j));
+T('ponto já guardado antes do conserto também entra',await A.evaluate(()=>{sector().confDia={};const l=afdRelatorio.relatorio('2026-12','frente-caixa').lista;return l.some(p=>/Ana/.test(p.nome)&&p.faltas.size===1)}));
+T('resultado já guardado não é refeito à toa',await A.evaluate(()=>{sector().confDia['2026-12-31']['Ana Pereira']={p:'',a:[],s:0};const l=afdRelatorio.relatorio('2026-12','frente-caixa').lista;return !l.some(p=>/Ana/.test(p.nome)&&p.faltas.size)}));
+T('a escala, o ciclo da tela e o guardado não mudam',await esc()===e0);
+T('sem erro de script',!errs.length,errs.join('; '));
+await b.close()})();

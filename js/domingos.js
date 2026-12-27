@@ -966,6 +966,14 @@ function addBars() {
 function semDomingo(e) {
   return !!(e && Array.isArray(e.folgaFixa) && e.folgaFixa.includes('domingo'));
 }
+/* build 350: na Semana 1 o domingo anterior está no ciclo guardado; sem olhar lá, a correção punha a pessoa em dois domingos seguidos */
+function trabalhouDomingoAntesDoCiclo(nome) {
+  const c = (sector().ciclos || []).find((x) => x.inicio === addDias(state.baseMonday, -28)),
+    w = c && c.semanas && c.semanas[c.semanas.length - 1],
+    i = w ? w.employees.findIndex((x) => x.name === nome) : -1,
+    d = addDias(state.baseMonday, -7);
+  return i >= 0 && !!w.employees[i].sundayWork && !((roster()[i] || {}).aus || []).some((x) => x.de <= d && d <= x.ate);
+}
 function sundayEligible(i) {
   const weeks = sector().weeks,
     wi = state.selectedWeek,
@@ -977,6 +985,7 @@ function sundayEligible(i) {
   if (au) return 'de ' + (AUS_TIPOS[au.tipo] || 'afastamento').toLowerCase();
   const works = (x) => !!(weeks[x] && weeks[x].employees[i] && weeks[x].employees[i].sundayWork);
   if (works(wi - 1)) return 'trabalhou o domingo anterior';
+  if (wi === 0 && trabalhouDomingoAntesDoCiclo(e.name)) return 'trabalhou o domingo anterior';
   {
     const sec = sector(),
       ant = sec.realizado && sec.realizado[iso(date('domingo', wi - 1))],
