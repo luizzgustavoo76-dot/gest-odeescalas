@@ -127,6 +127,95 @@ function travadasQueMudariam(novas) {
 /* build 290: troca de folga entre duas pessoas na semana aberta (o dia de folga de uma vira da outra e vice-versa).
    Domingo também troca: quem folgava no domingo passa a trabalhar nele e a outra folga. Não mexe em ninguém mais. */
 const folgasDe = (e) => [...(e.sundayWork ? [] : ['domingo']), ...e.offDays.filter((d) => d !== 'domingo')];
+/* build 343: o que é guardado pelo NOME da pessoa acompanha a troca de nome (antes ficava no nome antigo).
+   Da escala: turno do feriado e turno do domingo, inclusive o da semana travada, para o horário impresso não mudar.
+   Do ponto: batidas, correções e retratos do mês, só quando é a mesma pessoa; se o nome mudou muito, pergunta,
+   porque escrever outro nome por cima também é o jeito de pôr uma pessoa no lugar de outra. */
+function passaNome(o, antigo, novo) {
+  if (!o || typeof o !== 'object' || o[antigo] === undefined || o[novo] !== undefined) return;
+  o[novo] = o[antigo];
+  delete o[antigo];
+}
+function nomeParecido(a, b) {
+  const p = (n) => normTxt(n).split(/\s+/).filter((x) => x && !/^(da|de|do|das|dos|e)$/.test(x)),
+    A = p(a),
+    B = p(b);
+  if (!A.length || !B.length) return false;
+  if (A.join(' ') === B.join(' ')) return true;
+  /* completou ou encurtou o nome: "Ana Lima" e "Ana Paula Lima" */
+  const [curto, longo] = A.length < B.length ? [A, B] : [B, A];
+  if (A.length !== B.length) return curto[0] === longo[0] && curto.every((x) => longo.includes(x));
+  /* uma letra errada */
+  const x = A.join(' '),
+    y = B.join(' ');
+  let i = 0,
+    j = 0;
+  while (i < Math.min(x.length, y.length) && x[i] === y[i]) i++;
+  while (j < Math.min(x.length, y.length) - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+  return Math.max(x.length, y.length) - i - j <= 1;
+}
+function temPontoNoNome(sec, nome) {
+  return ['ponto', 'pontoAj', 'pontoJust', 'confDia'].some((c) => Object.values(sec[c] || {}).some((d) => d && d[nome] !== undefined)) || Object.values(sec.realizado || {}).some((r) => r && r.pessoas && r.pessoas[nome] !== undefined);
+}
+function passaPonto(sk, i, antigo, novo) {
+  const sec = state.sectors[sk],
+    r = state.roster[sk][i];
+  ['ponto', 'pontoAj', 'pontoJust', 'confDia'].forEach((c) => Object.values(sec[c] || {}).forEach((d) => passaNome(d, antigo, novo)));
+  Object.values(sec.realizado || {}).forEach((x) => passaNome(x && x.pessoas, antigo, novo));
+  passaNome(sec.pontoSaiu, antigo, novo);
+  if (sec.pontoInfo && Array.isArray(sec.pontoInfo.semBatida)) sec.pontoInfo.semBatida = sec.pontoInfo.semBatida.map((n) => (n === antigo ? novo : n));
+  /* nos ciclos guardados muda só o nome escrito: sem isso o ponto dos dias de lá ficava sem dono */
+  (sec.ciclos || []).forEach((c) =>
+    (c.semanas || []).forEach((w) => {
+      if ((w.employees || []).some((e) => e && e.name === novo)) return;
+      (w.employees || []).forEach((e) => e && e.name === antigo && (e.name = novo));
+      passaNome(w.domTurnoSel, antigo, novo);
+    }),
+  );
+  /* se o relógio ainda está com o nome antigo, continua sendo ela */
+  r.afdNome = [...new Set([...(r.afdNome || []), normTxt(antigo).toUpperCase().replace(/\s+/g, ' ').trim()])];
+}
+function trocaNome(sk, i, antigo, novo) {
+  const sec = state.sectors[sk],
+    r = state.roster[sk][i];
+  r.name = novo;
+  if (novo === antigo || state.roster[sk].some((x, k) => k !== i && x && (x.name === antigo || x.name === novo) && sec.weeks.some((w) => w.employees[k]))) return;
+  Object.values(sec.feriadoEscala || {}).forEach((ef) => passaNome(ef && ef.pessoas, antigo, novo));
+  passaNome(sec.domTurnoPref, antigo, novo);
+  sec.weeks.forEach((w) => passaNome(w.domTurnoSel, antigo, novo));
+  const vazio = /^colaboradora \d+$/i;
+  if (vazio.test(antigo)) return;
+  if (vazio.test(novo)) {
+    /* apagou o nome: o lugar ficou vazio e não leva a ligação com o relógio para a próxima pessoa */
+    delete r.afdNome;
+    delete r.afdCod;
+    delete r.afdNao;
+    return;
+  }
+  const ligado = (r.afdNome || []).length || (r.afdCod || []).length;
+  if (!ligado && !temPontoNoNome(sec, antigo)) return;
+  if (nomeParecido(antigo, novo)) return passaPonto(sk, i, antigo, novo);
+  askEscolha(
+    'Você trocou o nome de ' + antigo + ' para ' + novo + '.\n\nAs batidas de ponto guardadas são da mesma pessoa? A escala fica igual nas duas respostas.',
+    [
+      ['mesma', 'É a mesma pessoa'],
+      ['outra', 'É outra pessoa'],
+    ],
+    'mesma',
+  ).then((q) => {
+    const x = state.roster[sk][i];
+    if (!q || !x || x.name !== novo) return;
+    if (q === 'mesma') passaPonto(sk, i, antigo, novo);
+    else {
+      /* a ligação com o relógio era da pessoa antiga: sem tirar, as batidas dela iriam para a nova */
+      delete x.afdNome;
+      delete x.afdCod;
+      delete x.afdNao;
+    }
+    save();
+    toast(q === 'mesma' ? 'O ponto de ' + antigo + ' passou para ' + novo + '.' : 'O ponto antigo continua no nome de ' + antigo + '.', true);
+  });
+}
 function aplicaTroca(w, a, b, da, db) {
   const A = w.employees[a],
     B = w.employees[b];
@@ -140,9 +229,13 @@ function aplicaTroca(w, a, b, da, db) {
   poe(B, novaB);
 }
 async function trocaFolga(id) {
-  const wi = state.selectedWeek,
-    w = week();
+  const wi = state.selectedWeek;
+  let w = week();
   if (w.travada || w.realizada) return alertaTravada([wi + 1], 'trocar folga');
+  const setor = state.selectedSector,
+    base = state.baseMonday,
+    retrato = (x) => JSON.stringify([!!x.travada, x.employees.map((e) => [e.name, e.offDays, !!e.sundayWork])]),
+    antes = retrato(w);
   const pess = w.employees.map((e, i) => ({ e, i })).filter(({ e }) => !saiuDaSemana(e, wi) && !DAYS.every((d) => ausente(e, d[0], wi)));
   if (pess.length < 2) return toast('Precisa de pelo menos duas pessoas na semana para trocar folga.', true);
   const nomeDia = (d) => (DAYS.find((x) => x[0] === d) || [d, d])[1].replace('.', '') + ' ' + short(date(d)).slice(0, 5);
@@ -224,6 +317,11 @@ async function trocaFolga(id) {
     db = $q('#trDb').value;
   ov.remove();
   if (!ok) return;
+  /* build 343: se outra pessoa salvou enquanto o balão estava aberto, a semana na tela já é outra: a troca caía na antiga
+     e o app dizia que trocou sem ter trocado */
+  const agora = state.selectedSector === setor && state.baseMonday === base && state.selectedWeek === wi ? week() : null;
+  if (!agora || retrato(agora) !== antes) return avisaBalao('A escala desta semana mudou enquanto você escolhia a troca. Nada foi trocado.\n\nConfira como ela ficou e faça a troca de novo.');
+  w = agora;
   if (typeof snapDesfazer === 'function') snapDesfazer();
   aplicaTroca(w, a, b, da, db);
   render();
