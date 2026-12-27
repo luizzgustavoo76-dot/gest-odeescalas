@@ -57,7 +57,7 @@
   const pessoa = (t) =>
     `<li class="hj-p">${t.sit ? `<i class="hj-dot ${t.sit}" title="${SIT[t.sit]}" aria-label="${SIT[t.sit]}"></i>` : ''}<b>${esc(t.e.name.split(' ').slice(0, 2).join(' '))}</b>${funcao(t) ? `<small>${esc(funcao(t))}</small>` : ''}</li>`;
 
-  function bloco(k, pos, agoraMin) {
+  function bloco(k, pos, agoraMin, soVer) {
     return como(k, () => {
       const w = sector().weeks[pos.wi];
       if (!w || !w.employees.some((e) => e && e.name)) return '';
@@ -114,20 +114,35 @@
           .join('')}</div>
         ${p.folga.length ? `<p class="hj-l"><b>Folga:</b> ${p.folga.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' '))).join(', ')}</p>` : ''}
         ${p.aus.length ? `<p class="hj-l hj-aus"><b>Ausentes:</b> ${p.aus.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' ')) + ' <small>(' + esc(AUS(ausente(x.e, pos.key, pos.wi) || {})) + ')</small>').join(', ')}</p>` : ''}
-        <div class="hj-pe"><span class="${erros ? 'hj-err' : 'hj-ok'}">${erros ? '⚠️ ' + erros + ' aviso(s) na Semana ' + (pos.wi + 1) : '✓ Semana ' + (pos.wi + 1) + ' sem avisos'}${trav ? ' · 🔒 travada' : ''}</span><span class="hj-bts"><button type="button" class="button outline" data-hj-dia="${k}">Ver o dia</button><button type="button" class="button outline" data-hj-abre="${k}">Abrir setor</button></span></div></section>`;
+        <div class="hj-pe"><span class="${erros ? 'hj-err' : 'hj-ok'}">${erros ? '⚠️ ' + erros + ' aviso(s) na Semana ' + (pos.wi + 1) : '✓ Semana ' + (pos.wi + 1) + ' sem avisos'}${trav ? ' · 🔒 travada' : ''}</span>${soVer ? '' : `<span class="hj-bts"><button type="button" class="button outline" data-hj-dia="${k}">Ver o dia</button><button type="button" class="button outline" data-hj-abre="${k}">Abrir setor</button></span>`}</div></section>`;
     });
   }
 
   function abre() {
     fecha();
     const hoje = agoraIso(),
-      pos = diaNaEscala(hoje),
       now = new Date(),
       agoraMin = now.getHours() * 60 + now.getMinutes();
     const cid = typeof cidadeNome === 'function' ? cidadeNome() : '';
     const titulo = DAYS[now.getDay()][0].replace(/^./, (c) => c.toUpperCase()) + ', ' + short(now) + (cid ? ' · ' + cid : '');
-    let corpo;
-    if (!pos) corpo = '<p class="hist-vazio">Hoje não está dentro das 4 semanas da escala aberta. Avance o ciclo para ver o dia de hoje.</p>';
+    /* build 337: com outro ciclo na tela (ex.: já montando janeiro), mostra o ciclo de hoje, que está guardado, só para consulta */
+    let corpo,
+      pos = diaNaEscala(hoje),
+      outro = '';
+    if (!pos) {
+      const r = noCicloDe(hoje, (ini) => {
+        const p = diaNaEscala(hoje);
+        return { ini, p, html: setores().map((k) => bloco(k, p, agoraMin, true)).join('') };
+      });
+      if (r && r.html) {
+        pos = r.p;
+        outro = r.ini;
+        corpo = '<p class="hj-fer">A tela está no ciclo ' + cicloTxt(state.baseMonday) + '. Hoje é do ciclo ' + cicloTxt(outro) + ', mostrado aqui só para consulta. Para mexer nele, volte pela seta ◀ do ciclo.</p>' + r.html;
+      }
+    }
+    if (outro) {
+      /* já montado acima */
+    } else if (!pos) corpo = '<p class="hist-vazio">Hoje não está dentro das 4 semanas da escala aberta. Avance o ciclo para ver o dia de hoje.</p>';
     else corpo = setores().map((k) => bloco(k, pos, agoraMin)).join('') || '<p class="hist-vazio">Nenhum setor com escala.</p>';
     const o = document.createElement('div');
     o.id = 'hojeOv';

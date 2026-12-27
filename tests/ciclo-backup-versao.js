@@ -28,7 +28,7 @@ T('voltar ao ciclo anterior restaura data e domingos',await A.evaluate(a=>state.
 // ---- botões dão retorno
 await A.evaluate(()=>{document.getElementById('toast').hidden=true;toastEm=0;toastErroEm=0});
 await A.evaluate(()=>document.querySelector('.tab[data-tab=shifts]').click());
-await A.click('[data-replicate="shifts"]');await A.waitForTimeout(250);
+await A.click('[data-replicate="shifts"]');await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(250);
 T('botão de replicar mostra retorno',await A.evaluate(()=>{const t=document.getElementById('toast');return !t.hidden&&t.textContent.length>5}));
 // ---- backup unificado
 T('aba Equipe não tem mais backup',await A.evaluate(()=>!document.getElementById('exportButton')&&!document.getElementById('importFile')));

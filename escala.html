@@ -72,7 +72,7 @@
         }
         function minha(n) {
           if (!n) return '<p class="msg">Escolha o seu nome acima para ver a sua escala.</p>';
-          return D.semanas.map((w, wi) => '<div class="sem">Semana ' + (wi + 1) + ' · ' + br(w.dias[0].iso) + ' a ' + br(w.dias[6].iso) + '</div>' + w.dias.map((d) => {
+          return D.semanas.map((w, wi) => '<div class="sem">Semana ' + (w.n || wi + 1) + ' · ' + br(w.dias[0].iso) + ' a ' + br(w.dias[6].iso) + '</div>' + w.dias.map((d) => {
             const t = d.trab.find((x) => x.n === n), a = d.aus.find((x) => x.n === n), f = d.folga.includes(n);
             let st, det = '';
             if (d.fechado) { st = '<span class="st fech">Loja fechada</span>'; det = esc(d.fechado); }

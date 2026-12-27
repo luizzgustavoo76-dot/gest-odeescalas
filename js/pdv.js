@@ -167,10 +167,18 @@ function sundayCaixa() {
     .filter((e) => e.station === 'caixa')
     .sort((a, b) => a.id - b.id);
 }
+/* antes de mudar os PDVs de domingo do setor, cada semana travada guarda os que valiam para ela */
+function guardaPdvDomingoTravadas() {
+  const sec = sector();
+  [...sec.weeks, ...(sec.ciclos || []).flatMap((c) => c.semanas || [])].forEach((w) => {
+    if (w && w.travada && !w.travada.pdvSunday) w.travada.pdvSunday = [...(sec.pdvSunday || [])];
+  });
+}
 function sundayPdvList() {
   const w = week(),
     act = activePdvs(w);
-  return (sector().pdvSunday || []).filter((n) => act.includes(n)).sort((a, b) => a - b);
+  /* build 337: semana travada fica com os PDVs de domingo que tinha (guardados no cadeado quando a escolha muda) */
+  return ((w.travada && w.travada.pdvSunday) || sector().pdvSunday || []).filter((n) => act.includes(n)).sort((a, b) => a - b);
 }
 /* PDV de cada operadora no domingo: primeiro os PDVs marcados para o domingo, na ordem; sem marcação, o PDV da semana.
    No domingo todas trabalham juntas: quem divide PDV na semana (uma sai, a outra entra) não pode ficar no mesmo PDV,
@@ -221,6 +229,10 @@ function pdvSundayPanel() {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (!t.matches || !t.matches('[data-pdvsunday]')) return;
+  if (week().travada) {
+    render();
+    return alertaTravada([state.selectedWeek + 1], 'mudar os PDVs de domingo');
+  }
   const sec = sector(),
     cur = new Set(sundayPdvList()),
     v = +t.value,
@@ -231,11 +243,14 @@ document.addEventListener('change', (e) => {
     return;
   }
   t.checked ? cur.add(v) : cur.delete(v);
+  guardaPdvDomingoTravadas();
   sec.pdvSunday = [...cur].sort((a, b) => a - b);
   render();
 });
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('#clearPdvSunday')) {
+    if (week().travada) return alertaTravada([state.selectedWeek + 1], 'mudar os PDVs de domingo');
+    guardaPdvDomingoTravadas();
     sector().pdvSunday = [];
     render();
     toast('PDVs de domingo voltaram ao automático.');

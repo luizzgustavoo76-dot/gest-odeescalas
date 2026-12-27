@@ -245,6 +245,51 @@ function askEscolha(msg, opcoes, testeOk) {
   });
 }
 /* build 281: toda ação que mexe em várias folgas/semanas pergunta antes (balão com OK) */
+/* build 337: hora e data digitadas. O navegador avisa "mudou" a cada tecla (digitar 08:15 virava 00:00 no primeiro 0,
+   a tela era refeita e o campo perdia o foco). Aqui a mudança só segue quando a pessoa sai do campo ou aperta Enter;
+   sem teclado (relógio do navegador, celular), segue depois de uma pausa curta. */
+function seguraDataHora(raiz, doc) {
+  const DATA_HORA = 'input[type="time"],input[type="date"]';
+  let campo = null,
+    teclado = false,
+    relogio = 0;
+  const solta = () => {
+    const t = campo;
+    campo = null;
+    clearTimeout(relogio);
+    if (t && t.isConnected) t.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const soltaSeSaiu = () => campo && doc.activeElement !== campo && solta();
+  const ehCampo = (t) => t && t.matches && t.matches(DATA_HORA);
+  raiz.addEventListener('focusin', (e) => e.target !== campo && (teclado = false), true);
+  raiz.addEventListener('pointerdown', () => (teclado = false), true);
+  raiz.addEventListener(
+    'keydown',
+    (e) => {
+      if (!ehCampo(e.target)) return;
+      teclado = true;
+      clearTimeout(relogio);
+      if (e.key === 'Enter') solta();
+    },
+    true,
+  );
+  raiz.addEventListener(
+    'change',
+    (e) => {
+      if (!e.isTrusted || !ehCampo(e.target)) return;
+      e.stopImmediatePropagation();
+      campo = e.target;
+      clearTimeout(relogio);
+      if (!teclado) relogio = setTimeout(solta, 1500);
+      setTimeout(soltaSeSaiu, 0);
+    },
+    true,
+  );
+  /* passar da hora para o minuto também conta como "saiu" para o navegador: confere se o foco foi mesmo embora */
+  raiz.addEventListener('focusout', (e) => e.target === campo && setTimeout(soltaSeSaiu, 0), true);
+  window.addEventListener('pagehide', solta);
+}
+seguraDataHora(window, document);
 function confirmaAntes(msg, fn) {
   if (window.TESTE_AUTO_OK) return Promise.resolve(fn()); /* só nos testes automáticos */
   return askConfirm(msg + '\n\nSemana travada não muda. Dá para voltar com Desfazer.').then((ok) => (ok ? fn() : toast('Nada foi alterado.', true)));

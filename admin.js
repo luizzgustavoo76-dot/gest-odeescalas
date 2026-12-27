@@ -326,6 +326,15 @@
       const b=e.target.closest('button[data-h]');if(!b)return;
       if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Confirmar restauração?';setTimeout(()=>{if(b.isConnected){b.dataset.ok='';b.textContent='Restaurar'}},4000);return}
       b.disabled=true;
+      /* build 337: não restaura versão de outro ciclo nem uma que mudaria semana travada */
+      try{
+        const pega=(t,f)=>{let q=ctx.sb.from(t).select('dados');Object.keys(f).forEach(k=>{q=q.eq(k,f[k])});return q.maybeSingle()};
+        const [v,at,cf]=await Promise.all([pega('escalas_historico',{id:Number(b.dataset.h)}),pega('escalas',{dono:donoSel,setor:sel}),pega('escalas',{dono:donoSel,setor:'_config'})]);
+        if(v.data&&v.data.dados&&at.data&&at.data.dados&&at.data.dados.weeks&&window.impedeVersao){
+          const nao=window.impedeVersao(JSON.parse(JSON.stringify(v.data.dados)),at.data.dados,null,(cf.data&&cf.data.dados&&cf.data.dados.baseMonday)||null);
+          if(nao){aviso(nao);b.disabled=false;b.dataset.ok='';b.textContent='Restaurar';return}
+        }
+      }catch(er){console.warn(er)}
       try{await chama({acao:'restaurar',id:Number(b.dataset.h)});aviso('Versão restaurada. A escala foi atualizada para todos que estão com o app aberto.',true);historico()}catch(er){aviso(er.message);b.disabled=false}
     });
     document.body.classList.add('adm-aberto');

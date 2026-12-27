@@ -233,10 +233,14 @@ document.addEventListener('click', (e) => {
 });
 function alertaTravada(semanas, acao) {
   const lst = semanas.length === 1 ? 'A Semana ' + semanas[0] + ' está travada' : 'As Semanas ' + semanas.join(', ') + ' estão travadas';
-  askEscolha('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.', [['ok', 'Entendi']]);
+  avisaBalao('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.');
+}
+/* balão só de aviso, com o botão "Entendi" */
+function avisaBalao(msg) {
+  askEscolha(msg, [['ok', 'Entendi']]);
   const ov = [...document.querySelectorAll('.ask-overlay')].pop(),
     cancela = ov && ov.querySelector('[data-e=""]');
-  if (cancela) cancela.remove(); /* aviso: só "Entendi" */
+  if (cancela) cancela.remove();
 }
 /* build 271: excluir com semana travada → marca "Saiu da escala" só nas semanas destravadas (as travadas não mudam).
    Nessas semanas ela some da escala, dos domingos, das folgas e dos PDVs; o histórico das travadas continua. */
@@ -289,9 +293,14 @@ async function tiraDasDestravadas(i, livres, travadas, jaConfirmou, recalc) {
       if (hasPdv()) assignPdvs(w, wi);
     }
   });
-  state.notice = name + ' saiu da escala ' + na(sl) + ' (nas semanas anteriores ela continua). ' + (recalc ? 'Folgas recalculadas. ' : 'As folgas das outras ficaram como estavam. ') + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
+  state.notice = name + ' saiu da escala ' + na(sl) + (livres[0] > 0 ? ' (nas semanas anteriores ela continua). ' : temOutroCiclo() ? ' (nos ciclos anteriores ela continua). ' : '. ') + (recalc ? 'Folgas recalculadas. ' : 'As folgas das outras ficaram como estavam. ') + (travadas.length ? 'Na' + (travadas.length === 1 ? '' : 's') + ' ' + lst(travadas) + ' (travada' + (travadas.length === 1 ? '' : 's') + ') ela continua.' : '') + ' Confira o domingo dessas semanas: se ela trabalhava, pode faltar alguém.';
   render();
   toast(name + ' tirada ' + da(sl) + '. Dá para desfazer na aba Gerar.', true);
+}
+/* há ciclo guardado (ou plano de outra data) deste setor? A ficha de cada pessoa é a mesma linha em todos eles */
+function temOutroCiclo() {
+  const sec = sector();
+  return !!((sec.ciclos && sec.ciclos.length) || Object.keys(sec.planos || {}).some((d) => d !== state.baseMonday));
 }
 let recalcExclusao = false;
 async function removeEmployee(i) {
@@ -335,6 +344,9 @@ async function removeEmployee(i) {
     recalcExclusao = v === 'daquiR';
     if ((v === 'daqui' || v === 'daquiR') && !(de === 0 && !tv.length)) return tiraDasDestravadas(i, livres, tvDepois, true, recalcExclusao);
     if (v !== 'daqui' && v !== 'daquiR' && v !== 'todas') return;
+    /* build 337: com outro ciclo guardado, a pessoa sai por data (some das 4 semanas daqui). Apagar a linha dela
+       trocava os nomes e as folgas de todas as que vêm depois nos ciclos guardados, até nos já impressos. */
+    if (temOutroCiclo()) return tiraDasDestravadas(i, v === 'todas' ? weeks.map((w, wi) => wi).filter((wi) => weeks[wi].employees[i]) : livres, [], true, recalcExclusao);
     /* daqui (na Semana 1 sem trava) ou todas: exclui de vez */
     const tr = weeks.map((w, wi) => (cadTravado(w) ? wi + 1 : 0)).filter(Boolean);
     if (tr.length) return toast('🔒 Cadastro travado na Semana ' + tr.join(', ') + ': excluir tiraria a pessoa de lá também. Destrave o cadastro antes de excluir.');

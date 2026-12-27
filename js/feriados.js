@@ -560,6 +560,8 @@ document.addEventListener('click', (ev) => {
 function abreEscalaFeriado(isoD) {
   const f = feriadosAbertosSemana().find((x) => x.iso === isoD);
   if (!f) return;
+  /* build 337: a escala do feriado faz parte da semana; travada não muda */
+  if (week().travada) return alertaTravada([state.selectedWeek + 1], 'mudar a escala do feriado');
   const wi = state.selectedWeek,
     atual = escFeriado(isoD),
     loja = lojaNoFeriado(f.d);
@@ -770,6 +772,7 @@ function abreEscalaFeriado(isoD) {
       setoresDoFeriado(wi).forEach((k) => {
         if (k === state.selectedSector) return;
         noSetor(k, () => {
+          if (sector().weeks[wi].travada) return pulou.push(SECTORS[k] + ' (semana travada)');
           const ja = escFeriado(isoD);
           if (ja && ja.ok && !refaz) return pulou.push(SECTORS[k]);
           const r = { modo: rasc.modo, turnos: clone(rasc.turnos), pessoas: {}, min: {} };
@@ -904,13 +907,39 @@ function feriadosPanel() {
   <div class="fer-add"><input type="date" id="ferNovaData" aria-label="Data" /><input type="text" id="ferNovoNome" maxlength="40" placeholder="Nome (ex.: Aniversário da cidade, Véspera de Natal)" /><label class="check-row"><input type="checkbox" id="ferNovoEhFeriado" checked /> é feriado</label><button type="button" class="button outline" id="ferAdd">Adicionar data</button></div>
   <p class="helper">${cctCia() ? 'Pela CCT de Cianorte e Região (cl. 29), Natal, Ano-Novo, Sexta-feira da Paixão e 1º de Maio vêm como loja fechada (em 2027 o 1º de Maio cai num sábado e pode abrir das 8h às 18h); nos demais feriados a loja pode abrir das 8h às 18h (sexta ou sábado até 20h), com 100% sobre as horas.' : cctIvai() ? 'Pela CCT de Ivaiporã e Região (cláusula 28), é proibido trabalhar em feriado nacional, estadual ou municipal sem acordo coletivo: todos vêm como loja fechada. Se a loja tem acordo coletivo para abrir num feriado, mude para Horário normal ou Horário especial.' : 'Natal, Ano-Novo, 1º de Maio e Páscoa já vêm como loja fechada (CCT dos mercados); os demais feriados nacionais e o do Paraná, como horário normal.'} <b>Horário especial</b>: a loja abre e fecha no horário informado (ex.: feriado até 18:00, véspera até 12:00). Quem tem turno até depois sai no fechamento; quem entraria depois do fechamento não trabalha nesse dia (aparece o aviso para você decidir). Para datas que não são feriado (24/12, 31/12), desmarque “é feriado”.</p>`;
 }
+/* build 337: mudar como a loja funciona num dia muda quem trabalha nele. Se o dia está numa semana travada (de qualquer setor
+   ou de um ciclo guardado), avisa e não muda. Devolve true quando está preso. */
+function feriadoPreso(k) {
+  const onde = [];
+  Object.keys(state.sectors).forEach((sk) => {
+    const sec = state.sectors[sk];
+    if (!sec || !sec.weeks) return;
+    [{ inicio: state.baseMonday, semanas: sec.weeks }, ...(sec.ciclos || [])].forEach((c) =>
+      (c.semanas || []).forEach((w, wi) => {
+        if (!w || !w.travada || !c.inicio) return;
+        for (let n = 0; n < 7; n++) {
+          const d = addDias(c.inicio, 7 * wi + n);
+          if (d === k || d.slice(5) === k) onde.push(SECTORS[sk] + ' · Semana ' + (wi + 1) + (c.inicio === state.baseMonday ? '' : ' do ciclo ' + cicloTxt(c.inicio)));
+        }
+      }),
+    );
+  });
+  if (!onde.length) return false;
+  avisaBalao('🔒 Esse dia está numa semana travada:\n' + onde.slice(0, 6).join('\n') + (onde.length > 6 ? '\ne mais ' + (onde.length - 6) : '') + '\n\nMudar o funcionamento da loja nesse dia mudaria a escala dela. Destrave antes e tente de novo. Nada mudou.');
+  return true;
+}
+function refazFeriados() {
+  const fp = document.getElementById('feriadosPanel');
+  if (fp) fp.innerHTML = feriadosPanel();
+}
 function setFeriado(k, patch) {
+  if (feriadoPreso(k)) return void refazFeriados();
   const f = { ...(state.settings.feriados || {}) };
   f[k] = { ...(f[k] || {}), ...patch };
   state.settings.feriados = f;
   render();
-  const fp = document.getElementById('feriadosPanel');
-  if (fp) fp.innerHTML = feriadosPanel();
+  refazFeriados();
+  return true;
 }
 document.addEventListener('change', (ev) => {
   const t = ev.target;
@@ -919,14 +948,15 @@ document.addEventListener('change', (ev) => {
     const k = t.dataset.ferTipo,
       d = new Date(k + 'T12:00:00'),
       base = holidays(d.getFullYear())[k];
-    setFeriado(k, { tipo: t.value, ...(t.value === 'especial' && !(state.settings.feriados || {})[k]?.fecha ? { fecha: '18:00' } : {}) });
-    if (t.value === 'normal' && base && base.closed) toast(cctCia() ? 'Atenção: pela CCT de Cianorte e Região é vedado atender ao público em ' + base.name + ' (cl. 29, §3º), com multa por empregado. Confirme se a loja vai mesmo abrir.' : cctIvai() ? 'Atenção: pela CCT de Ivaiporã e Região só dá para abrir em ' + base.name + ' com acordo coletivo de trabalho (cláusula 28). Confirme se a loja tem o acordo.' : 'Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
+    const mudou = setFeriado(k, { tipo: t.value, ...(t.value === 'especial' && !(state.settings.feriados || {})[k]?.fecha ? { fecha: '18:00' } : {}) });
+    if (mudou && t.value === 'normal' && base && base.closed) toast(cctCia() ? 'Atenção: pela CCT de Cianorte e Região é vedado atender ao público em ' + base.name + ' (cl. 29, §3º), com multa por empregado. Confirme se a loja vai mesmo abrir.' : cctIvai() ? 'Atenção: pela CCT de Ivaiporã e Região só dá para abrir em ' + base.name + ' com acordo coletivo de trabalho (cláusula 28). Confirme se a loja tem o acordo.' : 'Atenção: pela CCT dos mercados o comércio fica fechado em ' + base.name + '. Confirme se a loja vai mesmo abrir.');
   } else if (t.dataset.ferAbre) setFeriado(t.dataset.ferAbre, { abre: t.value });
   else if (t.dataset.ferFecha) setFeriado(t.dataset.ferFecha, { fecha: t.value });
 });
 document.addEventListener('click', (ev) => {
   const ex = ev.target.closest && ev.target.closest('[data-fer-excluir]');
   if (ex) {
+    if (feriadoPreso(ex.dataset.ferExcluir)) return;
     const k = ex.dataset.ferExcluir,
       d = new Date(k + 'T12:00:00'),
       base = /^\d{4}-/.test(k) && holidays(d.getFullYear())[k],
@@ -947,6 +977,7 @@ document.addEventListener('click', (ev) => {
   }
   const del = ev.target.closest && ev.target.closest('[data-fer-del]');
   if (del) {
+    if (feriadoPreso(del.dataset.ferDel)) return;
     const f = { ...(state.settings.feriados || {}) };
     delete f[del.dataset.ferDel];
     state.settings.feriados = f;
@@ -960,7 +991,7 @@ document.addEventListener('click', (ev) => {
       nome = document.getElementById('ferNovoNome').value.trim(),
       eh = document.getElementById('ferNovoEhFeriado').checked;
     if (!v) return toast('Escolha a data.');
-    setFeriado(v, { nome: nome || (eh ? 'Feriado municipal' : 'Horário especial'), tipo: eh ? 'normal' : 'especial', ...(eh ? {} : { fecha: '18:00', naoFeriado: true }) });
+    if (!setFeriado(v, { nome: nome || (eh ? 'Feriado municipal' : 'Horário especial'), tipo: eh ? 'normal' : 'especial', ...(eh ? {} : { fecha: '18:00', naoFeriado: true }) })) return;
     toast('Data adicionada: ' + brData(v) + '. Escolha como a loja funciona nesse dia.', true);
   }
 });

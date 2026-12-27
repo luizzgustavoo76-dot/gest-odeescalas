@@ -1,5 +1,15 @@
 /* eventos.js — cliques e mudanças nos campos da tela
    (parte do antigo app.js; os arquivos carregam na ordem: base, comum, equipe, importar, gerar, ciclo, turnos, folgas, domingos, feriados, pdv, erros, regras, dia, telas, impressao, eventos, inicio) */
+/* build 337: mudar o horário de funcionamento leva os turnos junto em várias semanas, então pergunta antes */
+async function perguntaHorario(oque, antes, novo, verbo, daAbertaEmDiante) {
+  const ok = await confirmaAntes(
+    oque + ' em ' + SECTORS[state.selectedSector] + ': mudar de ' + antes + ' para ' + novo + '?\n\nO turno que ' + verbo + ' nesse horário muda junto ' + (daAbertaEmDiante ? 'da semana aberta em diante' : 'nas 4 semanas') + '. Os outros setores não mudam.',
+    () => 'sim',
+  );
+  if (ok === 'sim') snapDesfazer();
+  else render(); /* cancelou: o campo volta a mostrar o horário que vale */
+  return ok === 'sim';
+}
 document.addEventListener('change', async (event) => {
   const t = event.target,
     w = week();
@@ -48,12 +58,15 @@ document.addEventListener('change', async (event) => {
     const campo = t.id === 'weekClose' ? 'sem' : 'dom',
       atual = fechaSetor(),
       antes = atual[campo];
-    if (!t.value || t.value === antes) return;
-    sector().fechamento = { ...atual, [campo]: t.value };
-    const r = acompanhaFechamento(t.id, antes, t.value, state.selectedSector);
+    const novo = t.value;
+    if (!novo || novo === antes) return;
+    const oque = campo === 'sem' ? 'Fechamento de segunda a sábado' : 'Fechamento do domingo';
+    if (!(await perguntaHorario(oque, antes, novo, 'fechava', false))) return;
+    sector().fechamento = { ...fechaSetor(), [campo]: novo };
+    const r = acompanhaFechamento(t.id, antes, novo, state.selectedSector);
     render();
     toast(
-      (campo === 'sem' ? 'Fechamento de segunda a sábado' : 'Fechamento do domingo') + ' em ' + SECTORS[state.selectedSector] + ': ' + t.value + '.' +
+      oque + ' em ' + SECTORS[state.selectedSector] + ': ' + novo + '.' +
         (r.turnos.length ? ' ' + r.turnos.join(', ') + ' passa' + (r.turnos.length > 1 ? 'm' : '') + ' a terminar no novo horário em ' + r.semanas + ' semana(s). Semanas travadas 🔒 e já realizadas pelo ponto não mudam.' : '') +
         ' Os outros setores não mudam.',
       true,
@@ -90,13 +103,16 @@ document.addEventListener('change', async (event) => {
     const campo = t.id === 'abSem' ? 'sem' : 'dom',
       ab = aberturaSetor(),
       antes = ab[campo];
-    if (!t.value || t.value === antes) return;
-    ab[campo] = t.value;
-    const n = acompanhaAbertura(campo, antes, t.value);
+    const novo = t.value;
+    if (!novo || novo === antes) return;
+    const oque = 'Abertura ' + (campo === 'sem' ? 'de segunda a sábado' : 'do domingo');
+    if (!(await perguntaHorario(oque, antes, novo, 'abria', true))) return;
+    aberturaSetor()[campo] = novo;
+    const n = acompanhaAbertura(campo, antes, novo);
     render();
     toast(
-      'Abertura ' + (campo === 'sem' ? 'de segunda a sábado' : 'do domingo') + ' em ' + SECTORS[state.selectedSector] + ': ' + t.value + '.' +
-        (n ? ' ' + (campo === 'sem' ? 'O turno que abria às ' : 'O domingo que começava às ') + antes + ' passou para ' + t.value + ' em ' + n + ' semana(s), da semana aberta em diante. Semanas travadas 🔒 e do ponto não mudam.' : ''),
+      oque + ' em ' + SECTORS[state.selectedSector] + ': ' + novo + '.' +
+        (n ? ' ' + (campo === 'sem' ? 'O turno que abria às ' : 'O domingo que começava às ') + antes + ' passou para ' + novo + ' em ' + n + ' semana(s), da semana aberta em diante. Semanas travadas 🔒 e do ponto não mudam.' : ''),
       true,
     );
     return;
@@ -159,6 +175,13 @@ document.addEventListener('change', async (event) => {
       toast('Só o administrador pode alterar a data de início do ciclo.');
       return;
     }
+    /* build 337: data apagada ou pela metade não vale (a data do ciclo virava "NaN") */
+    if (!/^20\d\d-\d\d-\d\d$/.test(t.value)) {
+      t.value = monday(state.baseMonday);
+      toast('Escolha uma data válida. A data do ciclo continua a mesma.');
+      return;
+    }
+    if (monday(t.value) !== state.baseMonday) state.undo = {};
     if (window.afdRealizado) window.afdRealizado.troca(monday(t.value));
     else state.baseMonday = monday(t.value);
     render();
@@ -366,7 +389,16 @@ document.addEventListener('change', async (event) => {
     const e = w.employees[+t.dataset.employee],
       f = t.dataset.field;
     if (f === 'name') {
-      roster()[+t.dataset.employee].name = formataNome(t.value) || 'Colaboradora ' + e.id;
+      const antigo = e.name,
+        novo = formataNome(t.value) || 'Colaboradora ' + e.id;
+      roster()[+t.dataset.employee].name = novo;
+      /* build 337: a escala do feriado é guardada pelo nome; quem mudava de nome sumia dela */
+      if (novo !== antigo && !w.employees.some((x) => x !== e && x.name === antigo))
+        Object.values(sector().feriadoEscala || {}).forEach((ef) => {
+          if (!ef || !ef.pessoas || ef.pessoas[antigo] === undefined || ef.pessoas[novo] !== undefined) return;
+          ef.pessoas[novo] = ef.pessoas[antigo];
+          delete ef.pessoas[antigo];
+        });
       render();
       return;
     }
@@ -513,7 +545,16 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (copy) {
-    replicate(copy.dataset.replicate, copy.dataset.alvo || 'todas');
+    const tipo = copy.dataset.replicate,
+      alvo = copy.dataset.alvo || 'todas',
+      faz = () => replicate(tipo, alvo);
+    /* "Copiar tudo" já faz a própria pergunta; na última semana não há "próximas" e replicate só avisa */
+    if (tipo === 'all' || (alvo === 'prox' && state.selectedWeek >= sector().weeks.length - 1)) faz();
+    else
+      confirmaAntes(
+        'Levar ' + ({ shifts: 'os turnos e o domingo', postos: 'as regras dos postos', cfgEquipe: 'a quantidade de colaboradoras' + (hasPdv() ? ' e de PDVs' : ''), rodizioPostos: 'os números do rodízio' }[tipo] || 'os dados') + ' da Semana ' + (state.selectedWeek + 1) + ' para ' + (alvo === 'prox' ? 'as próximas semanas' : 'as outras semanas') + '?\n\nO que está nelas nessa parte será substituído.',
+        faz,
+      );
     return;
   }
   if (suggest) confirmaAntes('Sugerir folgas nesta semana?\n\nAs folgas de todas desta semana são recalculadas (o que você marcou à mão pode mudar).', suggestOffDays);
@@ -532,11 +573,13 @@ document.addEventListener('click', (event) => {
       else delete x.postShifts;
     });
   };
-  if (posts) {
-    levaPlano(0);
-    applyPostPlan(false);
-  }
-  if (event.target.closest('#applyPostsProx')) {
+  if (posts)
+    confirmaAntes('Aplicar o rodízio dos postos em todas as semanas?\n\nOs turnos das colaboradoras são refeitos com os números da Semana ' + (state.selectedWeek + 1) + '.', () => {
+      snapDesfazer();
+      levaPlano(0);
+      applyPostPlan(false);
+    });
+  const aplicaProximas = () => {
     const sec = sector(),
       wi = state.selectedWeek;
     snapDesfazer();
@@ -553,13 +596,14 @@ document.addEventListener('click', (event) => {
     if (hasPdv()) sec.weeks.forEach((x, i) => i >= wi && !x.travada && !x.realizada && assignPdvs(x, i, true));
     render();
     toast('Rodízio da Semana ' + (wi + 1) + ' aplicado nela e nas próximas. As semanas antes dela não mudaram.', true);
-  }
+  };
+  if (event.target.closest('#applyPostsProx'))
+    confirmaAntes('Aplicar o rodízio dos postos na Semana ' + (state.selectedWeek + 1) + ' e nas próximas?\n\nOs turnos das colaboradoras são refeitos nessas semanas.', aplicaProximas);
   /* build 256: rodízio só na semana aberta — calcula o rodízio normal e guarda o resultado só nesta semana; as outras não mudam */
-  if (postsSem) {
+  const aplicaSoSemana = () => {
     const sec = sector(),
       wi = state.selectedWeek,
       w = sec.weeks[wi];
-    if (w.travada || w.realizada) return toast('Semana travada: o rodízio não muda nada nela.');
     snapDesfazer();
     const antes = clone(sec.weeks);
     const ok = applyPostPlan(true);
@@ -573,15 +617,21 @@ document.addEventListener('click', (event) => {
     sec.weeks[wi] = nova;
     render();
     toast('Rodízio aplicado só na Semana ' + (wi + 1) + '. As outras semanas não mudaram.', true);
+  };
+  if (postsSem) {
+    if (week().travada || week().realizada) toast('Semana travada: o rodízio não muda nada nela.');
+    else confirmaAntes('Aplicar o rodízio dos postos só na Semana ' + (state.selectedWeek + 1) + '?\n\nOs turnos das colaboradoras desta semana são refeitos.', aplicaSoSemana);
   }
-  if (clearPosts) {
-    const sec = sector();
-    delete sec.postShifts;
-    delete sec.posts;
-    sec.weeks.forEach((x) => delete x.postShifts);
-    render();
-    toast('Rodízio dos postos voltou ao automático.');
-  }
+  if (clearPosts)
+    confirmaAntes('Limpar os números do rodízio dos postos?\n\nEles voltam ao automático. Os turnos já montados não mudam até você aplicar de novo.', () => {
+      const sec = sector();
+      snapDesfazer();
+      delete sec.postShifts;
+      delete sec.posts;
+      sec.weeks.forEach((x) => !x.travada && delete x.postShifts);
+      render();
+      toast('Rodízio dos postos voltou ao automático.', true);
+    });
   if (gen) generateAll();
   if (und || event.target.closest('#undoTopBtn')) undoGenerate();
 });
@@ -595,6 +645,8 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
   {
     const tv = sector().weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
     if (tv.length) return alertaTravada(tv, 'restaurar as 4 semanas');
+    const cad = sector().weeks.findIndex((w) => cadTravado(w));
+    if (cad >= 0) return avisaCadTravado(cad);
   }
   if (
     await await askConfirm(
@@ -603,7 +655,8 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
         '? Toda a escala deste setor será apagada (os outros setores não mudam).',
     )
   ) {
-    sector().weeks = [0, 1, 2, 3].map(newWeek);
+    /* build 337: a equipe continua do mesmo tamanho (voltava sempre com 12 pessoas) */
+    sector().weeks = sector().weeks.map((w) => ({ ...newWeek(), activeCount: w.employees.length }));
     state.selectedWeek = 0;
     state.notice = '';
     render();
@@ -612,8 +665,9 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
 });
 document.getElementById('resetButton').addEventListener('click', async () => {
   if (week().travada) return alertaTravada([state.selectedWeek + 1], 'restaurar esta semana');
+  if (cadTravado()) return avisaCadTravado();
   if (await await askConfirm('Restaurar somente a semana aberta? Esta ação não muda as outras semanas.')) {
-    sector().weeks[state.selectedWeek] = newWeek();
+    sector().weeks[state.selectedWeek] = { ...newWeek(), activeCount: week().employees.length };
     render();
     toast('A semana ' + (state.selectedWeek + 1) + ' foi restaurada.', true);
   }
