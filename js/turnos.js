@@ -223,6 +223,11 @@ function setActive(n) {
   render();
 }
 function setPdv(n) {
+  /* build 351: menos PDVs trocava o PDV de quem estava no último, também na semana travada */
+  if (week().travada) {
+    alertaTravada([state.selectedWeek + 1], 'mudar a quantidade de PDVs');
+    return render();
+  }
   week().pdvCount = Math.min(30, Math.max(1, +n || 1));
   render();
 }
