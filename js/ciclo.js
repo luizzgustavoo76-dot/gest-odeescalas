@@ -576,12 +576,17 @@ function fichaDoCiclo(sk) {
 }
 function voltaCiclo(ini) {
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
-  const atual = state.baseMonday;
+  const atual = state.baseMonday,
+    semEle = []; /* build 343: setor em uso que não tem esse ciclo guardado: avisa, porque a escala dele não é dessa data */
   Object.keys(state.sectors).forEach((sk) => {
     const sec = state.sectors[sk],
       lista = (sec && sec.ciclos) || [],
       i = lista.findIndex((c) => c.inicio === ini);
-    if (i < 0) return;
+    if (i < 0) {
+      const nomes = ((state.roster && state.roster[sk]) || []).slice(0, Math.max(0, ...((sec && sec.weeks) || []).map((w) => w.employees.length)));
+      if (nomes.some((r) => r && r.name && !/^colaboradora \d+$/i.test(r.name))) semEle.push(SECTORS[sk]);
+      return;
+    }
     const alvo = lista[i];
     lista.splice(i, 1);
     lista.unshift({ inicio: atual, guardado: new Date().toISOString(), semanas: JSON.parse(JSON.stringify(sec.weeks)) });
@@ -596,6 +601,7 @@ function voltaCiclo(ini) {
   state.notice = 'Ciclo ' + cicloTxt(ini) + ' aberto. O ciclo que estava na tela ficou guardado.';
   render();
   toast('Ciclo ' + cicloTxt(ini) + ' aberto.', true);
+  if (semEle.length) avisaBalao('⚠️ ' + semEle.join(', ') + (semEle.length > 1 ? ' não têm' : ' não tem') + ' o ciclo ' + cicloTxt(ini) + ' guardado.\n\nO que aparece ali é a escala do ciclo ' + cicloTxt(atual) + ', com as datas erradas. Não mude nem imprima esse setor aqui: volte antes ao ciclo ' + cicloTxt(atual) + '.');
 }
 document.addEventListener('click', async (e) => {
   const av = e.target.closest && e.target.closest('#cicloAvancar'),

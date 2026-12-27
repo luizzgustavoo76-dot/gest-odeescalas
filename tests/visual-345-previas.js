@@ -1,4 +1,4 @@
-/* build 344: postos sem ninguém numa linha, cor do turno, folgas sem ano e ordenar numa lista no celular */
+/* build 345: postos sem ninguém numa linha, cor do turno, folgas sem ano e ordenar numa lista no celular */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

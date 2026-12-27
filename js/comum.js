@@ -24,7 +24,7 @@ function offText(e) {
   const t = offTextBase(e);
   return e.folgaFixa && e.folgaFixa.length && !/^(Férias|Atestado|Afastamento|Definir)/i.test(t) ? t + ' 🔒' : t;
 }
-/* build 344: no resumo do celular, as folgas sem o ano e a ausência de dias seguidos como "de … a …" */
+/* build 345: no resumo do celular, as folgas sem o ano e a ausência de dias seguidos como "de … a …" */
 function folgaCel(e) {
   const fora = DAYS.map((d, i) => (ausente(e, d[0]) ? i : -1)).filter((i) => i >= 0),
     seguidos = fora.length > 2 && fora[fora.length - 1] - fora[0] === fora.length - 1;

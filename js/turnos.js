@@ -798,7 +798,7 @@ function postsPanel() {
         return `<span class="post-col"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${n !== s && s ? ' · ' + s + ' vaga' + (s === 1 ? '' : 's') : ''}${fora ? ' · ' + fora + ' de férias/atestado nesta semana' : ''}</small></span>`;
       })
       .join(''),
-    /* build 344: posto sem ninguém na semana não ocupa um quadro inteiro; os quadros ficam numa linha que abre ao tocar */
+    /* build 345: posto sem ninguém na semana não ocupa um quadro inteiro; os quadros ficam numa linha que abre ao tocar */
     semGente = keys.filter((k) => !w.employees.some((e) => e.station === k && !saiuDaSemana(e))),
     quadros = (ks) => ks
       .map((k) => {

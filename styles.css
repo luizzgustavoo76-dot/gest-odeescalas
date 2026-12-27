@@ -1632,7 +1632,7 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   .rel-vazio thead{display:none}
 }
 
-/* build 344: acertos de alinhamento, letra cortada e botões pequenos no celular */
+/* build 345: acertos de alinhamento, letra cortada e botões pequenos no celular */
 .user-chip .who-nivel{display:none}
 .hero #acharBtn{margin-right:0;align-self:center}.hero .status{align-self:center}
 #userMenu{width:max-content;max-width:calc(100vw - 28px)}
@@ -1663,7 +1663,7 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   body.resumo-cel #scheduleTable tr.grp{padding:0;margin-bottom:6px}
 }
 
-/* build 344: menos coisa na tela (postos sem ninguém numa linha, setas à direita e ordenar numa lista no celular) */
+/* build 345: menos coisa na tela (postos sem ninguém numa linha, setas à direita e ordenar numa lista no celular) */
 .pp-sem{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}.pp-sem>summary{cursor:pointer;padding:10px 12px;font-size:13px;color:var(--muted)}.pp-sem>summary b{color:var(--navy)}.pp-sem>.pp-grid{padding:0 12px 12px}
 .rel-ordena{display:none}
 @media screen and (max-width:760px){

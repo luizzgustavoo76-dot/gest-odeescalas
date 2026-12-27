@@ -1,4 +1,4 @@
-/* build 344: letra cortada, campos alinhados e área de toque no celular */
+/* build 345: letra cortada, campos alinhados e área de toque no celular */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

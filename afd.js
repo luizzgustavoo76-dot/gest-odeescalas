@@ -1310,7 +1310,7 @@
     document.body.appendChild(o);
     window.__relatorio = R;
     pintaRel(o, R, cols);
-    /* build 344: no celular, uma lista no lugar dos dez botões de ordenar */
+    /* build 345: no celular, uma lista no lugar dos dez botões de ordenar */
     const oc = o.querySelector('#relOrdenaCel');
     if (oc)
       oc.addEventListener('change', () => {
