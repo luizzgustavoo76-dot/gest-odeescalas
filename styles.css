@@ -1575,3 +1575,34 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 .adm-sit td:first-child small{display:block;color:#697386}#admConteudo .adm-sit td{color:#374151}
 #admConteudo .adm-sit td.sit-ok{color:#14673f;font-weight:700}#admConteudo .adm-sit td.sit-at{color:#92400e;font-weight:700}#admConteudo .adm-sit td.sit-mal{color:#a1161a;font-weight:700}
 @media print{#avisosSemana{display:none!important}}
+
+/* build 340: achar pessoa, partes que abrem no celular e domingo em linhas no celular */
+.hero #acharBtn{margin-left:auto;margin-right:16px;align-self:center;white-space:nowrap}
+.achar-ov{align-items:flex-start!important;padding-top:7vh!important}.achar-box{width:min(520px,94vw)!important;max-width:none!important;max-height:80vh;display:flex;flex-direction:column;gap:10px}
+.achar-topo{display:flex;gap:8px}.achar-topo input{flex:1;min-width:0;margin:0!important;font-size:16px}
+.achar-lista{overflow:auto;display:flex;flex-direction:column;gap:8px}.achar-nota{color:var(--muted);font-size:14px;margin:4px 0}
+.achar-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--ink,#1f2937)}
+.achar-item:hover,.achar-item:focus-visible{border-color:var(--navy);background:#f6f9fe}.achar-item b{display:block;color:var(--navy);font-size:15px}.achar-item span{display:block;font-size:13px;margin:2px 0 4px}
+.achar-item small{display:flex;gap:8px;font-size:13px;padding:2px 6px;border-radius:6px}.achar-item small i{font-style:normal;color:var(--muted);flex:none}.achar-item small.atual{background:#eef3fb;font-weight:700}
+@media print{#acharBtn{display:none!important}}
+@media screen and (max-width:760px){
+  .so-pc{display:none}
+  .hero #acharBtn{margin:8px 0 0;width:100%}
+  .parte-cel>.section-heading{cursor:pointer}
+  .parte-cel>.section-heading h2::after{content:' ▴';color:#b91c1c;font-size:.8em}
+  .parte-fechada>.section-heading h2::after{content:' ▾'}
+  .parte-cel #toggleOperators,.parte-cel #toggleBoard,.parte-cel #toggleOff{display:none!important}
+  .parte-fechada>*:not(.section-heading){display:none!important}
+  .parte-fechada>.section-heading{margin-bottom:0!important}
+  .parte-fechada>.section-heading>*:not(:first-child),.parte-fechada>.section-heading p:not(.eyebrow):not(.validation){display:none!important}
+  body.com-ficha .operators.parte-fechada #operatorsList{display:block!important;height:0;overflow:hidden}
+  #sundaySchedule table,#sundaySchedule tbody{display:block;min-width:0!important;width:100%!important}#sundaySchedule thead{display:none}
+  #sundaySchedule tbody tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:10px 100px 10px 12px;position:relative;border-bottom:1px solid var(--line)}
+  #sundaySchedule tbody td{display:block;padding:0!important;border:0!important;min-width:0;width:auto!important;text-align:left!important}
+  #sundaySchedule tbody td[colspan]{width:100%!important}
+  #sundaySchedule .d-nome{font-weight:700;font-size:15px;color:var(--navy);flex:1 0 100%}#sundaySchedule td.sun-rem{position:absolute;right:12px;top:10px}
+  #sundaySchedule .d-posto{flex:1 0 100%}#sundaySchedule .d-turno{flex:1 0 100%}
+  #sundaySchedule .d-ent,#sundaySchedule .d-int,#sundaySchedule .d-sai{font-size:13px}
+  #sundaySchedule .d-ent::before{content:'Entrada '}#sundaySchedule .d-int::before{content:'Intervalo '}#sundaySchedule .d-sai::before{content:'Saída '}
+  .rel-vazio thead{display:none}
+}

@@ -256,7 +256,11 @@
       erro('Conexão perdida','Não foi possível salvar na nuvem. As últimas alterações não foram salvas. Reconecte e carregue de novo a versão da nuvem.',()=>carregar(true));
     }finally{pushing=false;if(again){again=false;agendar()}}
   }
-  function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
+  let ondeAntes=null;
+  function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);
+    /* build 340: só trocar de semana ou de setor não é alteração: não assusta com "Alterações pendentes" (o envio confere do mesmo jeito) */
+    const onde=state.selectedSector+'|'+state.selectedWeek,soOlhou=ondeAntes!==null&&onde!==ondeAntes&&!timer;ondeAntes=onde;
+    if(!soOlhou)status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
   /* atualização automática: confere se saiu versão nova e recarrega sozinho */
   const meuBuild=(document.querySelector('meta[name=build]')||{}).content;
   let verificando=false,novaVersao=null;

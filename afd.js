@@ -1305,7 +1305,7 @@
       ${R.semNomes ? `<p class="afd-sem-nomes">⚠️ O último arquivo do ponto veio sem os nomes de <b>${R.semNomes.n} de ${R.semNomes.total}</b> pessoas, então quem o relógio não identificou não aparece com falta aqui. Gere o arquivo de novo com data inicial <b>${DATA_ANTIGA}</b> e final de hoje.</p>` : ''}
       ${kComDado.length ? `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${kComDado.map((k) => `<button type="button" class="button outline" data-rel-copia="${k}">${esc(SECTORS[k])}</button>`).join('')}${kComDado.length > 1 ? '<button type="button" class="button outline" data-rel-copia="">Todos</button>' : ''}</div>` : ''}
       ${R.lista.length ? '<p class="rel-legenda"><span><i class="rel-bar erro"></i>teve falta</span><span><i class="rel-bar atencao"></i>teve atraso</span><span><b class="rel-esq">⚠</b> atraso de 2h ou mais num dia: provável ponto esquecido</span><span>Clique no <b>nome</b> para ver os dias · clique no <b>título da coluna</b> para ordenar</span></p>' : ''}
-      <div class="afd-scroll rel-scroll"><table class="afd-tbl afd-resumo rel-tbl"><thead><tr>${cols.map((c) => `<th data-ord="${c.k}" title="Ordenar por ${c.t.toLowerCase()}">${c.t}<span class="rel-seta"></span></th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>`;
+      <div class="afd-scroll rel-scroll"><table class="afd-tbl afd-resumo rel-tbl${R.lista.length ? '' : ' rel-vazio'}"><thead><tr>${cols.map((c) => `<th data-ord="${c.k}" title="Ordenar por ${c.t.toLowerCase()}">${c.t}<span class="rel-seta"></span></th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>`;
     document.body.appendChild(o);
     window.__relatorio = R;
     pintaRel(o, R, cols);

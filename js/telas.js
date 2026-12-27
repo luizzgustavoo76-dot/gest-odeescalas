@@ -256,6 +256,7 @@ function renderWeekSticky() {
       const a = ev.target.closest('[data-ws-ir]');
       if (a) {
         const el = document.querySelector(a.dataset.wsIr);
+        abreParteDe(el);
         if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - bar.offsetHeight - 8, behavior: 'smooth' });
         return;
       }
@@ -489,7 +490,7 @@ function renderSunday() {
         const pl = sundayPlan(week(), e),
           end = time(pl.en),
           lunch = pl.brk ? time(pl.brk[0]) + '–' + time(pl.brk[1]) + ' (' + (pl.brk[1] - pl.brk[0]) + ' min)' : '—';
-        return `<tr data-ei="${week().employees.indexOf(e)}"><td>${escape(e.name)}</td><td>${seletorTurnoDom(e)}</td>${hasPosts() ? `<td>${sundayStationText(e)}</td>` : ''}<td>${time(pl.st)}</td><td>${lunch}</td><td>${end}</td><td class="sun-rem"><button type="button" class="remove-btn" data-sun-rem="${week().employees.indexOf(e)}" title="Tirar ${escape(e.name)} deste domingo">Remover</button></td></tr>`;
+        return `<tr data-ei="${week().employees.indexOf(e)}"><td class="d-nome">${escape(e.name)}</td><td class="d-turno">${seletorTurnoDom(e)}</td>${hasPosts() ? `<td class="d-posto">${sundayStationText(e)}</td>` : ''}<td class="d-ent">${time(pl.st)}</td><td class="d-int">${lunch}</td><td class="d-sai">${end}</td><td class="sun-rem"><button type="button" class="remove-btn" data-sun-rem="${week().employees.indexOf(e)}" title="Tirar ${escape(e.name)} deste domingo">Remover</button></td></tr>`;
       })
       .join('');
   const columns = (ehCaixa() ? 6 : 5) + 1;
@@ -998,6 +999,7 @@ function mostraErrosSemana() {
   const el = document.getElementById('scheduleWarning'),
     d = el.querySelector('details');
   if (d) d.open = true;
+  abreParteDe(el);
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function renderWarning() {
