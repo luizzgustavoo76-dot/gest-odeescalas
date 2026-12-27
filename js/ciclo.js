@@ -21,6 +21,12 @@ function ciclosPanel() {
   ${cs.length ? `<p class="helper"><b>Ciclos anteriores</b> (${SECTORS[state.selectedSector]})</p><ul class="ciclos-lista">${cs.map((c) => `<li><span>${cicloTxt(c.inicio)}</span><button type="button" class="button outline" data-ciclo="${c.inicio}">Voltar a este ciclo</button></li>`).join('')}</ul>` : '<p class="helper">Nenhum ciclo anterior guardado ainda.</p>'}${alterarDataBox()}</div>`;
 }
 function avancaDomingos(velhas, novas, reais = velhas) {
+  /* build 350: quem já saiu da escala, ou está de férias/atestado nesse domingo, não ocupa a vez (o domingo ficava com gente a menos).
+     Vai pela data do ciclo novo: aqui o app ainda está com a data do ciclo que termina. */
+  const fora = (i, wi) => {
+    const d = addDias(state.baseMonday, 28 + 7 * wi);
+    return ((roster()[i] || {}).aus || []).some((x) => x.de <= d && d <= x.ate);
+  };
   /* continua a sequência: quem trabalhou no último domingo do ciclo anterior não trabalha no primeiro do novo; mantém a quantidade de cada semana */
   const works = (w, i) => !!(w && w.employees[i] && w.employees[i].sundayWork),
     feitos = {},
@@ -33,7 +39,7 @@ function avancaDomingos(velhas, novas, reais = velhas) {
     w.employees.forEach((e) => (e.sundayWork = false));
     const cand = w.employees
         .map((e, i) => i)
-        .filter((i) => !works(ant, i) && !semDomingo(w.employees[i]) && !semDomingo((roster()[i] || {})))
+        .filter((i) => !works(ant, i) && !fora(i, wi) && !semDomingo(w.employees[i]) && !semDomingo((roster()[i] || {})))
         .sort((a, b) => count(a) - count(b) || a - b),
       pick = [],
       take = (i) => {
