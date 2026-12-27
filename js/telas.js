@@ -1028,3 +1028,42 @@ function painelRecolhivel(secao, botao, chave) {
   set(c);
   botao.addEventListener('click', () => set(!secao.classList.contains('collapsed')));
 }
+/* build 334: + e − das tabelas (Cobertura por horário e Análise de folgas), Aplicar e Descartar redesenham a tela e a barra do rascunho
+   muda de tamanho: a tela pulava para cima/baixo e para o lado. Aqui o botão tocado (ou a tabela, no Aplicar/Descartar) volta para o
+   mesmo lugar da tela antes do próximo quadro, na página e dentro da tabela que rola para o lado. */
+const ANCORA_SEL = '[data-oa],[data-ajuste],[data-bpost],[data-bpasso],#cobAplicar,#cobDescartar,#rascAplicar,#rascDescartar';
+function chaveAncora(el) {
+  if (el.id === 'cobAplicar' || el.id === 'cobDescartar') return { sel: '#coverageBoard', i: 0 };
+  if (el.id === 'rascAplicar' || el.id === 'rascDescartar') return { sel: '#offAnalysis .oa-unif', i: 0 };
+  const sel = el.tagName.toLowerCase() + [...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => '[' + a.name + '="' + CSS.escape(a.value) + '"]').join('');
+  return { sel, i: [...document.querySelectorAll(sel)].indexOf(el) };
+}
+function posAncora(k) {
+  const el = document.querySelectorAll(k.sel)[Math.max(0, k.i)];
+  if (!el) return null;
+  const r = el.getBoundingClientRect(),
+    w = el.closest('.table-wrap');
+  return { el, top: r.top, left: r.left, w };
+}
+document.addEventListener(
+  'click',
+  (ev) => {
+    const t = ev.target.closest && ev.target.closest(ANCORA_SEL);
+    if (!t) return;
+    const k = chaveAncora(t),
+      p0 = posAncora(k);
+    if (!p0) return;
+    const corrige = () => {
+      const p1 = posAncora(k);
+      if (!p1) return;
+      const dx = p1.left - p0.left,
+        dy = p1.top - p0.top;
+      if (p1.w && Math.abs(dx) >= 1) p1.w.scrollLeft += dx;
+      if (Math.abs(dy) >= 1) window.scrollBy(0, dy);
+    };
+    /* depois de todos os cliques terem redesenhado a tela, antes de pintar */
+    setTimeout(corrige, 0);
+    requestAnimationFrame(corrige);
+  },
+  true,
+);
