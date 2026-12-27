@@ -409,7 +409,7 @@ function row(e) {
   /* férias/atestado a semana inteira: sem turno, posto, PDV nem horários */
   if (fora)
     return `<tr class="aus-row fora"><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno">—</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(POST_NAMES[e.station] || '—')}">${escape(POST_NAMES[e.station] || '—')}</td>` : ''}<td data-label="Entrada">—</td><td data-label="Almoço">—</td><td data-label="Saída">—</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${ausNota(e).replace(/^ · /, '')}</small></td><td data-label="Saída máx. (c/ extra)">—</td></tr>`;
-  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Saída máx. (c/ extra)">${plus(s.end, EXTRA_MAX)}</td></tr>`;
+  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e).replace(/<[^>]+>/g, ''))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Saída máx. (c/ extra)">${plus(s.end, EXTRA_MAX)}</td></tr>`;
 }
 function renderSchedule() {
   /* quem está fora a semana inteira (férias/atestado): com postos, fica no fim do PRÓPRIO posto (com a marca de férias); sem postos, no fim da tabela */
@@ -718,7 +718,7 @@ function pdvsDaFaixaFn(emps) {
       }
       return String(n);
     };
-    return `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.map(marca).join(' · ')}</small>`;
+    return `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.map((n, i) => (i < ns.length - 1 ? `<span class="junto">${marca(n)} ·</span>` : marca(n))).join(' ')}</small>`;
   };
   return Object.assign(fn, { avisos });
 }

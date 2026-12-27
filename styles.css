@@ -1445,3 +1445,36 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 #coverageBoard{table-layout:fixed}
 #coverageBoard th:first-child,#coverageBoard td:first-child{width:112px}
 #coverageBoard td{white-space:normal}
+
+/* build 335: acertos de alinhamento da varredura visual (só tela; a impressão não muda) */
+@media screen{
+  main section>.section-heading{margin-bottom:14px}
+  main section.collapsed>.section-heading{margin-bottom:0}
+  .settings .tab-panel.active{margin-top:14px}
+  .status:has([data-sync="ok"]){color:var(--green)}.status:has([data-sync="ok"]) span{background:var(--green)}
+  .model-toggle:has(>:only-child){grid-template-columns:1fr}
+  .cov-pdv .junto{white-space:nowrap}
+  .notice-icon{flex:none}
+  .resumo-table thead th{padding:8px}
+  .sort-button{white-space:nowrap}
+}
+@media screen and (min-width:761px){
+  main .section-heading .button{min-height:38px!important;height:38px;padding:0 14px!important;font-size:13px!important}
+  .top-actions .button.print4-action{min-height:38px}
+}
+@media screen and (max-width:760px){
+  .hero h1{font-size:20px}
+  /* Desfazer, erros, Imprimir e ⋯ numa linha só */
+  .top-actions{column-gap:6px!important}
+  .top-undo .undo-main{padding:0 8px!important}.top-undo .undo-mais{padding:0 7px!important}
+  .top-actions .err-chip{gap:6px;padding-right:10px}.top-actions .err-chip .ec-dot{width:20px;height:20px;font-size:12px}
+  .top-actions:not(.aberta) .mais-acoes{min-width:42px;padding:0 8px!important}
+  /* quadro de folgas: o nome do posto não invade a coluna do domingo */
+  .off-analysis .oa-table thead th:first-child{width:29%}
+  .off-analysis .oa-table thead th{font-size:9.5px;letter-spacing:0}
+  .rel-tbl td:first-child{justify-content:flex-start;white-space:normal}
+}
+@media screen and (max-width:385px){
+  .hero h1{font-size:18px}
+  .top-undo .undo-main{font-size:0!important}.top-undo .undo-main::before{content:'↶';font-size:17px}
+}

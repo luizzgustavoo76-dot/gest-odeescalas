@@ -1,0 +1,30 @@
+/* build 335: acertos de alinhamento (sem código aparecendo no resumo do celular, topo numa linha, títulos com espaço, status verde) */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const abre=async(op)=>{const A=await (await b.newContext(op)).newPage();A.errs=[];A.on('pageerror',e=>A.errs.push(e.message));
+ await A.clock.setFixedTime(new Date('2026-12-16T10:30:00-03:00'));
+ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+ await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2000);
+ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=true;document.querySelectorAll('.ask-overlay,#hojeOv').forEach(o=>o.remove());state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';
+  for(let i=0;i<4;i++){state.selectedWeek=i;setActive(18);setPdv(10)}state.selectedWeek=1;render()});await A.waitForTimeout(400);return A};
+for(const w of [390,360]){const C=await abre({viewport:{width:w,height:800},isMobile:true,hasTouch:true});
+ const r=await C.evaluate(()=>{const pr=[...document.querySelectorAll('#scheduleTable td[data-label="Posto"]')].map(x=>x.dataset.print);
+  const topo=['.top-undo','#errChip','#printFileButton','#maisAcoes'].map(s=>document.querySelector(s).getBoundingClientRect()).filter(x=>x.width).map(x=>Math.round(x.top+x.height/2));
+  const th=[...document.querySelectorAll('#offAnalysis th.oa-row')].filter(x=>x.offsetWidth&&x.scrollWidth>x.clientWidth+1).length;
+  return{html:pr.filter(x=>/[<>]/.test(x)).length,apos:pr.filter(x=>/\(após \d\d:\d\d\)/.test(x)).length,topo,th,lado:document.documentElement.scrollWidth}});
+ T(w+'px: resumo sem código e com "(após …)"',r.html===0&&r.apos>0,JSON.stringify(r));
+ T(w+'px: Desfazer, erros, Imprimir e ⋯ na mesma linha',Math.max(...r.topo)-Math.min(...r.topo)<=3,r.topo.join(' '));
+ T(w+'px: nome do posto cabe na coluna do quadro de folgas',r.th===0);
+ T(w+'px: a página não rola de lado',r.lado<=w,String(r.lado));
+ T(w+'px: sem erros de script',!C.errs.length,C.errs.join(' | '))}
+const P=await abre({viewport:{width:1366,height:800}});
+const g=await P.evaluate(()=>['#sundaySchedule','#offAnalysis','#resumoCiclo'].map(s=>{const h=document.querySelector(s+' .section-heading'),x=[...h.parentElement.children].slice([...h.parentElement.children].indexOf(h)+1).find(e=>e.offsetHeight);return Math.round(x.getBoundingClientRect().top-h.getBoundingClientRect().bottom)}));
+T('título com espaço antes da tabela',g.every(x=>x>=10),g.join(' '));
+T('botões da mesma fila com a mesma altura',await P.evaluate(()=>[...document.querySelectorAll('.section-heading .op-head-actions')].every(f=>new Set([...f.querySelectorAll('.button')].map(b=>b.offsetHeight)).size<=1)));
+await P.waitForFunction(()=>document.getElementById('statusText').dataset.sync==='ok',null,{timeout:15000});
+T('"Sincronizado com a nuvem" em verde',await P.evaluate(()=>getComputedStyle(document.querySelector('.status')).color==='rgb(20, 132, 90)'));
+T('sem erros de script',!P.errs.length,P.errs.join(' | '));
+await b.close()})();
