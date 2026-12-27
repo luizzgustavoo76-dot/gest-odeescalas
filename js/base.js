@@ -484,6 +484,14 @@ function load() {
 } /* dados só da nuvem: nada é lido do aparelho (veja sync.js) */
 var state;
 const clone = (value) => JSON.parse(JSON.stringify(value));
+/* build 346: durante UM desenho da tela a escala não muda, então a mesma conta (dia fechado, erros, CLT) é feita uma vez só.
+   A memória nasce no render(), depois dos acertos iniciais, e é jogada fora no fim dele; fora do desenho tudo é calculado na hora. */
+let memoTela = null;
+function naTela(chave, conta) {
+  if (!memoTela) return conta();
+  if (!memoTela.has(chave)) memoTela.set(chave, conta());
+  return memoTela.get(chave);
+}
 function sector() {
   if (!state.sectors[state.selectedSector]) state.sectors[state.selectedSector] = newSector();
   return state.sectors[state.selectedSector];

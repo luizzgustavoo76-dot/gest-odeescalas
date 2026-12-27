@@ -10,6 +10,8 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.evaluate(()=>window.TESTE_AUTO_OK=1);await A.waitForTimeout(600);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-11-08';setActive(12);week().employees.forEach((e,i)=>e.sundayWork=i<5);suggestOffFor(week());boardPosto='';modoAjuste=true;render()});
+/* build 342: no celular essas duas partes começam fechadas */
+await A.evaluate(()=>{poeParte(PARTES_CEL[2],true);poeParte(PARTES_CEL[4],true)});await A.waitForTimeout(200);
 const pos=s=>A.evaluate(s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.top),Math.round(r.left)]},s);
 const toca=async(s)=>{await A.hover(s);await A.waitForTimeout(80);const a=await pos(s);await A.click(s);await A.waitForTimeout(300);const c=await pos(s);return [c[0]-a[0],c[1]-a[1]]};
 const ini=await A.evaluate(()=>[...document.querySelectorAll('#coverageBoardBody .oa-b[data-day="segunda"]')][6].dataset.ini);

@@ -39,7 +39,7 @@
   const aviso=(m,ok)=>{const e=ov.querySelector('#admMsg');e.textContent=m||'';e.dataset.ok=ok?'1':'';e.hidden=!m;if(m)e.scrollIntoView({block:'nearest'})};
   const setorHtml=s=>`<option value="" ${!s?'selected':''}>Todos os setores</option>`+SETORES.map(([k,n])=>`<option value="${k}" ${k===s?'selected':''}>${n}</option>`).join('');
   const niveisHtml=s=>NIVEIS.map(([id,n])=>`<option value="${id}" ${id===s?'selected':''}>${n}</option>`).join('');
-  const fmt=t=>t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const fmt=t=>t&&!isNaN(new Date(t))?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
   const rel=t=>{if(!t)return 'nunca entrou';const d=(Date.now()-new Date(t))/6e4;if(d<2)return 'agora há pouco';if(d<60)return Math.round(d)+' min atrás';if(d<1440)return Math.round(d/60)+' h atrás';return Math.round(d/1440)+' dia(s) atrás'};
   const gerarSenha=()=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint32Array(10));r.forEach(n=>s+=a[n%a.length]);return s};
 
@@ -114,10 +114,11 @@
       <div class="adm-lote" id="admLote"></div>
       <div id="admLista"></div>`;
   }
+  const qtUsu=n=>n+(n===1?' usuário':' usuários');
   function desenhaLista(){
     const r=filtrada(),box=ov.querySelector('#admLista');if(!box)return;
     box.innerHTML=r.length?r.map(cartao).join(''):'<p class="adm-vazio">Nenhum usuário encontrado.</p>';
-    ov.querySelector('#admTotal').textContent=lista.length+' usuário(s)'+(r.length!==lista.length?' · '+r.length+' exibido(s)':'');
+    ov.querySelector('#admTotal').textContent=qtUsu(lista.length)+(r.length!==lista.length?' · mostrando '+r.length:'');
     desenhaLote();
   }
   function desenhaLote(){
@@ -246,12 +247,12 @@
   async function carrega(){
     try{const r=await chama({acao:'listar'});lista=r.usuarios||[];ultimoBackup=r.ultimo_backup||null;erros24=r.erros_24h||0;marcados=new Set([...marcados].filter(i=>lista.some(u=>u.id===i)));
       if(!ov||!ov.isConnected)return; /* build 235: o painel foi fechado antes de terminar de carregar */
-      ov.querySelector('#admTotal').textContent=lista.length+' usuário(s)';mostra()}
+      ov.querySelector('#admTotal').textContent=qtUsu(lista.length);mostra()}
     catch(e){if(!ov||!ov.isConnected)return;ov.querySelector('#admConteudo').innerHTML='<p class="adm-vazio">Não foi possível carregar os usuários: '+esc(e.message)+'</p>'}
   }
   function mostra(){
     ov.querySelectorAll('.adm-abas button').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
-    const box=ov.querySelector('#admConteudo');aviso('');
+    const box=ov.querySelector('#admConteudo');aviso('');ov.querySelector('#admNiveis').hidden=aba!=='usuarios'; /* build 341 */
     if(aba==='resumo'){box.innerHTML=resumo();ligaResumo()}
     else if(aba==='usuarios'){box.innerHTML=usuarios();ligaUsuarios();desenhaLista()}
     else if(aba==='turnos'){const o=ov;window.turnosLojas.mostra(box,ctx.sb,lista,()=>ov===o&&aba==='turnos')} /* build 312: turnos-lojas.js */
@@ -331,7 +332,7 @@
       <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="turnos">Todos os turnos</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
       <p id="admMsg" class="adm-msg" hidden></p>
       <div id="admConteudo"><p class="adm-vazio">Carregando…</p></div>
-      <p class="adm-ajuda">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
+      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
     document.body.appendChild(ov);
     ov.querySelector('#admFechar').addEventListener('click',fechaPainel);
     ov.querySelector('.adm-abas').addEventListener('click',e=>{const b=e.target.closest('button[data-aba]');if(!b)return;aba=b.dataset.aba;mostra()});

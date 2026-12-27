@@ -28,15 +28,19 @@ render();
 (function () {
   const desenha = render;
   render = function () {
-    const v = desenha.apply(this, arguments);
-    for (const gancho of afterRender) {
-      try {
-        gancho();
-      } catch (e) {
-        console.warn(e);
+    try {
+      const v = desenha.apply(this, arguments);
+      for (const gancho of afterRender) {
+        try {
+          gancho();
+        } catch (e) {
+          console.warn(e);
+        }
       }
+      return v;
+    } finally {
+      memoTela = null;
     }
-    return v;
   };
 })();
 afterRender.push(addBars);

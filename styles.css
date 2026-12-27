@@ -270,11 +270,11 @@ body.adm-aberto{overflow:hidden}
 #verComo{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff4d6;border:2px solid #e0a800;color:#6b4a00;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700}
 #verComo[hidden]{display:none}#verComo .button{padding:7px 14px;min-height:0;font-size:13px}
 #contaNova{background:#e8f1ff;border:2px solid #7aa7e8;color:#173766;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}#contaNova[hidden]{display:none}
-#userBar #pwBtn{padding:6px 12px;min-height:0;font-size:13px}
+
 #passForm p{margin:0}
 /* desfazer/refazer e histórico da conta */
 #userBar .icone{padding:4px 10px;min-height:0;font-size:18px;line-height:1.2}#userBar .icone:disabled{opacity:.35;cursor:default}
-#userBar #histBtn{padding:6px 12px;min-height:0;font-size:13px}
+
 #histOverlay{position:fixed;inset:0;background:rgba(15,25,45,.55);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .hist-box{background:#fff;border-radius:14px;width:100%;max-width:760px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .hist-box header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.hist-box h2{margin:0;font-size:19px;color:#173766}.hist-box small{color:#697386}
@@ -1575,3 +1575,112 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 .adm-sit td:first-child small{display:block;color:#697386}#admConteudo .adm-sit td{color:#374151}
 #admConteudo .adm-sit td.sit-ok{color:#14673f;font-weight:700}#admConteudo .adm-sit td.sit-at{color:#92400e;font-weight:700}#admConteudo .adm-sit td.sit-mal{color:#a1161a;font-weight:700}
 @media print{#avisosSemana{display:none!important}}
+
+/* build 340: tabelas do Painel ADM alinhadas ao título da coluna e com letra legível; no celular o texto quebra em vez de sumir */
+.adm-matriz td:not(:first-child):not(.mE):not(.mV){text-align:left;color:#3b475c}
+@media (max-width:640px){
+  .adm-matriz table{min-width:0}
+  .adm-matriz th,.adm-matriz td{white-space:normal;min-width:0;padding:8px 4px;overflow-wrap:anywhere}
+  .adm-matriz th{overflow-wrap:normal;letter-spacing:0;font-size:10px}
+  .adm-matriz .button{padding:7px 10px;font-size:12.5px;min-height:0;white-space:nowrap}
+  /* "Como está cada loja" tem seis colunas: no celular cada loja vira um bloco */
+  .adm-sit,.adm-sit tbody{display:block}.adm-sit thead{display:none}
+  .adm-sit tr{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 0;border-bottom:1px solid #e5e8ed}
+  .adm-matriz .adm-sit td{border:0;padding:0;grid-column:1/-1}
+  .adm-matriz .adm-sit td:first-child{grid-column:1;font-weight:700}.adm-matriz .adm-sit td:last-child{grid-column:2;grid-row:1/3}
+  .adm-sit td:nth-child(2)::before{content:'Ciclo de hoje: '}.adm-sit td:nth-child(3)::before{content:'Próximo ciclo: '}.adm-sit td:nth-child(4)::before{content:'Erros: '}.adm-sit td:nth-child(5)::before{content:'Última edição: '}
+  .adm-sit td:not(:first-child)::before{color:#697386;font-weight:400}
+}
+
+/* build 341: os botões do balão do feriado ficam sempre à vista, sem precisar descer a lista */
+.fer-box .ask-actions{position:sticky;bottom:-22px;background:#fff;z-index:3;margin:16px -24px 0;padding:12px 24px 14px}
+@media(max-width:620px){.fer-box .ask-actions{bottom:-16px;margin:16px -16px 0;padding:10px 16px 12px;gap:8px}.fer-box .ask-actions .button{flex:1 1 auto;padding:10px 12px;font-size:13px}.fer-box .ask-actions [data-fer-aba]{order:3;flex-basis:100%}}
+.fer-box .ask-actions .fer-msg{flex:1 0 100%;margin:0}.fer-box .ask-actions .fer-msg:empty{display:none}
+
+/* build 341: explicações do balão do feriado atrás do "?" */
+.fer-box .fer-ajuda{background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:8px 10px;font-size:13px}.fer-box .fer-ajuda[hidden]{display:none}
+.fer-box .fer-sug .fer-ajuda{flex-basis:100%}
+
+/* build 342: achar pessoa, partes que abrem no celular e domingo em linhas no celular */
+.hero #acharBtn{margin-left:auto;margin-right:16px;align-self:center;white-space:nowrap}
+.achar-ov{align-items:flex-start!important;padding-top:7vh!important}.achar-box{width:min(520px,94vw)!important;max-width:none!important;max-height:80vh;display:flex;flex-direction:column;gap:10px}
+.achar-topo{display:flex;gap:8px}.achar-topo input{flex:1;min-width:0;margin:0!important;font-size:16px}
+.achar-lista{overflow:auto;display:flex;flex-direction:column;gap:8px}.achar-nota{color:var(--muted);font-size:14px;margin:4px 0}
+.achar-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;color:var(--ink,#1f2937)}
+.achar-item:hover,.achar-item:focus-visible{border-color:var(--navy);background:#f6f9fe}.achar-item b{display:block;color:var(--navy);font-size:15px}.achar-item span{display:block;font-size:13px;margin:2px 0 4px}
+.achar-item small{display:flex;gap:8px;font-size:13px;padding:2px 6px;border-radius:6px}.achar-item small i{font-style:normal;color:var(--muted);flex:none}.achar-item small.atual{background:#eef3fb;font-weight:700}
+@media print{#acharBtn{display:none!important}}
+@media screen and (max-width:760px){
+  .so-pc{display:none}
+  .hero #acharBtn{margin:8px 0 0;width:100%}
+  .parte-cel>.section-heading{cursor:pointer}
+  .parte-cel>.section-heading h2::after{content:' ▴';color:#b91c1c;font-size:.8em}
+  .parte-fechada>.section-heading h2::after{content:' ▾'}
+  .parte-cel #toggleOperators,.parte-cel #toggleBoard,.parte-cel #toggleOff{display:none!important}
+  .parte-fechada>*:not(.section-heading){display:none!important}
+  .parte-fechada>.section-heading{margin-bottom:0!important}
+  .parte-fechada>.section-heading>*:not(:first-child),.parte-fechada>.section-heading p:not(.eyebrow):not(.validation){display:none!important}
+  body.com-ficha .operators.parte-fechada #operatorsList{display:block!important;height:0;overflow:hidden}
+  #sundaySchedule table,#sundaySchedule tbody{display:block;min-width:0!important;width:100%!important}#sundaySchedule thead{display:none}
+  #sundaySchedule tbody tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:10px 100px 10px 12px;position:relative;border-bottom:1px solid var(--line)}
+  #sundaySchedule tbody td{display:block;padding:0!important;border:0!important;min-width:0;width:auto!important;text-align:left!important}
+  #sundaySchedule tbody td[colspan]{width:100%!important}
+  #sundaySchedule .d-nome{font-weight:700;font-size:15px;color:var(--navy);flex:1 0 100%}#sundaySchedule td.sun-rem{position:absolute;right:12px;top:10px}
+  #sundaySchedule .d-posto{flex:1 0 100%}#sundaySchedule .d-turno{flex:1 0 100%}
+  #sundaySchedule .d-ent,#sundaySchedule .d-int,#sundaySchedule .d-sai{font-size:13px}
+  #sundaySchedule .d-ent::before{content:'Entrada '}#sundaySchedule .d-int::before{content:'Intervalo '}#sundaySchedule .d-sai::before{content:'Saída '}
+  .rel-vazio thead{display:none}
+}
+
+/* build 345: acertos de alinhamento, letra cortada e botões pequenos no celular */
+.user-chip .who-nivel{display:none}
+.hero #acharBtn{margin-right:0;align-self:center}.hero .status{align-self:center}
+#userMenu{width:max-content;max-width:calc(100vw - 28px)}
+.settings [data-panel="gen"] .mov-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.settings [data-panel="gen"] #cicloAvancar{margin-top:12px}
+.settings [data-panel="shifts"] .auto-flags .check-row{flex-wrap:wrap;row-gap:0}.settings [data-panel="shifts"] .auto-flags .check-row small{flex-basis:100%;padding-left:24px}
+.rel-zero{color:#6b7484}
+.afd-top h3{color:var(--navy)}
+.adm-novo .adm-linha{align-items:end}
+@media screen and (max-width:760px){
+  .hero{gap:10px}.hero #acharBtn{margin:0}
+  .metrics:has(#pdvMetricCard[hidden]) .metric:nth-child(3){grid-column:1/-1}
+  .period-tab{display:flex;flex-direction:column;align-items:center}
+  body.resumo-cel .dashboard .table-wrap{border:0;border-radius:0}
+  .setting-block>label:has(>.escopo){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.setting-block>label>.escopo{margin-left:0}
+  .post-plan .pp-acoes .button:not(#clearPosts),.rep-par .button{width:100%}
+  .shift-card .time-grid{align-items:end}
+  body:not(.resumo-cel) #scheduleTable :is(td[data-label="Turno"],td[data-label="Posto"]){align-items:center}
+  body:not(.resumo-cel) #scheduleTable :is(td[data-label="Turno"],td[data-label="Posto"])::before{margin-right:auto}
+  .hj-bts .button,.hj-top-bt .button{min-height:38px;padding:7px 12px}
+  .afd-filtros>label{display:grid;grid-template-columns:48px 1fr;align-items:center;width:100%}.afd-filtros>label select{width:100%}
+  .afd-filtros .afd-acoes{width:100%;display:flex}.afd-filtros .afd-acoes .button{flex:1}
+  .adm-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}.adm-filtros #fQ,.adm-filtros #fOrdem{grid-column:1/-1}.adm-filtros>*{width:100%;min-width:0}
+  /* área de toque maior, sem mudar o tamanho do botão */
+  .ajuda-btn,.fix-btn,#errPanel .ep-ir{position:relative}.ajuda-btn::after,.fix-btn::after,#errPanel .ep-ir::after{content:'';position:absolute;inset:-9px -6px}
+  #rodizioPeriodo{font-size:13.5px;padding-left:10px}
+  .rel-tbl td:empty{display:none}
+  body.resumo-cel #scheduleTable tr.grp{padding:0;margin-bottom:6px}
+}
+
+/* build 345: menos coisa na tela (postos sem ninguém numa linha, setas à direita e ordenar numa lista no celular) */
+.pp-sem{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}.pp-sem>summary{cursor:pointer;padding:10px 12px;font-size:13px;color:var(--muted)}.pp-sem>summary b{color:var(--navy)}.pp-sem>.pp-grid{padding:0 12px 12px}
+.rel-ordena{display:none}
+@media screen and (max-width:760px){
+  body.resumo-cel #scheduleTable td.c-off::after{content:attr(data-cel)}
+  .parte-cel>.section-heading>div:first-child{position:relative;width:100%;padding-right:26px}
+  .parte-cel>.section-heading h2::after,.parte-fechada>.section-heading h2::after{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:17px}
+  .parte-cel{margin-top:12px!important}.parte-fechada{padding-top:14px!important;padding-bottom:14px!important}
+  .rel-ordena{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:4px 0 10px;font-size:13px;font-weight:700}
+  .rel-ordena select{font:inherit;font-size:14px;min-height:40px;border:1px solid #cfd6e0;border-radius:8px;padding:6px 10px;background:#fff;color:var(--navy)}
+  .rel-tbl thead{display:none}.rel-cab-pc{display:none}
+
+/* build 346: visão geral no celular em linhas (as folgas ficavam fora da tela) */
+@media screen and (max-width:760px){
+  .vg-box .afd-top{flex-wrap:wrap;gap:8px}.vg-box .afd-top h3{flex:1 0 auto}.vg-box #vgFecha{order:1}.vg-box #vgImprime{order:2;flex:1 0 100%}
+  .vg-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .vg-escala,.vg-escala tbody{display:block;width:100%;min-width:0!important}.vg-escala thead{display:none}
+  .vg-escala tr{display:flex;flex-wrap:wrap;gap:0 10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+  .vg-escala td{display:block;padding:1px 0!important;border:0!important;white-space:normal!important}
+  .vg-escala td.vg-nome,.vg-escala td:last-child{flex:1 0 100%}.vg-escala td.vg-nome{font-weight:700;color:var(--navy)}.vg-escala td:last-child::before{content:'Folgas ';color:var(--muted)}
+}

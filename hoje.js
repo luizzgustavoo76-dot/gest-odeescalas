@@ -104,7 +104,7 @@
         }
       } catch (e) {}
       const trav = !!w.travada;
-      return `<section class="hj-set"><div class="hj-head"><h3>${esc(nome)}</h3><span class="hj-chips"><b class="hj-c t">${p.trab.length} trabalhando</b><b class="hj-c f">${p.folga.length} de folga</b>${p.aus.length ? `<b class="hj-c a">${p.aus.length} ausente(s)</b>` : ''}${agoraMin !== null && p.trab.length ? `<b class="hj-c n">Agora: ${naLoja} na loja${almoco ? ' · ' + almoco + ' no almoço' : ''}</b>` : ''}</span></div>
+      return `<section class="hj-set"><div class="hj-head"><h3>${esc(nome)}</h3><span class="hj-chips"><b class="hj-c t">${p.trab.length} trabalhando</b><b class="hj-c f">${p.folga.length} de folga</b>${p.aus.length ? `<b class="hj-c a">${p.aus.length} ausente${p.aus.length === 1 ? '' : 's'}</b>` : ''}${agoraMin !== null && p.trab.length ? `<b class="hj-c n">Agora: ${naLoja} na loja${almoco ? ' · ' + almoco + ' no almoço' : ''}</b>` : ''}</span></div>
         ${p.ferAberto ? `<p class="hj-fer">Feriado (loja aberta): ${esc(p.ferAberto)}</p>` : ''}
         <div class="hj-turnos">${grupos
           .map(
@@ -114,7 +114,7 @@
           .join('')}</div>
         ${p.folga.length ? `<p class="hj-l"><b>Folga:</b> ${p.folga.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' '))).join(', ')}</p>` : ''}
         ${p.aus.length ? `<p class="hj-l hj-aus"><b>Ausentes:</b> ${p.aus.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' ')) + ' <small>(' + esc(AUS(ausente(x.e, pos.key, pos.wi) || {})) + ')</small>').join(', ')}</p>` : ''}
-        <div class="hj-pe"><span class="${erros ? 'hj-err' : 'hj-ok'}">${erros ? '⚠️ ' + erros + ' aviso(s) na Semana ' + (pos.wi + 1) : '✓ Semana ' + (pos.wi + 1) + ' sem avisos'}${trav ? ' · 🔒 travada' : ''}</span>${soVer ? '' : `<span class="hj-bts"><button type="button" class="button outline" data-hj-dia="${k}">Ver o dia</button><button type="button" class="button outline" data-hj-abre="${k}">Abrir setor</button></span>`}</div></section>`;
+        <div class="hj-pe"><span class="${erros ? 'hj-err' : 'hj-ok'}">${erros ? '⚠️ ' + erros + (erros === 1 ? ' aviso' : ' avisos') + ' na Semana ' + (pos.wi + 1) : '✓ Semana ' + (pos.wi + 1) + ' sem avisos'}${trav ? ' · 🔒 travada' : ''}</span>${soVer ? '' : `<span class="hj-bts"><button type="button" class="button outline" data-hj-dia="${k}">Ver o dia</button><button type="button" class="button outline" data-hj-abre="${k}">Abrir setor</button></span>`}</div></section>`;
     });
   }
 
