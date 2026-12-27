@@ -29,5 +29,9 @@ r=await folha({cob:true},10,false);
 T('cobertura: não encolhe, uma página',r.z[0]>=1&&r.pag===1&&r.largo<=1,'zoom '+r.z[0].toFixed(2)+', '+r.pag+' pág');
 r=await folha({dias:true},10,false);
 T('folha por dia: tamanho de sempre, 7 páginas',r.z.length===7&&r.z.every(z=>z===1)&&r.pag===7,r.pag+' pág');
+for(const w of [768,820,900,1024,1155,1160]){await A.setViewportSize({width:w,height:1000});await A.waitForTimeout(120);
+ const m=await A.evaluate(()=>{const t=document.getElementById('scheduleTable'),b=t.closest('.table-wrap'),d=b.getBoundingClientRect();return {sobra:b.scrollWidth-b.clientWidth,folgas:[...t.querySelectorAll('.c-off .off-chips')].every(c=>c.getBoundingClientRect().right<=d.right+1),corta:[...t.querySelectorAll('tbody tr:not(.grp) td')].filter(x=>x.scrollWidth>x.clientWidth+1).length}});
+ T('tela de '+w+': a tabela da escala cabe, com as folgas à vista',m.sobra<=1&&m.folgas&&!m.corta,JSON.stringify(m))}
+await A.setViewportSize({width:1366,height:768});
 T('sem erros de página',A.errs.length===0,A.errs.join(';'));
 await b.close()})().catch(e=>{console.log('FALHA erro '+e.message);process.exit(1)});

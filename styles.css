@@ -1730,3 +1730,31 @@ section.operators.cad-travado .operator-card.flutua .oc-head .remove-btn{display
   .coverage .coverage-card{padding-top:6px;padding-bottom:6px}
   body.resumo-cel .cores-legenda{display:none}
 }
+
+/* build 355: no tablet a tabela da escala cabe inteira. Antes as folgas ficavam fora da tela, à direita. Em pé (até 899px) sai a "Saída máx.", como já é no Resumo do celular */
+@media screen and (min-width:761px) and (max-width:1155px){
+  .table-wrap #scheduleTable{min-width:0}
+  .table-wrap #scheduleTable tr:not(.grp) td{padding-left:4px!important;padding-right:4px!important}
+  .table-wrap #scheduleTable th .sort-button{padding-left:4px;padding-right:2px;letter-spacing:0;font-size:9.5px}
+  .table-wrap #scheduleTable .tbl-sel{padding:4px 2px}
+  .table-wrap #scheduleTable th:has([data-sort=name]){width:15%!important}
+  .table-wrap #scheduleTable th:has([data-sort=shift]){width:17%!important}
+  .table-wrap #scheduleTable th:has([data-sort=station]){width:auto!important}
+  .table-wrap #scheduleTable th:has([data-sort=start]),.table-wrap #scheduleTable th:has([data-sort=end]){width:56px!important}
+  .table-wrap #scheduleTable th:has([data-sort=lunch]){width:56px!important}
+  .table-wrap #scheduleTable th:has([data-sort=off]){width:216px!important}
+  .table-wrap #scheduleTable th:has([data-sort=hours]){width:60px!important}
+}
+@media screen and (min-width:761px) and (max-width:899px){
+  /* a coluna escondida fica com largura zero: a faixa do posto ocupa todas as colunas e reservaria espaço para ela */
+  .table-wrap #scheduleTable th:has([data-sort=hours]){width:0!important;padding:0!important}
+  .table-wrap #scheduleTable th [data-sort=hours],.table-wrap #scheduleTable tr:not(.grp) td[data-label^="Saída máx"],.table-wrap #scheduleTable td[data-label="Turno"] .shift-pill{display:none}
+  .table-wrap #scheduleTable .tbl-sel{margin-right:0}
+  .table-wrap #scheduleTable th:has([data-sort=start]) .sort-button{font-size:8.5px}
+  .table-wrap #scheduleTable th:has([data-sort=lunch]) .sort-button{font-size:8.5px}
+  .table-wrap #scheduleTable th:has([data-sort=start]),.table-wrap #scheduleTable th:has([data-sort=lunch]){width:48px!important}
+  .table-wrap #scheduleTable th:has([data-sort=end]){width:44px!important}
+  .table-wrap #scheduleTable th:has([data-sort=off]){width:213px!important}
+}
+/* "Todos os setores": férias compridas quebram a linha em vez de sumir na borda */
+.vg-escala td:last-child{white-space:normal}
