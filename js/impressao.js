@@ -185,7 +185,7 @@ async function printNow() {
         f.contentWindow.print();
         marcaImpressa([state.selectedWeek]);
       } catch (e) {
-        toast('Não deu para imprimir aqui. Use "Baixar para imprimir".');
+        toast('Não deu para imprimir aqui. Tente de novo em Imprimir ▾, Esta semana.');
       }
       setTimeout(() => f.remove(), 120000);
     }, 400);

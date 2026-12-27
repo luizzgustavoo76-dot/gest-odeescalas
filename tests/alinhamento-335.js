@@ -12,7 +12,7 @@ const abre=async(op)=>{const A=await (await b.newContext(op)).newPage();A.errs=[
   for(let i=0;i<4;i++){state.selectedWeek=i;setActive(18);setPdv(10)}state.selectedWeek=1;render()});await A.waitForTimeout(400);return A};
 for(const w of [390,360]){const C=await abre({viewport:{width:w,height:800},isMobile:true,hasTouch:true});
  const r=await C.evaluate(()=>{const pr=[...document.querySelectorAll('#scheduleTable td[data-label="Posto"]')].map(x=>x.dataset.print);
-  const topo=['.top-undo','#errChip','#printFileButton','#maisAcoes'].map(s=>document.querySelector(s).getBoundingClientRect()).filter(x=>x.width).map(x=>Math.round(x.top+x.height/2));
+  const topo=['.top-undo','#errChip','#impAbre','#maisAcoes'].map(s=>document.querySelector(s).getBoundingClientRect()).filter(x=>x.width).map(x=>Math.round(x.top+x.height/2));
   const th=[...document.querySelectorAll('#offAnalysis th.oa-row')].filter(x=>x.offsetWidth&&x.scrollWidth>x.clientWidth+1).length;
   return{html:pr.filter(x=>/[<>]/.test(x)).length,apos:pr.filter(x=>/\(após \d\d:\d\d\)/.test(x)).length,topo,th,lado:document.documentElement.scrollWidth}});
  T(w+'px: resumo sem código e com "(após …)"',r.html===0&&r.apos>0,JSON.stringify(r));

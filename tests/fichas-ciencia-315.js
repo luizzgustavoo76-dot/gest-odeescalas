@@ -42,7 +42,7 @@ T('não muda a escala nem a semana aberta',await A.evaluate(()=>state.selectedWe
 await A.evaluate(()=>{window.__ep=errosPorSemana;errosPorSemana=()=>[[],[{t:'x'}],[],[]];document.getElementById('fichasButton').click()});
 T('com erro na escala não imprime e mostra a semana',await A.evaluate(()=>!document.getElementById('fichasOv')&&state.selectedWeek===1));
 await A.evaluate(()=>{errosPorSemana=()=>[[],[],[],[]]});
-await A.click('#fichasButton');
+await A.click('#impAbre');await A.click('#fichasButton');
 T('abre a janela com as duas marcadas e todos',await A.evaluate(()=>ficFichas.checked&&ficCiencia.checked&&ficQuem.value===''&&ficQuem.options.length===10));
 if(process.env.TELA)await A.screenshot({path:process.env.TELA});
 await A.uncheck('#ficFichas');await A.uncheck('#ficCiencia');
