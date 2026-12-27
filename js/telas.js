@@ -561,6 +561,63 @@ function abreCartao(id, abrir) {
   const a = card.querySelector('.oc-abrir');
   if (a) a.textContent = vai ? '▴ fechar' : '▾ editar';
 }
+/* tocar no nome abre a ficha por cima da escala: a página não sai do lugar */
+let fichaId = null;
+function poeFicha() {
+  document.querySelectorAll('.operator-card.flutua').forEach((c) => c.classList.remove('flutua'));
+  const c = fichaId && document.getElementById('operator-' + fichaId);
+  if (fichaId && !c) fichaId = null;
+  document.body.classList.toggle('com-ficha', !!c);
+  let f = document.getElementById('fichaFundo');
+  if (!f) {
+    f = document.createElement('div');
+    f.id = 'fichaFundo';
+    document.body.appendChild(f);
+    f.addEventListener('click', () => fechaFicha());
+  }
+  if (!c) return;
+  c.classList.add('flutua');
+  c.classList.remove('fechado');
+  const h = c.querySelector('.oc-abrir');
+  if (h) h.textContent = '✕';
+  if (!c.querySelector('.ficha-pe')) {
+    const p = document.createElement('div');
+    p.className = 'ficha-pe';
+    p.innerHTML = '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span><button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button><button type="button" class="button" data-ficha-fecha>Pronto</button>';
+    c.appendChild(p);
+  }
+}
+function abreFicha(id) {
+  fichaId = String(id);
+  poeFicha();
+}
+function fechaFicha() {
+  const id = fichaId;
+  fichaId = null;
+  poeFicha();
+  if (id) {
+    const c = document.getElementById('operator-' + id);
+    if (c) c.querySelector('.ficha-pe')?.remove();
+    abreCartao(id, false);
+  }
+}
+document.addEventListener(
+  'click',
+  (ev) => {
+    if (!fichaId || !ev.target.closest) return;
+    if (ev.target.closest('[data-ficha-fecha]') || (ev.target.closest('.operator-card.flutua .oc-head') && !ev.target.closest('.remove-btn'))) {
+      ev.stopPropagation();
+      return fechaFicha();
+    }
+    if (ev.target.closest('[data-ficha-troca]')) {
+      const id = fichaId;
+      fechaFicha();
+      trocaFolga(id);
+    }
+  },
+  true,
+);
+document.addEventListener('keydown', (ev) => ev.key === 'Escape' && fichaId && !document.querySelector('.ask-overlay') && fechaFicha());
 function resumoCartao(e) {
   const w = week(),
     s = w.shifts[e.shift];
@@ -962,7 +1019,7 @@ function atualizaDesfazer() {
 }
 /* Ganchos pós-desenho: tudo o que precisa rodar depois de cada render() entra em afterRender
    (barras de adicionar, painéis recolhidos, sincronização com a nuvem em sync.js etc.). */
-var afterRender = [];
+var afterRender = [() => poeFicha()];
 /* build 307: explicação longa embaixo do título fica escondida; o "?" ao lado do título mostra */
 function poeAjudas() {
   document.querySelectorAll('main .section-heading, main .hero').forEach((h) => {
