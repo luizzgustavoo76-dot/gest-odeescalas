@@ -108,7 +108,7 @@
     const html = `<!doctype html><html lang="pt-BR">${head.replace('</head>', extra + '</head>')}<body><section class="page todos">${topo}<div class="title">Escala semanal · Todos os setores${typeof cidadeNome === 'function' && cidadeNome() ? ' · ' + cidadeNome() : ''}<br>${short(ini)} a ${short(fim)}</div>${tab(blocos)}<div class="leg"><b>Cores:</b><span><i class="pc off"></i>Folga</span><span><i class="pc dom-work"></i>Domingo trabalhado</span><span><i class="pc aus"></i>Férias / atestado</span><span><i class="pc fer"></i>Feriado · loja fechada</span><span><i class="pc fer-ab"></i>Feriado comum</span><span>Horários do turno da semana.</span></div></section></body></html>`;
     window.__ultimaImpressao = html;
     const fr = document.createElement('iframe');
-    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
     document.body.appendChild(fr);
     fr.contentDocument.open();
     fr.contentDocument.write(html);

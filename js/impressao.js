@@ -136,6 +136,27 @@ async function buildPrintHtml(autoPrint) {
       return he ? `<span><b>${esc(d[1].replace('.', ''))} ${short(date(d[0])).slice(0, 5)}</b> · ${esc(he.nome)}: loja ${esc(he.txt)} (quem tem turno até depois sai no fechamento)</span>` : '';
     }).join('')}</div></section><section class="page"><div class="top"><div class="brand">${img}<span class="s"><b style="color:#173766">${esc(comCidade(name))}</b></span></div><div class="mid">Escala de domingo · ${short(date('domingo'))}</div></div>${table(shead, srows, sm, sid, 'sun')}</section>${feriadoPrintPages(img, esc, name)}${autoPrint ? "<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script>" : ''}</body></html>`;
 }
+/* build 356: celular e tablet. O arquivo .html baixado não imprime no iPhone (abre só para ver), então ali a folha vai direto para a impressão. */
+const imprimeDireto = () => matchMedia('(max-width:760px)').matches || matchMedia('(pointer:coarse)').matches || !!navigator.standalone;
+/* manda um HTML pronto para a impressora; semanas = as que ficam marcadas como impressas */
+function imprimeHtml(html, semanas) {
+  window.__ultimaImpressao = html;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
+  f.onload = () =>
+    setTimeout(() => {
+      try {
+        f.contentWindow.focus();
+        f.contentWindow.print();
+        marcaImpressa(semanas);
+      } catch (e) {
+        toast('Não deu para imprimir aqui. Tente de novo no botão Imprimir.');
+      }
+      setTimeout(() => f.remove(), 120000);
+    }, 400);
+  f.srcdoc = html;
+  document.body.appendChild(f);
+}
 async function printFile() {
   if (ordemFixa) {
     soltaOrdem();
@@ -148,6 +169,7 @@ async function printFile() {
     toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
+  if (imprimeDireto()) return imprimeHtml(await buildPrintHtml(false), [state.selectedWeek]);
   const html = await buildPrintHtml(true),
     ini = addDias(state.baseMonday, 7 * state.selectedWeek),
     /* nome com o período da semana: escala-frente-caixa_06-12-2026-a-12-12-2026.html */
@@ -181,22 +203,7 @@ async function printNow() {
     toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
     return;
   }
-  const html = await buildPrintHtml(false),
-    f = document.createElement('iframe');
-  f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0';
-  document.body.appendChild(f);
-  f.onload = () =>
-    setTimeout(() => {
-      try {
-        f.contentWindow.focus();
-        f.contentWindow.print();
-        marcaImpressa([state.selectedWeek]);
-      } catch (e) {
-        toast('Não deu para imprimir aqui. Tente de novo em Imprimir ▾, Esta semana.');
-      }
-      setTimeout(() => f.remove(), 120000);
-    }, 400);
-  f.srcdoc = html;
+  imprimeHtml(await buildPrintHtml(false), [state.selectedWeek]);
 }
 /* ===== build 258: botões de impressão nos quadros (sempre só o setor selecionado) =====
    Cobertura por horário: "Imprimir cobertura" (com os PDVs abertos) e "Folhas por dia" (domingo a sábado, uma folha por dia).
@@ -329,6 +336,11 @@ async function printFile4() {
     fim = addDias(ini, 7 * n - 1),
     per = periodoArquivo(ini, fim);
   head = head.replace(/<title>[^<]*<\/title>/, '<title>Escala ' + comCidade(SECTORS[state.selectedSector]).replace(/[&<>]/g, '') + ' · 4 semanas · ' + per.replace(/-a-/, ' a ').replace(/-/g, '/') + '</title>');
+  if (imprimeDireto())
+    return imprimeHtml(
+      head + partes.join('') + '</body></html>',
+      sector().weeks.map((_, i) => i),
+    );
   const html = head + partes.join('') + "<script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>",
     fname = 'escala-' + state.selectedSector + '_4-semanas_' + per + '.html';
   try {
