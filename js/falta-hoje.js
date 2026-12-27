@@ -58,6 +58,7 @@
       askConfirm((tipo === 'falta' ? 'Marcar falta de ' + inf.nome + ' hoje?' : 'Marcar atestado de ' + inf.nome + ' de ' + brData(inf.hoje) + ' a ' + brData(ate) + '?') + '\n\nAs folgas e os domingos das outras não mudam. Para tirar, use Férias / atestado na ficha.').then((ok) => {
         if (!ok) return;
         fecha();
+        marcaMudanca();
         como(k, pos.wi, () => addAusencia(i, tipo, inf.hoje, ate, false));
         render();
         if (volta) volta();

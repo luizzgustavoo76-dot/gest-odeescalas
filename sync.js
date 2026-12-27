@@ -549,8 +549,9 @@
     if(!me||!pronto||applying||desfazendo)return;
     const agora=retrato();
     if(agora===ultimo){ultimaTela=tela();return}
+    const deVerdade=mudancaDeVerdade;mudancaDeVerdade=false;
     // só trocar de setor/semana pode ajustar detalhes internos: isso não conta como alteração a desfazer
-    if(ultimo!==null&&tela()===ultimaTela){pilha.push({r:ultimo,t:Date.now()});if(pilha.length>40)pilha.shift();refaz.length=0}
+    if(ultimo!==null&&(deVerdade||tela()===ultimaTela)){pilha.push({r:ultimo,t:Date.now()});if(pilha.length>40)pilha.shift();refaz.length=0}
     ultimo=agora;ultimaTela=tela();botoesDesfazer();
   }
   /* compara as semanas travadas de agora com o retrato antigo x: devolve as que mudariam ("Padaria 2");

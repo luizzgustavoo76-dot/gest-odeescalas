@@ -285,6 +285,7 @@ async function generateAll() {
     ))
   )
     return;
+  marcaMudanca();
   state.undo = { ...(state.undo || {}), [sel]: { at: new Date().toISOString(), weeks: clone(sector().weeks) } };
   state.selectedWeek = 0;
   const weeks = sector().weeks;
