@@ -346,6 +346,11 @@ document.addEventListener('click', (ev) => {
 function issuesTotal() {
   return errosUnicos(errosPorSemana()).reduce((t, l) => t + l.length, 0);
 }
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !errPainelAberto || document.querySelector('.ask-overlay')) return;
+  errPainelAberto = false;
+  renderErrChip();
+});
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest && ev.target.closest('#errChip,[data-errfecha],[data-errtodos],[data-errsem],#errPanel');
   if (!t) {
