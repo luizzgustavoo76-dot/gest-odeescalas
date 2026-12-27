@@ -12,7 +12,7 @@ T('o domingo é o 1º dia da semana',await A.evaluate(()=>DAYS[0][0]==='domingo'
 await A.evaluate(()=>{const el=document.getElementById('weekStart');el.value='2026-11-11';el.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
 T('a data de referência é ajustada para o DOMINGO (qua 11/11 → dom 08/11)',await A.evaluate(()=>state.baseMonday==='2026-11-08'&&document.getElementById('weekStart').value==='2026-11-08'),await A.evaluate(()=>state.baseMonday));
 T('domingo cai no início e sábado no fim da semana 1',await A.evaluate(()=>iso(date('domingo',0))==='2026-11-08'&&iso(date('sábado',0))==='2026-11-14'&&iso(date('domingo',1))==='2026-11-15'));
-T('rótulo "Domingo de referência"',await A.evaluate(()=>/Domingo de referência/.test(document.querySelector('.week-picker label').textContent)));
+T('rótulo "Domingo de referência"',await A.evaluate(()=>/Domingo de referência/.test(document.querySelector('label[for="weekStart"]').textContent)));
 // análise: primeira coluna é domingo
 await A.evaluate(()=>{setActive(12);week().employees.forEach((e,i)=>e.sundayWork=i<5);suggestOffFor(week());render()});
 T('tabelas começam no domingo (Cobertura e Análise)',await A.evaluate(()=>/dom/i.test(document.querySelector('#coverageBoardHead th:nth-child(2)').textContent)&&/dom/i.test(document.querySelector('#offAnalysis thead th:nth-child(2)').textContent)));

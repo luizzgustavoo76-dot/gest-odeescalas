@@ -17,18 +17,10 @@ function render() {
     name = SECTORS[state.selectedSector];
   document.getElementById('sectorSelect').value = state.selectedSector;
   atualizaDesfazer();
-  document.getElementById('weekStart').value = monday(state.baseMonday);
-  {
-    /* "Alterar a data" só para o administrador (ele usa "Ver como" para mudar na conta de um gerente) */
-    const av = document.querySelector('.ciclo-avancado');
-    if (av) {
-      av.hidden = !podeAlterarData();
-      if (av.hidden) av.open = false;
-    }
-  }
   {
     const nt = document.getElementById('cicloNavTxt');
     if (nt) nt.innerHTML = '<b>Ciclo ' + cicloTxt(state.baseMonday) + '</b><small>4 semanas · domingo a sábado</small>';
+    mostraFecharCiclo();
   }
   document.getElementById('sectorLabel').textContent = 'PAINEL GERENCIAL · ' + name.toUpperCase();
   document.getElementById('mainTitle').textContent = 'Escala semanal · ' + name;
