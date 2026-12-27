@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 332 (dez/2026)
+## Builds 296 a 334 (dez/2026)
 
+- **Build 334:** a tela não pula mais ao ajustar a escala pelas tabelas: na Cobertura por horário e na Análise de folgas, o + e o −, o Aplicar e o Descartar deixam o lugar tocado parado na tela (antes a barra do rascunho aparecia ou mudava de tamanho e jogava a tela para cima, para baixo e para o lado, no celular e no computador). As colunas da cobertura têm largura fixa, para o "era 3" não alargar a coluna. Pedido do Luiz em 27/12/2026. Não mexe na escala.
 - **Build 332:** botão **"Fechar ciclo"** no topo, ao lado das datas do ciclo: com um "Tem certeza?", trava as 4 semanas de todos os setores de uma vez, sem mudar nada na escala. Fechado, o botão vira "🔒 Ciclo fechado" e serve para reabrir; a semana que já estava travada antes de fechar continua travada. No celular fica só o cadeado. "Alterar a data" saiu do topo e foi para a aba Gerar, no bloco "Ciclo de 4 semanas", só para o administrador (pedidos do Luiz em 27/12/2026).
 - **Build 331:** os botões que puxam do ciclo anterior só aparecem quando têm o que mudar (pedido do Luiz em 27/12/2026): "Continuar os turnos", "Continuar o rodízio", "Copiar as regras" e "Puxar quem falta". Se horários, turno de cada pessoa, regras ou equipe ficarem diferentes, o botão volta. Quando só restam pessoas ignoradas, "Puxar quem falta" vira um link para revê-las. Com a Semana 1 travada ou já passada, os de turnos e rodízio também não aparecem, porque não mudariam nada. A escala não muda.
 - **Build 329:** na conferência do ponto, o ✏️ corrigir da pessoa tem "Saiu da empresa": da data marcada em diante ela não gera mais alerta (falta, não chegou) e não conta falta no Relatório do mês. Se bater ponto de novo nessa data ou depois, volta a aparecer sozinha. No topo da conferência fica a lista de quem saiu, com "voltar a acompanhar". Antes "Dispensa" valia só para um dia (pedido do Luiz em 26/12/2026). Fica guardado em `pontoSaiu` do setor; a escala não muda.
