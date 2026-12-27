@@ -394,7 +394,15 @@
 
   /* ---------- build 292: link da escala para a equipe (só leitura) ---------- */
   let links={};const linkTimers={};
-  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token})}catch(e){}}
+  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token});await linksEmDia()}catch(e){}}
+  /* build 343: o link só era refeito depois de salvar; ao virar o ciclo (ou fechando o app logo depois de salvar) a equipe via a escala velha.
+     Ao abrir o app, confere cada link e refaz só o que estiver diferente. A escala não muda. */
+  async function linksEmDia(){
+    const dono=alvo;if(!Object.keys(links).length||typeof window.snapshotPublico!=='function')return;
+    const {data}=await sb.from('links_escala').select('setor,dados').eq('dono',dono);
+    const so=d=>{const {gerado,...r}=d||{};return canon(r)};
+    for(const l of data||[]){if(!pronto||alvo!==dono)return;if(links[l.setor]&&state.sectors[l.setor]&&so(JSON.parse(JSON.stringify(window.snapshotPublico(l.setor))))!==so(l.dados))await linkAtualiza(l.setor,true)}
+  }
   function linkAtualiza(k,ja){
     if(!links[k]||typeof window.snapshotPublico!=='function')return;
     clearTimeout(linkTimers[k]);
