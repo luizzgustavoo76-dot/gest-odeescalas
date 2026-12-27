@@ -580,6 +580,42 @@ function fichaDoCiclo(sk) {
     else delete x.fixo;
   });
 }
+/* build 353: o ciclo seguinte pode ter sido criado antes de alguém entrar, sair ou marcar férias, e ele abre como foi guardado.
+   Só avisa (em todos os setores): quem não está nele e quem tem domingo marcado mas está fora. A escala não muda. */
+function avisoEquipeMudou(ini, anterior) {
+  if (ini <= anterior) return '';
+  const hoje = iso(new Date()),
+    fora = (r, dia) => ((r && r.aus) || []).find((x) => x.de <= dia && dia <= x.ate),
+    faltam = [],
+    domingos = [],
+    noCiclo = new Set();
+  const ate = (l) => l.slice(0, 5).join('; ') + (l.length > 5 ? '; e mais ' + (l.length - 5) : '');
+  Object.keys(state.sectors).forEach((sk) => ((state.sectors[sk] || {}).weeks || []).forEach((w) => w.employees.forEach((e) => noCiclo.add(chavePessoa(e.name)))));
+  Object.keys(state.sectors).forEach((sk) => {
+    const sec = state.sectors[sk],
+      r = (state.roster && state.roster[sk]) || [],
+      antes = ((sec && sec.ciclos) || []).find((c) => c.inicio === anterior),
+      ult = antes && antes.semanas[antes.semanas.length - 1];
+    if (!ult) return;
+    ult.employees.forEach((e, i) => {
+      if (!/^colaboradora( \d+)?$/i.test(e.name || '') && !noCiclo.has(chavePessoa(e.name)) && !fora(r[i], ini)) faltam.push(e.name + ' (' + SECTORS[sk] + ')');
+    });
+    const por = new Map();
+    sec.weeks.forEach((w, wi) => {
+      const dia = addDias(ini, 7 * wi);
+      if (dia < hoje) return;
+      w.employees.forEach((e, i) => e.sundayWork && fora(r[i], dia) && por.set(i, { nome: e.name, dias: [...(por.has(i) ? por.get(i).dias : []), brData(dia).slice(0, 5)] }));
+    });
+    por.forEach((p) => domingos.push(p.nome + ' (' + SECTORS[sk] + '), ' + p.dias.join(' e ')));
+  });
+  if (!faltam.length && !domingos.length) return '';
+  return (
+    '⚠️ A equipe mudou depois que este ciclo foi criado.' +
+    (faltam.length ? '\n\nNão está' + (faltam.length > 1 ? 'o' : '') + ' neste ciclo: ' + ate(faltam) + '. Para incluir, ' + (hoje >= addDias(anterior, 21) ? 'use "Puxar quem falta"' : 'adicione a pessoa') + ' na aba Equipe, na Semana 1.' : '') +
+    (domingos.length ? '\n\nDomingo marcado para quem não vai estar: ' + ate(domingos) + '.' : '') +
+    '\n\nNada foi mudado na escala.'
+  );
+}
 function voltaCiclo(ini) {
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
   const atual = state.baseMonday,
@@ -607,7 +643,9 @@ function voltaCiclo(ini) {
   state.notice = 'Ciclo ' + cicloTxt(ini) + ' aberto. O ciclo que estava na tela ficou guardado.';
   render();
   toast('Ciclo ' + cicloTxt(ini) + ' aberto.', true);
-  if (semEle.length) avisaBalao('⚠️ ' + semEle.join(', ') + (semEle.length > 1 ? ' não têm' : ' não tem') + ' o ciclo ' + cicloTxt(ini) + ' guardado.\n\nO que aparece ali é a escala do ciclo ' + cicloTxt(atual) + ', com as datas erradas. Não mude nem imprima esse setor aqui: volte antes ao ciclo ' + cicloTxt(atual) + '.');
+  const mudou = avisoEquipeMudou(ini, atual);
+  if (semEle.length) avisaBalao('⚠️ ' + semEle.join(', ') + (semEle.length > 1 ? ' não têm' : ' não tem') + ' o ciclo ' + cicloTxt(ini) + ' guardado.\n\nO que aparece ali é a escala do ciclo ' + cicloTxt(atual) + ', com as datas erradas. Não mude nem imprima esse setor aqui: volte antes ao ciclo ' + cicloTxt(atual) + '.' + (mudou ? '\n\n' + mudou : ''));
+  else if (mudou) avisaBalao(mudou);
 }
 document.addEventListener('click', async (e) => {
   const av = e.target.closest && e.target.closest('#cicloAvancar'),
