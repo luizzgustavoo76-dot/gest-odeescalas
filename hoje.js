@@ -180,6 +180,8 @@
   }
   /* build 311: imprime só a tela Hoje (folha A4 em pé, sem botões). O resto do app some só durante a impressão. */
   function imprime() {
+    const velho = document.getElementById('hjPrintPage');
+    if (velho) velho.remove();
     const st = document.createElement('style');
     st.id = 'hjPrintPage';
     st.textContent = '@page{size:A4 portrait;margin:9mm}';
@@ -194,8 +196,8 @@
     try {
       window.print();
     } finally {
-      /* alguns navegadores não avisam o afterprint; o print() já terminou aqui */
-      setTimeout(fim, 500);
+      /* alguns navegadores não avisam o afterprint; no computador o print() já terminou aqui, no celular ele volta antes de a folha ficar pronta */
+      setTimeout(fim, imprimeDireto() ? 60000 : 500);
     }
   }
   window.imprimeHoje = imprime;
