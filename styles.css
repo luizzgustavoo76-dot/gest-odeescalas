@@ -948,9 +948,6 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 }
 
 /* build 236: ajuda resumida em Regras */
-p.helper.ajuda-curta{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0}
-.settings .ajuda-mais,.ajuda-mais{display:inline-flex!important;align-items:center;width:auto!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--navy)!important;font-weight:700;font-size:12.5px!important;padding:2px 0 6px!important;margin:0 0 4px!important;min-height:30px!important;border-radius:0!important;cursor:pointer}
-.ajuda-mais:hover{text-decoration:underline}
 
 /* build 237: semana travada — tudo continua com as cores normais (folga vermelha, domingo azul etc.), só não deixa mudar */
 body.semana-travada [data-trava-dis]{cursor:not-allowed!important}
@@ -958,7 +955,6 @@ body.semana-travada .off-chip input[data-trava-dis]+span{cursor:not-allowed}
 body.semana-travada select[data-trava-dis],body.semana-travada input[data-trava-dis]:not([type=checkbox]):not([type=radio]),body.semana-travada textarea[data-trava-dis]{opacity:1!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink);background-color:#fff!important;border-color:#c5ccd6!important}
 body.semana-travada :not(.off-chip)>input[type=checkbox][data-trava-dis],body.semana-travada :not(.off-chip)>input[type=radio][data-trava-dis]{opacity:1!important}
 body.semana-travada .operator-card label:has(>input[data-trava-dis]),body.semana-travada .operator-card label:has(>input[data-trava-dis]) *{color:var(--ink)!important;opacity:1!important}
-.ajuda-mais[hidden]{display:none!important}
 /* build 239: "Domingo com vários turnos" na aba Turnos, ao lado da quantidade de turnos */
 .settings [data-panel="shifts"]>.turnos-topo{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:14px;align-items:stretch;margin:0 0 4px}
 .settings [data-panel="shifts"]>.turnos-topo>.setting-block{margin:0}
@@ -1337,7 +1333,6 @@ body.need-login .topbar{visibility:hidden}
 .settings [data-panel="shifts"] .carga-box>.load-info{flex:1;margin:0;display:flex;flex-direction:column;justify-content:center}
 .settings [data-panel="shifts"] .carga-box .load-info ul{margin:6px 0 2px}
 .settings [data-panel="shifts"] .carga-box .load-info .helper{margin-top:4px}
-.settings [data-panel="shifts"] .dom-varios-card .ajuda-mais{min-height:24px!important;padding:2px 0 0!important;margin:0!important}
 .settings [data-panel="shifts"] .shifts-top{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
 .settings [data-panel="shifts"] .sunday-card .time-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);align-items:end}
 .settings [data-panel="shifts"] .sunday-card .time-grid select{margin-top:3px;padding:7px;font-size:12px}
@@ -1674,6 +1669,7 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   .rel-ordena{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:4px 0 10px;font-size:13px;font-weight:700}
   .rel-ordena select{font:inherit;font-size:14px;min-height:40px;border:1px solid #cfd6e0;border-radius:8px;padding:6px 10px;background:#fff;color:var(--navy)}
   .rel-tbl thead{display:none}.rel-cab-pc{display:none}
+}
 
 /* build 346: visão geral no celular em linhas (as folgas ficavam fora da tela) */
 @media screen and (max-width:760px){
@@ -1685,7 +1681,20 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   .vg-escala td.vg-nome,.vg-escala td:last-child{flex:1 0 100%}.vg-escala td.vg-nome{font-weight:700;color:var(--navy)}.vg-escala td:last-child::before{content:'Folgas ';color:var(--muted)}
 }
 
-/* build 347: falta e atestado pela tela Hoje */
+/* build 348: explicações da Configuração da semana atrás do "?" */
+.settings .dobra:not(.dobra-on){display:none!important}
+.settings .dobra.dobra-on{display:block!important;flex:1 1 100%!important;order:9;background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:6px 10px!important;margin:6px 0;font-size:13px;line-height:1.45;font-weight:400;max-width:none}
+.settings #genPanel>.gen-col>.setting-block{width:100%}.settings .post-plan{border-bottom:0!important}
+.settings [data-dobra]{vertical-align:middle;margin:0 0 0 6px}
+.settings [data-panel="shifts"] .auto-flags{justify-content:flex-start;gap:12px}
+.settings [data-panel="shifts"] .auto-flags .check-row{align-items:center}.settings .check-row [data-dobra]{margin-left:0}
+.settings [data-panel="shifts"] .load-info li.current,.settings [data-panel="shifts"] .load-info li.current strong{color:var(--navy)}
+@media screen and (max-width:760px){
+  .settings label [data-dobra]{margin-left:0}
+  .settings [data-panel="shifts"] .auto-flags .check-row{flex-wrap:nowrap}.settings [data-panel="shifts"] .auto-flags .check-row:has(.dobra-on){flex-wrap:wrap}
+}
+
+/* build 349: falta e atestado pela tela Hoje */
 .hj-p[data-hj-p]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px}.hj-p[data-hj-p]:hover,.hj-p[data-hj-p]:focus-visible{background:#eef3fb}
 .falta-box{width:min(480px,94vw);max-width:none!important;max-height:88vh;overflow:auto}.falta-topo{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.falta-topo h3{margin:0;color:var(--navy)}.falta-topo p{margin:2px 0 0!important;font-size:13px;color:var(--muted)}
 .falta-bts{display:flex;gap:8px;margin:14px 0}.falta-bts .button{flex:1}.falta-rot{margin:0 0 6px!important;font-size:13px;font-weight:700}

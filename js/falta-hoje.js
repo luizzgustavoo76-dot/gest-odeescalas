@@ -1,4 +1,4 @@
-/* build 347: na tela Hoje, tocar no nome abre o que se faz na hora: marcar falta ou atestado e ver quem pode cobrir.
+/* build 349: na tela Hoje, tocar no nome abre o que se faz na hora: marcar falta ou atestado e ver quem pode cobrir.
    A marcação é a mesma da ficha ("Férias / atestado"), sem mexer nas folgas nem nos domingos das outras.
    "Quem pode cobrir" só mostra; quem combina e muda a escala é a pessoa. */
 (function () {

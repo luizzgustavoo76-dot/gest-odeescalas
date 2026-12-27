@@ -1,8 +1,11 @@
-/* build 347: falta e atestado pela tela Hoje, com quem pode cobrir */
+/* build 349: falta e atestado pela tela Hoje, com quem pode cobrir */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
 const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+/* uma chave perdida ao juntar versões punha as regras seguintes dentro do @media do celular */
+const css=fs.readFileSync(__dirname+'/../styles.css','utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+T('styles.css com as chaves fechadas',css.split('{').length===css.split('}').length);
 for(const [nome,vp] of [['computador',{width:1366,height:768}],['celular',{width:390,height:844}]]){
 const A=await (await b.newContext({viewport:vp})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
 await A.clock.setFixedTime(new Date('2026-12-16T10:00:00-03:00'));

@@ -485,7 +485,7 @@ function retornoDaSemana(w, e, wi) {
 const turnoDaVolta = (w, e, wi) => {
   const r = retornoDaSemana(w, e, wi),
     t = r && sector().retornoTurno && sector().retornoTurno[r.chave];
-  return typeof t === 'number' && t < w.shifts.length ? t : r && r.mesmaSemana ? e.shift : 1; /* build 347: faltou e voltou na mesma semana: fica no turno dela */
+  return typeof t === 'number' && t < w.shifts.length ? t : r && r.mesmaSemana ? e.shift : 1; /* build 349: faltou e voltou na mesma semana: fica no turno dela */
 };
 /* pré-ajuste: quem volta de férias/atestado entra no turno escolhido (ou no 2º) nessa semana, trocando de lugar com alguém desse turno */
 function voltaNoTurno(w, wi, lista, get, set) {
