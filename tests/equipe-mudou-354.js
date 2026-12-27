@@ -1,4 +1,4 @@
-/* build 354: ao abrir o ciclo seguinte, feito antes de alguém entrar, sair ou tirar férias, o app avisa e não muda a escala */
+/* build 354: ao abrir o ciclo seguinte, feito antes de alguém entrar, sair ou tirar férias, o app avisa e não muda a escala. Também: erro com "semanas NaN" e a pergunta do Completar com semana travada */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -29,5 +29,17 @@ T('avisa o domingo de quem saiu',new RegExp(quem.sai+' \\(Padaria\\), 03/01').te
 T('avisa o domingo de quem está de férias, só no dia das férias',new RegExp(quem.fer+' \\(Padaria\\), 10/01(?! e)').test(r.t));
 T('a escala abre como foi guardada, sem mudança',r.igual);
 T('o botão "Puxar quem falta" oferece a pessoa nova',await A.evaluate(()=>quemFaltaNoCiclo().some(p=>p.nome==='Nova Pessoa')));
+/* sequência que terminou no ciclo anterior: folga no 1º dia do ciclo aberto */
+const nan=await A.evaluate(()=>{const era=window.diasAntesDoCiclo,i=4,p=()=>sector().weeks[0].employees[i],dom=p().sundayWork;window.diasAntesDoCiclo=()=>7;
+ const ve=(d)=>{p().sundayWork=d;render();return compliance().map(x=>x.text).concat(document.body.innerText.split('\n'))};
+ const folgou=ve(false),seguiu=ve(true),nome=p().name;window.diasAntesDoCiclo=era;p().sundayWork=dom;render();
+ return{ruim:folgou.filter(t=>/NaN/.test(t)),vale:seguiu.some(t=>t.startsWith(nome+': 8 dias seguidos')&&t.includes('semanas 1, contando o fim do ciclo anterior'))}});
+T('sequência que acabou no ciclo anterior não vira erro "semanas NaN"',!nan.ruim.length,nan.ruim.join(' | ').slice(0,300));
+T('sequência que continua no ciclo aberto segue avisada',nan.vale);
+/* Completar: a semana travada não entra na lista das que serão substituídas */
+const comp=async(tr)=>{await A.evaluate(tr=>{sector().weeks.forEach((w,wi)=>{delete w.travada;if(tr.includes(wi))w.travada={em:'x',foto:fotoSemana(w)}});state.selectedWeek=0;render();toastErroEm=0;completarSemanas()},tr);await A.waitForTimeout(150);const t=await balao()||await A.textContent('#toast');await fecha();return t};
+let c=await comp([1]);T('Completar: só fala em substituir as semanas abertas',/substituir as semanas 3 e 4/.test(c)&&/A semana 2 está travada/.test(c),c.replace(/\n+/g,' ').slice(0,260));
+c=await comp([1,2,3]);T('Completar: com todas travadas, avisa e não pergunta',/2, 3 e 4 estão travadas/.test(c),c);
+c=await comp([]);T('Completar: sem semana travada, a pergunta é a de sempre',/substituir as semanas 2, 3 e 4/.test(c)&&!/travada/.test(c));
 T('sem erro de script',!errs.length,errs.join('; '));
 await b.close()})();

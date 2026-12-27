@@ -755,7 +755,8 @@ function compliance0() {
       }
       /* limite das semanas por onde a sequência passa (a maior) */
       const limFim = limiteSequencia(startDay, v ? di : di - 1, emps.length);
-      if ((!v || di === seq.length - 1) && run > limFim) {
+      /* build 354: sequência que acabou no ciclo anterior (folga já no 1º dia) não é erro deste ciclo: saía "semanas NaN" */
+      if ((!v || di === seq.length - 1) && run > limFim && (v ? di : di - 1) >= 0) {
         const endDay = v ? di : di - 1,
           ws = [];
         for (let x = Math.max(0, Math.floor(startDay / 7)); x <= Math.floor(endDay / 7); x++) ws.push(x);

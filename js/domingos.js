@@ -760,8 +760,12 @@ async function completarSemanas() {
     b = state.selectedWeek,
     wb = weeks[b],
     depois = weeks.map((_, i) => i).filter((i) => i > b),
-    nums = depois.map((i) => i + 1),
-    nomes = nums.length > 1 ? nums.slice(0, -1).join(', ') + ' e ' + nums[nums.length - 1] : String(nums[0] || '');
+    lista = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : String(l[0] || '')),
+    /* build 354: a pergunta não diz mais que vai substituir semana travada (ela nunca muda) */
+    presas = depois.filter((i) => weeks[i].travada).map((i) => i + 1),
+    nums = depois.filter((i) => !weeks[i].travada).map((i) => i + 1),
+    nomes = lista(nums);
+  if (depois.length && !nums.length) return toast((presas.length > 1 ? 'As semanas ' + lista(presas) + ' estão travadas' : 'A semana ' + presas[0] + ' está travada') + ' 🔒: nada para completar.', true);
   if (!depois.length) return toast('Esta é a última semana do ciclo: não há semanas depois dela para completar.', true);
   /* pergunta antes de substituir semanas que já têm conteúdo (e avisa o que NÃO muda) */
   const temConteudo = depois.some((i) => weeks[i].employees.some((e) => e.sundayWork));
@@ -770,6 +774,7 @@ async function completarSemanas() {
       (nums.length > 1 ? 'As semanas ' : 'A semana ') + nomes + (nums.length > 1 ? ' têm' : ' tem') + ' alterações feitas depois do último preenchimento automático.\n\n' +
         'Completar vai substituir ' + (nums.length > 1 ? 'as semanas ' : 'a semana ') + nomes + ' pelo cálculo a partir da Semana ' + (b + 1) + '.' +
         (b === 1 ? ' A Semana 1 não será alterada.' : b > 1 ? ' As semanas 1 a ' + b + ' não serão alteradas.' : '') +
+        (presas.length ? (presas.length > 1 ? ' As semanas ' + lista(presas) + ' estão travadas 🔒 e não mudam.' : ' A semana ' + presas[0] + ' está travada 🔒 e não muda.') : '') +
         '\n\nContinuar?\n\n(Se precisar, dá para voltar com o botão Desfazer.)',
     );
     if (!ok) return toast('Nada foi alterado.', true);
