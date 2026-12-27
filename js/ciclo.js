@@ -93,6 +93,7 @@ async function cicloVai(dir) {
   }
   if (window.afdRealizado) window.afdRealizado.troca(alvo);
   else state.baseMonday = alvo;
+  state.undo = {};
   state.selectedWeek = 0;
   render();
 }
@@ -436,6 +437,7 @@ function avancaCiclo() {
   });
   state.selectedSector = sel;
   state.baseMonday = addDias(velho, 28);
+  state.undo = {}; /* build 337: o "desfazer em lote" guardado era do outro ciclo */
   if (window.afdRealizado) window.afdRealizado.aplicaTodos();
   /* turnos girando da última semana, folgas conforme o domingo, feriados, dias seguidos na virada, 2 domingos de folga (CCT);
      depois corrige sozinho o que der e guarda só o que não teve jeito */
@@ -522,6 +524,24 @@ function diasAntesDoCiclo(i) {
   }
   return n;
 }
+/* build 337: cada ciclo guardado tem o próprio posto, restrição, folga fixa e turno fixo. Ao abrir, a ficha volta a ser a dele
+   (antes valia a do ciclo que estava na tela, e abrir o ciclo antigo mudava folga, turno e posto de quem teve a ficha alterada). */
+function fichaDoCiclo(sk) {
+  const r = state.roster && state.roster[sk],
+    weeks = state.sectors[sk].weeks;
+  if (!r) return;
+  r.forEach((x, i) => {
+    const w = [...weeks].reverse().find((y) => y.employees && y.employees[i]),
+      e = w && w.employees[i];
+    if (!x || !e) return;
+    if (e.station) x.station = e.station;
+    x.restricted = !!e.restricted;
+    if (Array.isArray(e.folgaFixa) && e.folgaFixa.length) x.folgaFixa = e.folgaFixa.slice();
+    else delete x.folgaFixa;
+    if (Number.isInteger(e.fixo)) x.fixo = e.fixo;
+    else delete x.fixo;
+  });
+}
 function voltaCiclo(ini) {
   if (window.afdRealizado) window.afdRealizado.restauraTodos();
   const atual = state.baseMonday;
@@ -535,8 +555,10 @@ function voltaCiclo(ini) {
     lista.unshift({ inicio: atual, guardado: new Date().toISOString(), semanas: JSON.parse(JSON.stringify(sec.weeks)) });
     sec.weeks = alvo.semanas;
     sec.ciclos = lista.slice(0, 6);
+    fichaDoCiclo(sk);
   });
   state.baseMonday = ini;
+  state.undo = {};
   if (window.afdRealizado) window.afdRealizado.aplicaTodos();
   state.selectedWeek = 0;
   state.notice = 'Ciclo ' + cicloTxt(ini) + ' aberto. O ciclo que estava na tela ficou guardado.';

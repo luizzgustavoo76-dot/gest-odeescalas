@@ -154,7 +154,7 @@
   $('undoBtn').addEventListener('click',()=>desfazer());$('redoBtn').addEventListener('click',()=>{fechaUndo();refazer()});
   {const ut=$('undoTopBtn');if(ut)ut.addEventListener('click',()=>fechaUndo())}
   $('undoMais').addEventListener('click',ev=>{ev.stopPropagation();const m=$('undoMenu');if(m.hidden){montaUndo();m.hidden=false;$('undoMais').setAttribute('aria-expanded','true')}else fechaUndo()});
-  $('undoLista').addEventListener('click',ev=>{const b=ev.target.closest('[data-undo-n]');if(!b)return;const n=+b.dataset.undoN;fechaUndo();for(let i=0;i<=n;i++)desfazer()});
+  $('undoLista').addEventListener('click',ev=>{const b=ev.target.closest('[data-undo-n]');if(!b)return;const n=+b.dataset.undoN;fechaUndo();for(let i=0;i<=n;i++)if(!desfazer())break});
   document.addEventListener('click',ev=>{const m=$('undoMenu');if(m&&!m.hidden&&!ev.target.closest('#undoMenu,#undoMais'))fechaUndo()});
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('undoMenu')&&!$('undoMenu').hidden)fechaUndo()});
   $('histBtn').addEventListener('click',()=>abreHistorico());
@@ -483,16 +483,45 @@
     if(ultimo!==null&&tela()===ultimaTela){pilha.push({r:ultimo,t:Date.now()});if(pilha.length>40)pilha.shift();refaz.length=0}
     ultimo=agora;ultimaTela=tela();botoesDesfazer();
   }
+  /* compara as semanas travadas de agora com o retrato antigo x: devolve as que mudariam ("Padaria 2");
+     nas outras, x fica com o cadeado como está agora. Nome não conta: vem da ficha, igual em todas as semanas. */
+  function guardaTravas(x){
+    const presas=[],semCad=w=>JSON.stringify(w,(k,v)=>k==='travada'||k==='name'?undefined:v);
+    const ciclosDe=(sec,base)=>[{inicio:base,semanas:sec.weeks||[],aberto:1},...(sec.ciclos||[])];
+    Object.keys(state.sectors).forEach(k=>{
+      const la=x.sectors[k]?ciclosDe(x.sectors[k],x.baseMonday):[];
+      ciclosDe(state.sectors[k],state.baseMonday).forEach(c=>{
+        const v=la.find(o=>o.inicio===c.inicio);
+        c.semanas.forEach((w,i)=>{
+          const y=v&&v.semanas[i];
+          if(!w)return;
+          if(!w.travada){if(y)delete y.travada;return}
+          if(!y&&!c.aberto)return; /* ciclo guardado que já saiu da lista */
+          if(!y||semCad(y)!==semCad(w))presas.push((k===state.selectedSector?'':nomeSetor(k)+' ')+(i+1)+(c.aberto?'':' ('+c.inicio.slice(8)+'/'+c.inicio.slice(5,7)+')'));
+          else y.travada=JSON.parse(JSON.stringify(w.travada));
+        })})});
+    return presas;
+  }
   function volta(de,para,msg){
     if(!me||!pronto)return;
-    if(!de.length){warn(msg);return}
-    para.push({r:retrato(),t:Date.now()});const d=JSON.parse(de.pop().r);
+    /* build 337: semana travada não muda nem pelo Desfazer. O passo que só travou/destravou é pulado: o cadeado só sai pelo botão dele */
+    const agora=retrato();let d=null;
+    while(de.length&&!d){
+      const x=JSON.parse(de[de.length-1].r),presas=guardaTravas(x);
+      if(presas.length){alertaTravada(presas,de===pilha?'desfazer':'refazer');return false}
+      de.pop();
+      if(JSON.stringify({sectors:x.sectors,roster:x.roster,baseMonday:x.baseMonday,settings:x.settings})!==agora)d=x;
+    }
+    if(!d){warn(msg);botoesDesfazer();return false}
+    para.push({r:agora,t:Date.now()});
+    if(d.baseMonday!==state.baseMonday)state.undo={};
     desfazendo=true;
     try{state.sectors=d.sectors;state.roster=d.roster;state.baseMonday=d.baseMonday;state.settings=d.settings;state.notice='';
       if(!state.sectors[state.selectedSector])state.selectedSector=Object.keys(state.sectors)[0];
       normalize();render()}finally{desfazendo=false}
     ultimo=retrato();ultimaTela=tela();botoesDesfazer();agendar();
     try{toast(de===pilha?'Alteração desfeita.':'Alteração refeita.',true)}catch(e){}
+    return true;
   }
   const desfazer=()=>volta(pilha,refaz,'Nada para desfazer.');
   const refazer=()=>volta(refaz,pilha,'Nada para refazer.');

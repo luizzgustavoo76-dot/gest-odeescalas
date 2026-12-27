@@ -159,6 +159,13 @@ document.addEventListener('change', async (event) => {
       toast('Só o administrador pode alterar a data de início do ciclo.');
       return;
     }
+    /* build 337: data apagada ou pela metade não vale (a data do ciclo virava "NaN") */
+    if (!/^20\d\d-\d\d-\d\d$/.test(t.value)) {
+      t.value = monday(state.baseMonday);
+      toast('Escolha uma data válida. A data do ciclo continua a mesma.');
+      return;
+    }
+    if (monday(t.value) !== state.baseMonday) state.undo = {};
     if (window.afdRealizado) window.afdRealizado.troca(monday(t.value));
     else state.baseMonday = monday(t.value);
     render();

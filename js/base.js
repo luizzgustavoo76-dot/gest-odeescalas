@@ -616,6 +616,9 @@ function normalize() {
   sector().weeks.forEach((w, wk) =>
     w.employees.forEach((e, i) => {
       e.name = r[i].name;
+      /* build 337: semana travada fica com o posto, a restrição, a folga fixa e o turno fixo que já tinha:
+         mudar a ficha noutra semana trocava o posto também na semana já impressa */
+      if (w.travada && (!hasPosts() || POST_NAMES[e.station])) return;
       e.restricted = r[i].restricted;
       /* folga fixa: os dias marcados ficam travados em todas as semanas (o gerador só completa o que faltar) */
       if (Array.isArray(r[i].folgaFixa) && r[i].folgaFixa.length) {
