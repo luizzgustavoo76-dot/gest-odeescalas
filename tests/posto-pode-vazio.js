@@ -14,7 +14,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='loja-depo
  sector().weeks.forEach(w=>w.employees.forEach((e,i)=>{e.station=st[i];roster()[i].station=st[i];e.offDays=[...off[i]];e.sundayWork=false}));state.selectedWeek=0;render()});
 const vazio=()=>A.evaluate(()=>errosQueSobraram().filter(x=>/sem Depósito o dia inteiro/.test(x)).length);
 T('sem a opção: acusa Depósito vazio no sábado',(await vazio())>0);
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 T('Regras mostra "Pode ficar sem ninguém no dia" no Depósito',await A.evaluate(()=>!!document.querySelector('[data-rule-vazio="deposito"]')));
 await A.click('[data-rule-vazio="deposito"]');await A.waitForTimeout(300);
 T('opção gravada na semana aberta (build 260)',await A.evaluate(()=>JSON.stringify(week().regrasPosto.podeVazio)==='["deposito"]'&&!podeVazio('deposito',sector().weeks[1])));

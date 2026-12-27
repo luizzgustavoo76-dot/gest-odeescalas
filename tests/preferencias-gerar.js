@@ -11,7 +11,7 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 await A.evaluate(()=>document.querySelector('.tab[data-tab=rules]').click());await A.waitForTimeout(200);
 
 // ---- painel
-T('cartão "Preferências do Gerar" com as 3 opções',await A.evaluate(()=>['prefFolgasSep','prefAutoCorrigir','prefDomIguais'].every(id=>!!document.getElementById(id))&&/Preferências do Gerar/.test(document.getElementById('prefGerarPanel').innerHTML)));
+T('cartão "Preferências do Gerar" com as 3 opções',await A.evaluate(()=>['prefFolgasSep','prefAutoCorrigir','prefDomIguais'].every(id=>!!document.getElementById(id))&&/Preferências do Gerar/.test(document.getElementById('prefGerarPanel').closest('.regra').textContent)));
 T('padrão: folgas não seguidas desligado, corrigir sozinho ligado, domingos por igual desligado',await A.evaluate(()=>!prefFolgasSep.checked&&prefAutoCorrigir.checked&&!prefDomIguais.checked&&!folgasSeparadas()&&autoCorrigir()&&!domingosIguais()));
 
 // ---- folgas não seguidas

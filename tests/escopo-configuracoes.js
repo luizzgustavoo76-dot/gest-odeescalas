@@ -9,12 +9,15 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(8);state.selectedWeek=1;render()});
 const tag=(tab,titulo)=>A.evaluate(([tab,titulo])=>{document.querySelector('[data-tab='+tab+']').click();return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const l=[...document.querySelectorAll('[data-panel='+tab+'] label')].find(x=>x.textContent.trim().startsWith(titulo));r(l&&l.querySelector('.escopo')?l.querySelector('.escopo').textContent:null)})))},[tab,titulo]);
-T('PDVs de cada turno: só da Semana 2',(await tag('rules','PDVs de cada turno'))==='só da Semana 2');
+/* aba Regras: em vez de etiqueta, cada regra fica num dos dois grupos */
+const grupo=id=>A.evaluate(id=>document.querySelector('.regra[data-regra="'+id+'"]').closest('.regras-grupo').querySelector('.regras-titulo').textContent,id);
+T('PDVs de cada turno: só da Semana 2',(await grupo('pdvTurno'))==='Só da Semana 2');
+T('Regras não tem mais etiquetas',await A.evaluate(()=>!document.querySelector('[data-panel=rules] .escopo')));
 T('Rodízio de turnos dos postos: só da semana (build 265)',/^só da Semana \d/.test(await tag('rotation','Rodízio de turnos dos postos')));
 T('Quantidade de turnos: só da semana',(await tag('shifts','Quantidade de turnos'))==='só da Semana 2');
-T('Horário de funcionamento: 4 semanas',(await tag('rules','Horário de funcionamento'))==='vale para as 4 semanas');
-T('Dias seguidos: todos os setores',(await tag('rules','Dias seguidos'))==='vale para todos os setores');
+T('Horário de funcionamento: 4 semanas',(await grupo('func'))==='Vale sempre');
+T('Dias seguidos: todos os setores',(await grupo('seguidos'))==='Vale sempre'&&await A.evaluate(()=>/todos os setores/.test(document.querySelector('[data-regra=seguidos] .regra-val').textContent)));
 await A.evaluate(()=>{state.selectedWeek=3;render()});
-T('troca o número da semana',(await tag('rules','PDVs de cada turno'))==='só da Semana 4');
+T('troca o número da semana',(await grupo('pdvTurno'))==='Só da Semana 4');
 T('sem erros de script',!errs.length,errs.join(' | '));
 await b.close()})();

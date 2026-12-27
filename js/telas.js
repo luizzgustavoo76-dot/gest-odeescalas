@@ -79,8 +79,12 @@ function render() {
       card.appendChild(bd);
     }
     card.classList.toggle('com-postos', ks.length > 0);
-    bd.hidden = !ks.length;
-    bd.innerHTML = ks.map((k) => '<span><b>' + w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length + '</b> ' + POST_NAMES[k] + '</span>').join('');
+    bd.hidden = ks.filter((k) => w.employees.some((e) => e.station === k && !saiuDaSemana(e))).length < 2; /* com um posto só, repetiria o total */
+    bd.innerHTML = ks
+      .map((k) => [w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length, POST_NAMES[k]])
+      .filter((x) => x[0]) /* posto sem ninguém não ocupa lugar */
+      .map((x) => `<span><b>${x[0]}</b> ${x[1]}</span>`)
+      .join('');
   }
   document.getElementById('shiftMetric').textContent = porPosto() ? w.shifts.length + ' (' + postKeys().length + ' postos)' : w.shifts.length;
   document.getElementById('modelMetric').textContent = w.model;
@@ -306,14 +310,12 @@ function renderShifts() {
 }
 function renderRotation() {
   document.getElementById('rotationPanel').innerHTML = continuaRodizioBtn() + periodoPanel() + postsPanel();
-  const ap = document.getElementById('pdvActivePanel');
-  if (ap) ap.innerHTML = pdvActivePanel();
   const pp = document.getElementById('pdvPlanPanel');
-  if (pp) pp.innerHTML = (ehCaixa() ? usaPdvToggle() : '') + pdvPlanPanel();
+  if (pp) pp.innerHTML = pdvPlanPanel();
+  const up = document.getElementById('pdvUsoPanel');
+  if (up) up.innerHTML = ehCaixa() ? usaPdvToggle() : '';
   const sp = document.getElementById('pdvSundayPanel');
   if (sp) sp.innerHTML = pdvSundayPanel();
-  const mp = document.getElementById('sundayMinPanel');
-  if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
   /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
@@ -411,7 +413,7 @@ function row(e) {
   /* férias/atestado a semana inteira: sem turno, posto, PDV nem horários */
   if (fora)
     return `<tr class="aus-row fora"><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno">—</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(POST_NAMES[e.station] || '—')}">${escape(POST_NAMES[e.station] || '—')}</td>` : ''}<td data-label="Entrada">—</td><td data-label="Almoço">—</td><td data-label="Saída">—</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${ausNota(e).replace(/^ · /, '')}</small></td><td data-label="Saída máx. (c/ extra)">—</td></tr>`;
-  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Saída máx. (c/ extra)">${plus(s.end, EXTRA_MAX)}</td></tr>`;
+  return `<tr${aus1 ? ' class="aus-row"' : ''}><td class="c-name">${nomeBtn}${cadTurno(e)}</td><td data-label="Turno"><i class="shift-pill" style="background:${s.color}"></i>${shiftSel}</td>${hasPosts() ? `<td data-label="Posto" data-print="${ae(stationText(e) + swapNote(e).replace(/<[^>]+>/g, ''))}">${stSel}${pdvSel}${swapNote(e)}</td>` : ''}<td data-label="Entrada">${s.start}</td><td data-label="Almoço">${s.lunchStart}–${s.lunchEnd}</td><td data-label="Saída">${s.end}</td><td data-label="Folgas" class="c-off" data-ei="${i}" data-print="${ae(offText(e))}"><div class="off-chips">${chips}</div><small class="off-count">${e.offDays.filter((d) => !diaFeriado(d)).length}/${offLimit(e)} folga${offLimit(e) === 1 ? '' : 's'}${ausNota(e)}</small><label class="fixa-tbl" title="Trava os dias de folga marcados em todas as semanas"><input type="checkbox" data-employee="${i}" data-field="folgaFixa" ${e.folgaFixa ? 'checked' : ''} /> Folga fixa</label></td><td data-label="Saída máx. (c/ extra)">${plus(s.end, EXTRA_MAX)}</td></tr>`;
 }
 function renderSchedule() {
   /* quem está fora a semana inteira (férias/atestado): com postos, fica no fim do PRÓPRIO posto (com a marca de férias); sem postos, no fim da tabela */
@@ -720,7 +722,7 @@ function pdvsDaFaixaFn(emps) {
       }
       return String(n);
     };
-    return `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.map(marca).join(' · ')}</small>`;
+    return `<small class="cov-pdv" title="PDVs abertos nesta faixa">PDV ${ns.map((n, i) => (i < ns.length - 1 ? `<span class="junto">${marca(n)} ·</span>` : marca(n))).join(' ')}</small>`;
   };
   return Object.assign(fn, { avisos });
 }
@@ -929,11 +931,20 @@ function renderAlerts() {
     return `<article class="alert-card ${days.length ? 'critical' : 'ok'}"><strong>${label} · ${start}–${end}</strong><span>${days.length ? 'Atenção: ' + days.map((d) => d[1]).join(', ').replace(/\.?$/, '.') : 'Cobertura atende o mínimo de ' + min + '.'}</span><small>Mínimo planejado: ${min} ${min === 1 ? 'operadora' : 'operadoras'}.</small></article>`;
   }).join('');
 }
+/* impressão travada por erro: abre a lista e leva até ela */
+function mostraErrosSemana() {
+  const el = document.getElementById('scheduleWarning'),
+    d = el.querySelector('details');
+  if (d) d.open = true;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 function renderWarning() {
   const list = issues(),
     el = document.getElementById('scheduleWarning');
   el.hidden = !list.length;
-  el.innerHTML = list.map((t, i) => '<div class="warn-line">• ' + escape(t) + fixBtn(list.fix && list.fix[i], t) + '</div>').join('');
+  /* lista recolhida: os mesmos erros já estão no botão vermelho do topo */
+  const aberta = !!el.querySelector('details[open]');
+  el.innerHTML = `<details class="erros-dobra"${aberta ? ' open' : ''}><summary>${list.length} erro${list.length === 1 ? '' : 's'} nesta semana</summary>${list.map((t, i) => '<div class="warn-line">• ' + escape(t) + fixBtn(list.fix && list.fix[i], t) + '</div>').join('')}</details>`;
 }
 /* guarda o estado do setor antes de uma ação grande: o botão Desfazer (topo da página) volta a ele */
 function snapDesfazer() {
@@ -966,8 +977,10 @@ afterRender.push(poeAjudas);
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('.ajuda-btn');
   if (!b) return;
-  const h = b.closest('.section-heading, .hero');
+  const h = b.closest('.section-heading, .hero, .tem-ajuda');
   const on = h.classList.toggle('mostra-ajuda');
+  /* aba Regras: pedir a explicação de uma regra recolhida abre a regra junto */
+  if (on && h.dataset.regra) abreRegra(h.dataset.regra, true);
   b.setAttribute('aria-expanded', on);
 });
 document.addEventListener('click', (e) => {
@@ -1011,7 +1024,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* Painéis que recolhem/expandem (a escolha é só visual e fica guardada no aparelho) */
-function painelRecolhivel(secao, botao, chave) {
+function painelRecolhivel(secao, botao, chave, fechadoNaPrimeira = false) {
   if (!secao || !botao) return;
   const set = (c) => {
     secao.classList.toggle('collapsed', c);
@@ -1021,9 +1034,10 @@ function painelRecolhivel(secao, botao, chave) {
       localStorage.setItem(chave, c ? '1' : '0');
     } catch (e) {}
   };
-  let c = false;
+  let c = fechadoNaPrimeira;
   try {
-    c = localStorage.getItem(chave) === '1';
+    const v = localStorage.getItem(chave);
+    if (v !== null) c = v === '1';
   } catch (e) {}
   set(c);
   botao.addEventListener('click', () => set(!secao.classList.contains('collapsed')));
