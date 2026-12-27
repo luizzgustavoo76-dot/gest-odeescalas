@@ -395,7 +395,7 @@
     return r ? { ...r } : null;
   }
 
-  /* build 348: o dia pode ser de um ciclo já guardado. O ponto dos últimos dias do ciclo só fica completo depois da virada, e aí
+  /* build 350: o dia pode ser de um ciclo já guardado. O ponto dos últimos dias do ciclo só fica completo depois da virada, e aí
      esses dias não entravam no Relatório do mês. Roda fn com o ciclo do dia no lugar do que está na tela e volta ao de antes. */
   const cicloGuardadoDe = (sec, isoD) => (diaNaEscala(isoD) ? null : (sec.ciclos || []).find((x) => x.inicio && x.semanas && isoD >= x.inicio && isoD < addIso(x.inicio, 28)) || null);
   function noCicloGuardado(sec, c, fn) {

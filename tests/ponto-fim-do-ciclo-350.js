@@ -1,4 +1,4 @@
-/* build 348: o ponto dos últimos dias do ciclo, importado depois da virada, entra no Relatório do mês com a escala daquele ciclo */
+/* build 350: o ponto dos últimos dias do ciclo, importado depois da virada, entra no Relatório do mês com a escala daquele ciclo */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -18,9 +18,9 @@ const bat=(dt,p,hs)=>hs.forEach(h=>{nsr++;L.push(String(nsr).padStart(9,'0')+'3'
 const ch=['0700','1100','1300','1724'];
 /* 31/12: Maria atrasa 20 min; Ana falta. 02/01 (último dia do ciclo): Joana faz 30 min a mais; Ana falta. 04/01: dia de hoje, incompleto */
 bat('31122026',1,['0720','1100','1300','1724']);bat('31122026',2,ch);bat('02012027',1,ch);bat('02012027',2,['0700','1100','1300','1754']);bat('04012027',1,['0700']);bat('04012027',3,['0700']);
-fs.writeFileSync('/tmp/afd-348.txt',L.join('\r\n')+'\r\n');
+fs.writeFileSync('/tmp/afd-350.txt',L.join('\r\n')+'\r\n');
 const esc=()=>A.evaluate(()=>JSON.stringify([state.baseMonday,sector().weeks,sector().ciclos]));const e0=await esc();
-await A.setInputFiles('#afdFile','/tmp/afd-348.txt');await A.waitForTimeout(900);
+await A.setInputFiles('#afdFile','/tmp/afd-350.txt');await A.waitForTimeout(900);
 T('ao importar depois da virada, guarda o resultado dos últimos dias do ciclo anterior',await A.evaluate(()=>!!(sector().confDia||{})['2026-12-31']&&!!sector().confDia['2027-01-02']&&!sector().confDia['2027-01-04']));
 const rel=m=>A.evaluate(m=>Object.fromEntries(afdRelatorio.relatorio(m,'frente-caixa').lista.map(p=>[p.nome.split(' ')[0],{f:[...p.faltas],a:p.atrasoMin,e:p.extra}])),m);
 const d=await rel('2026-12'),j=await rel('2027-01');
