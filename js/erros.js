@@ -104,7 +104,7 @@ function corrigirSequencia(i, minWeek = 0) {
   return mexeu;
 }
 function corrigirSequencias(minWeek = 0) {
-  const n = Math.min(...sector().weeks.map((w) => w.employees.length));
+  const n = Math.max(...sector().weeks.map((w) => w.employees.length)); /* build 337: inclui quem entrou depois da Semana 1 */
   let t = 0;
   for (let i = 0; i < n; i++) t += corrigirSequencia(i, minWeek);
   return t;
@@ -700,11 +700,12 @@ function compliance() {
         );
     });
   });
-  const n = Math.min(...weeks.map((w) => w.employees.length));
+  /* build 337: quem entrou depois da Semana 1 também é conferida (antes ficava fora dos dias seguidos e dos domingos) */
+  const n = Math.max(...weeks.map((w) => w.employees.length));
   for (let i = 0; i < n; i++) {
     const emps = weeks.map((w) => w.employees[i]),
-      name = emps[0].name,
-      flags = emps.map((e, wi) => !!e.sundayWork && !ausente(e, 'domingo', wi));
+      name = emps.find(Boolean).name,
+      flags = emps.map((e, wi) => !!e && !!e.sundayWork && !ausente(e, 'domingo', wi));
     const offs = flags.filter((f) => !f).length;
     if (offs < 2)
       add(
@@ -740,7 +741,7 @@ function compliance() {
     let run = antes,
       startDay = -antes;
     const seq = [];
-    emps.forEach((e, wi) => DAYS.forEach((d) => seq.push(worksOn(e, d[0], wi))));
+    emps.forEach((e, wi) => DAYS.forEach((d) => seq.push(!!e && worksOn(e, d[0], wi))));
     seq.forEach((v, di) => {
       if (v) {
         if (!run) startDay = di;

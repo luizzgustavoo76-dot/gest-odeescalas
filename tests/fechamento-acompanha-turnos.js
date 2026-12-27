@@ -7,6 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>window.askConfirm=async()=>true); /* build 337: responde OK ao balão que essas ações agora mostram */
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';setActive(8);state.selectedSector='padaria';setActive(4);state.selectedSector='frente-caixa';
  sector().weeks[3].travada={em:'x',foto:fotoSemana(sector().weeks[3])};render();state.sectors['padaria'].weeks.forEach(w=>w.shifts.forEach(s=>{delete s.end;delete s.lunchEnd}));window.__t=[];const o=window.toast;window.toast=(m,...a)=>{__t.push(m);return o(m,...a)}});
 const turnos=(sk,wi)=>A.evaluate(([sk,wi])=>state.sectors[sk].weeks[wi].shifts.map(s=>s.start+'-'+s.lunchStart+'/'+s.lunchEnd+'-'+s.end).join(' | '),[sk,wi]);

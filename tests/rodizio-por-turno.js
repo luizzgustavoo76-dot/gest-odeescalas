@@ -7,6 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(600);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>window.askConfirm=async()=>true); /* build 337: responde OK ao balão que essas ações agora mostram */
 await A.evaluate(()=>{setActive(12);replicate('team');render()});
 await A.evaluate(()=>document.querySelector('.tab[data-tab=rotation]').click());
 T('painel mostra uma linha por turno',await A.evaluate(()=>document.querySelectorAll('#rotationPanel .pp-card').length>0&&[...document.querySelectorAll('#rotationPanel .pp-card')].every(c=>c.querySelectorAll('.pp-row').length===3)));
