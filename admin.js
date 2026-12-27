@@ -330,8 +330,8 @@
       try{
         const pega=(t,f)=>{let q=ctx.sb.from(t).select('dados');Object.keys(f).forEach(k=>{q=q.eq(k,f[k])});return q.maybeSingle()};
         const [v,at,cf]=await Promise.all([pega('escalas_historico',{id:Number(b.dataset.h)}),pega('escalas',{dono:donoSel,setor:sel}),pega('escalas',{dono:donoSel,setor:'_config'})]);
-        if(v.data&&v.data.dados&&at.data&&at.data.dados&&at.data.dados.weeks&&cf.data&&cf.data.dados&&cf.data.dados.baseMonday&&window.impedeVersao){
-          const nao=window.impedeVersao(JSON.parse(JSON.stringify(v.data.dados)),at.data.dados,null,cf.data.dados.baseMonday);
+        if(v.data&&v.data.dados&&at.data&&at.data.dados&&at.data.dados.weeks&&window.impedeVersao){
+          const nao=window.impedeVersao(JSON.parse(JSON.stringify(v.data.dados)),at.data.dados,null,(cf.data&&cf.data.dados&&cf.data.dados.baseMonday)||null);
           if(nao){aviso(nao);b.disabled=false;b.dataset.ok='';b.textContent='Restaurar';return}
         }
       }catch(er){console.warn(er)}

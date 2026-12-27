@@ -7,6 +7,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>window.askConfirm=async()=>true); /* build 337: responde OK ao balão que essas ações agora mostram */
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.sundayClose='13:00';state.baseMonday='2026-12-06';state.selectedSector='padaria';state.selectedWeek=0;setActive(8);replicate('team');
  const sec=sector();delete sec.abertura;sec.weeks.forEach(w=>{w.shifts[0].start='07:00';w.shifts[0].lunchStart='11:00';sync(w.shifts[0],w.model,0,w);w.sunday={mode:'meio',start:'07:40',end:'12:00',lunchStart:'11:00'}});
  state.sectors['acougue-frios'].abertura={sem:'06:30',dom:'07:00'};render()});

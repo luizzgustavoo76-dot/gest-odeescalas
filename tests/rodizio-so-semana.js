@@ -8,6 +8,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+await A.evaluate(()=>window.askConfirm=async()=>true); /* build 337: responde OK ao balão que essas ações agora mostram */
 const st=[...Array(8).fill('caixa'),'fiscal','fiscal','recepcao','recepcao'];
 await A.evaluate((st)=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-11-29';setActive(12);replicate('team');
  sector().weeks.forEach((w,wi)=>w.employees.forEach((e,k)=>{e.station=st[k];roster()[k].station=st[k];e.shift=0;e.sundayWork=(k+wi)%2===0;e.offDays=e.sundayWork?['segunda','terça']:['quarta']}));

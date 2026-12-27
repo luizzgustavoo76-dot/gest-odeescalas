@@ -188,8 +188,12 @@ try {
   document.addEventListener('click', (e) => {
     const hit = MSG.find(([sel]) => e.target.closest && e.target.closest(sel));
     if (!hit) return;
-    setTimeout(() => {
-      if (toastEm < t0) toast(typeof hit[1] === 'function' ? hit[1]() : hit[1], true);
-    }, 60);
+    const inicio = t0;
+    /* build 337: com o balão de "tem certeza" aberto, espera a resposta (antes dizia "feito" com a pergunta ainda na tela) */
+    const mostra = () => {
+      if (document.querySelector('.ask-overlay')) return setTimeout(mostra, 120);
+      if (toastEm < inicio) toast(typeof hit[1] === 'function' ? hit[1]() : hit[1], true);
+    };
+    setTimeout(mostra, 60);
   });
 })();
