@@ -16,7 +16,7 @@ for(const w of [1366,1920]){const A=await abre(b,{width:w,height:900});
  const [c,q,d]=[await topo(A,'#cargaInfo .load-info'),await topo(A,'#shiftCount'),await topo(A,'#domVariosPanel')];
  T(w+': carga horária vem primeiro, na linha da quantidade de turnos e do domingo com vários turnos',c!==null&&Math.abs(c-d)<6&&q-c<60&&await A.evaluate(()=>{const a=document.querySelector('#cargaInfo').getBoundingClientRect(),b=document.querySelector('#domVariosPanel').getBoundingClientRect();return a.left<b.left}),[c,q,d].join(','));
  T(w+': carga horária só aparece uma vez',await A.evaluate(()=>document.querySelectorAll('[data-panel="shifts"] .load-info').length===1));
- const s=await A.evaluate(()=>{const g=document.querySelector('.sunday-card:not([hidden]) .time-grid'),y=q=>Math.round(g.querySelector(q).getBoundingClientRect().top);return [y('[data-sunday="mode"]'),y('[data-sunday="start"]'),y('[data-sunday="end"]')]});
+ const s=await A.evaluate(()=>{const g=document.querySelector('.sunday-card:not([hidden]) .time-grid'),/* distância exata: arredondar cada posição fazia o resultado mudar conforme a altura do topo */ y=q=>+g.querySelector(q).getBoundingClientRect().top.toFixed(2);return [y('[data-sunday="mode"]'),y('[data-sunday="start"]'),y('[data-sunday="end"]')]});
  T(w+': domingo com tipo, entrada e saída na mesma linha',Math.max(...s)-Math.min(...s)<4,s.join(','));
  const af=await A.evaluate(()=>{const a=document.querySelector('.shifts-top>.auto-flags').getBoundingClientRect(),d=document.querySelector('.sunday-card:not([hidden])').getBoundingClientRect();return Math.abs(a.top-d.top)<4&&a.right<d.left});
  T(w+': cálculos automáticos ao lado do domingo',af);
