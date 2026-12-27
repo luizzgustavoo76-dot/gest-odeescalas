@@ -37,5 +37,15 @@ T(nome+': folga, turno e domingo de todas continuam iguais',await semanas()===an
 T(nome+': o setor e a semana abertos não mudaram',await A.evaluate(()=>state.selectedSector+state.selectedWeek)==='frente-caixa0');
 await toca('Carla Dias');await A.click('[data-falta="ficha"]');await A.waitForTimeout(300);
 T(nome+': Abrir a ficha leva ao setor dela',await A.evaluate(()=>state.selectedSector==='padaria'&&state.selectedWeek===1&&!!document.querySelector('.operator-card.flutua')&&!document.getElementById('hojeOv')));
+/* com o cadastro travado, a lista meio transparente prendia a ficha atrás do fundo escuro */
+await A.click('.flutua [data-ficha-fecha]');
+for(const [tr,s,c] of [['nada travado',false,false],['cadastro travado',false,true],['semana travada',true,false],['os dois travados',true,true]]){
+const v=await A.evaluate(([s,c])=>{week().travada=s;week().cadTravado=c;render();const e=document.querySelector('[data-jump]');e.scrollIntoView({block:'center'});e.click();
+const f=document.querySelector('.operator-card.flutua'),r=f.getBoundingClientRect(),no=(x,y)=>document.elementFromPoint(x,y);let o=1;for(let x=f;x;x=x.parentElement)o*=+getComputedStyle(x).opacity;
+const q=f.querySelector('select').getBoundingClientRect(),pe=f.querySelector('.ficha-pe [data-ficha-fecha]').getBoundingClientRect();
+return {inteira:o===1&&getComputedStyle(f).backgroundColor==='rgb(255, 255, 255)',frente:f.contains(no(r.left+r.width/2,r.top+30))&&!!no(pe.left+5,pe.top+pe.height/2).closest('[data-ficha-fecha]'),campo:no(q.left+20,q.top+10)?.tagName==='SELECT'&&!f.querySelector('select').disabled,aviso:!!f.querySelector('.ficha-trava')}},[s,c]);
+T(nome+': ficha inteira e na frente com '+tr,v.inteira&&v.frente,JSON.stringify(v));
+T(nome+': campos e aviso certos com '+tr,v.campo===!(s||c)&&v.aviso===(s||c),JSON.stringify(v));
+await A.click('.flutua .oc-abrir',{timeout:3000}).catch(()=>{});T(nome+': o ✕ fecha com '+tr,!(await A.$('.flutua')))}
 T(nome+': sem erro de código',!errs.length,errs.join('|'));await A.close()}
 await b.close()})();

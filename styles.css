@@ -1702,3 +1702,14 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 .falta-box h4{margin:18px 0 6px;color:var(--navy)}.falta-cobre{list-style:none;margin:0;padding:0}.falta-cobre li{padding:7px 0 7px 18px;border-bottom:1px solid var(--line);position:relative}.falta-cobre li::before{content:'';position:absolute;left:2px;top:14px;width:9px;height:9px;border-radius:50%;background:#16a34a}.falta-cobre li.nao::before{background:#cbd5e1}.falta-cobre li.nao b{color:var(--muted);font-weight:600}.falta-cobre small{display:block;color:var(--muted);font-size:12.5px}.falta-cobre li.sim small{color:#14673f}
 .falta-nota{font-size:12.5px!important;color:var(--muted);margin:8px 0 0!important}
 @media(max-width:760px){.hj-p[data-hj-p]{padding:6px 4px}}
+
+/* build 349: com o cadastro travado, a lista meio transparente prendia a ficha atrás do fundo escuro (visto no iPhone) */
+body.com-ficha section.operators.cad-travado #operatorsList{opacity:1;pointer-events:auto}
+section.operators.cad-travado #operatorsList .operator-card.flutua{background:#fff}
+section.operators.cad-travado .operator-card.flutua :is(.operator-fields,.remove-btn){pointer-events:none}
+section.operators.cad-travado .operator-card.flutua .oc-head .remove-btn{display:none}
+.operator-card.flutua .oc-abrir{justify-self:end}
+.operator-card.flutua{padding-bottom:0}
+.operator-card.flutua .ficha-pe{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+@media(max-width:700px){.operator-card.flutua .oc-nome{white-space:normal;overflow:visible}.operator-card.flutua .ficha-pe{gap:8px;padding-left:0;padding-right:0}.operator-card.flutua .ficha-pe>span{flex:1 0 100%}}
+.ficha-trava{flex:1 0 100%;margin:0 0 8px!important;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#92400e;font-size:13px;font-weight:600}
