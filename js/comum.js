@@ -239,6 +239,7 @@ function askEscolha(msg, opcoes, testeOk) {
       if (b) done(b.dataset.e);
       else if (e.target === ov) done(null);
     });
+    ov.addEventListener('keydown', (e) => e.key === 'Escape' && done(null));
     document.body.appendChild(ov);
     ov.querySelector('[data-e="' + opcoes[0][0] + '"]').focus();
   });
@@ -290,6 +291,7 @@ function askConfirm(msg) {
       if (b) done(b.dataset.a === '1');
       else if (e.target === ov) done(false);
     });
+    ov.addEventListener('keydown', (e) => e.key === 'Escape' && done(false));
     document.body.appendChild(ov);
     ov.querySelector('[data-a="1"]').focus();
   });

@@ -155,6 +155,27 @@ async function trocaFolga() {
     <p id="trRes" class="troca-res"></p><div class="ask-actions"><button type="button" class="button outline" data-a="0">Cancelar</button><button type="button" class="button" data-a="1" id="trOk">Trocar</button></div></div>`;
   document.body.appendChild(ov);
   const $q = (s) => ov.querySelector(s);
+  /* build 336: já abre (e, ao trocar a pessoa, continua) numa troca que dá para fazer, em vez de abrir com o aviso de erro */
+  const parValido = (a, b) => {
+    if (a === b) return null;
+    const A = w.employees[a],
+      B = w.employees[b],
+      fa = folgasDe(A),
+      fb = folgasDe(B);
+    for (const da of fa) for (const db of fb) if (!fa.includes(db) && !fb.includes(da) && !ausente(A, db, wi) && !ausente(B, da, wi)) return [da, db];
+    return null;
+  };
+  const sugere = () => {
+    const p = parValido(+$q('#trA').value, +$q('#trB').value);
+    if (!p) return;
+    $q('#trDa').innerHTML = `<option value="${p[0]}" selected></option>`;
+    $q('#trDb').innerHTML = `<option value="${p[1]}" selected></option>`;
+  };
+  {
+    const alvo = pess.find((x) => parValido(pess[0].i, x.i));
+    if (alvo) $q('#trB').value = String(alvo.i);
+    sugere();
+  }
   const atualiza = () => {
     const a = +$q('#trA').value,
       b = +$q('#trB').value;
@@ -179,13 +200,22 @@ async function trocaFolga() {
     $q('#trRes').innerHTML = erro ? '⚠️ ' + escape(erro) : `✅ <b>${escape(nA)}</b> passa a folgar na <b>${nomeDia(db)}</b> e trabalha na ${nomeDia(da)}.<br>✅ <b>${escape(nB)}</b> passa a folgar na <b>${nomeDia(da)}</b> e trabalha na ${nomeDia(db)}.${fixa ? '<br>🔒 Atenção: uma dessas é folga fixa.' : ''}`;
     $q('#trOk').disabled = !!erro;
   };
-  ['#trA', '#trB', '#trDa', '#trDb'].forEach((s) => $q(s).addEventListener('change', atualiza));
+  ['#trA', '#trB', '#trDa', '#trDb'].forEach((s) =>
+    $q(s).addEventListener('change', () => {
+      if (s === '#trA' || s === '#trB') sugere();
+      atualiza();
+    }),
+  );
   atualiza();
-  const ok = await new Promise((res) => ov.addEventListener('click', (ev) => {
-    const bt = ev.target.closest('[data-a]');
-    if (bt && !bt.disabled) res(bt.dataset.a === '1');
-    else if (ev.target === ov) res(false);
-  }));
+  $q('#trA').focus();
+  const ok = await new Promise((res) => {
+    ov.addEventListener('keydown', (ev) => ev.key === 'Escape' && res(false));
+    ov.addEventListener('click', (ev) => {
+      const bt = ev.target.closest('[data-a]');
+      if (bt && !bt.disabled) res(bt.dataset.a === '1');
+      else if (ev.target === ov) res(false);
+    });
+  });
   const a = +$q('#trA').value,
     b = +$q('#trB').value,
     da = $q('#trDa').value,

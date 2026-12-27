@@ -307,7 +307,7 @@ function periodoPanel() {
 }
 function applyRotation() {
   /* turnos por posto: o rodízio geral misturaria os postos; quem gira é o "Rodízio de turnos dos postos" */
-  if (porPosto()) return toast('Com "Turnos por posto" ligado, o rodízio é feito por posto: use "Aplicar rodízio nas 4 semanas" no quadro "Rodízio de turnos dos postos".', 'aviso');
+  if (porPosto()) return toast('Com "Turnos por posto" ligado, o rodízio é feito por posto: use os botões do quadro "Rodízio de turnos dos postos".', 'aviso');
   const source = week(),
     sum = source.rotation.counts.reduce((a, b) => a + b, 0);
   if (sum !== source.activeCount) {

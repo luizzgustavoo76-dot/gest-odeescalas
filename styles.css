@@ -1478,3 +1478,16 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
   .hero h1{font-size:18px}
   .top-undo .undo-main{font-size:0!important}.top-undo .undo-main::before{content:'↶';font-size:17px}
 }
+
+/* build 336: usabilidade */
+.operator-card{scroll-margin-top:130px}
+.troca-grid select{min-height:42px;padding:0 10px;border:1px solid #c5ccd6;border-radius:8px;background-color:#fff;font:inherit;font-size:16px;width:100%}
+/* escala do dia no celular: o almoço e a saída ficavam cortados; o posto vai para a linha de baixo */
+@media screen and (max-width:560px){
+  .ds-tab.com-posto,.ds-tab.com-posto thead,.ds-tab.com-posto tbody{display:block}
+  .ds-tab.com-posto tr{display:grid;grid-template-columns:minmax(0,1fr) 44px 86px 44px;align-items:center;border-bottom:1px solid #eef0f3}
+  .ds-tab.com-posto td,.ds-tab.com-posto th{border-bottom:0}
+  .ds-tab.com-posto thead th:nth-child(2){display:none}
+  .ds-tab.com-posto td:first-child{white-space:normal}
+  .ds-tab.com-posto td:nth-child(2){grid-row:2;grid-column:1/-1;padding-top:0;color:var(--muted)}
+}

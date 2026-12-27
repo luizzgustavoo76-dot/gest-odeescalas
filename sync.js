@@ -204,7 +204,8 @@
   function pendentes(){
     const out=[];
     for(const k of SETORES()){const c=carga(k),j=JSON.stringify(c);if(j!==synced[k])out.push({setor:k,dados:c,j})}
-    {const c=cfgDados(),cj=JSON.stringify(c);if(cj!==synced._config)out.push({setor:'_config',dados:c,j:cj})}
+    /* build 336: conta nova grava as configurações junto com o primeiro setor. Sem essa linha, ao reabrir, a conta parecia antiga (semana de segunda a domingo) e as folgas e os domingos eram limpos */
+    {const c=cfgDados(),cj=JSON.stringify(c);if(cj!==synced._config||(out.length&&ver._config===undefined))out.push({setor:'_config',dados:c,j:cj})}
     return out;
   }
   const rls=e=>e&&/row-level security|permission/i.test(e.message||'');

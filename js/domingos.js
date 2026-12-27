@@ -938,7 +938,7 @@ function addBars() {
           .join('')}</select></label>`
       : '';
     const keep = document.getElementById('addEmpName') ? document.getElementById('addEmpName').value : '';
-    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>Entra nas 4 semanas, com folgas, turno${hasPdv() ? ' e PDV' : ''} recalculados.</small>`;
+    eb.innerHTML = `<label>Nome <input id="addEmpName" type="text" maxlength="60" placeholder="Nome da nova colaboradora" autocapitalize="words" value="${escape(keep)}" /></label>${opts}<button class="button outline" id="addEmpBtn" type="button">+ Adicionar colaboradora</button><small>${state.selectedWeek > 0 ? 'Entra da Semana ' + (state.selectedWeek + 1) + ' em diante' : 'Entra nas 4 semanas'}. As folgas das outras só mudam se você pedir.</small>`;
   }
   const sd = document.getElementById('sundaySchedule');
   if (sd && sd.querySelector('#addSunBar')) infoAddSun(false);
