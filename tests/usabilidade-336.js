@@ -25,7 +25,7 @@ await P.evaluate(()=>{state.selectedWeek=1;render()});
 for(const [nome,V] of [['computador',P],['celular',null]]){const A=V||await abre({width:390,height:844});if(!V){await monta(A)}
  for(const [aba,sel] of [['team','#increaseActive'],['team','#decreasePdv'],['shifts','#shiftCount'],['shifts','#domVarios']]){
   await A.evaluate(()=>{sector().weeks.forEach((w,k)=>{w.pdvCount=10;w.domVarios=false});state.selectedWeek=1;try{localStorage.removeItem('bd_dif_ign')}catch(e){}render()});
-  const r=await A.evaluate(async([aba,sel])=>{activateTab(aba);const q=()=>document.querySelector(sel);q().scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,50));const y=q().getBoundingClientRect().top;
+  const r=await A.evaluate(async([aba,sel])=>{activateTab(aba);if(document.querySelector('.settings').classList.contains('collapsed'))document.getElementById('toggleSettings').click();const q=()=>document.querySelector(sel);q().scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,50));const y=q().getBoundingClientRect().top;
    if(q().tagName==='SELECT'){q().value='4';q().dispatchEvent(new Event('change',{bubbles:true}))}else q().click();
    await new Promise(r=>setTimeout(r,200));return Math.round(q().getBoundingClientRect().top-y)},[aba,sel]);
   T(nome+': '+sel+' fica no lugar',Math.abs(r)<=2,r+' px')}

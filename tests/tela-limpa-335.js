@@ -1,0 +1,38 @@
+/* build 335: erros em linhas que abrem, celular mais curto e computador com menos cores */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const abre=async(op)=>{const A=await (await b.newContext(op)).newPage();A.errs=[];A.on('pageerror',e=>A.errs.push(e.message));
+ await A.clock.setFixedTime(new Date('2026-12-16T10:30:00-03:00'));
+ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+ await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2000);
+ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=true;document.querySelectorAll('.ask-overlay,#hojeOv').forEach(o=>o.remove());state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';
+  for(let i=0;i<4;i++){state.selectedWeek=i;setActive(18);setPdv(10)}state.selectedWeek=1;render()});await A.waitForTimeout(400);return A};
+const C=await abre({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+const vis=(P,s)=>P.evaluate(s=>{const e=document.querySelector(s);return !!e&&e.offsetHeight>0},s);
+const escala=P=>P.evaluate(()=>JSON.stringify(state.sectors['frente-caixa'].weeks)),antesC=await escala(C);
+T('celular: Configuração começa fechada',!(await vis(C,'.tab[data-tab="team"]')));
+await C.click('#toggleSettings');T('celular: Expandir abre a Configuração',await vis(C,'.tab[data-tab="team"]'));
+const f=await C.evaluate(()=>{const tr=document.querySelector('#scheduleTable tr:has(.c-name)'),q=s=>tr.querySelector(s).getBoundingClientRect();return{alt:tr.offsetHeight,linha:Math.abs(q('.c-name').top-q('[data-label="Entrada"]').top)<20,max:tr.querySelector('[data-label^="Saída máx"]').offsetHeight}});
+T('celular: ficha do resumo baixa, com nome e horário na mesma linha',f.alt<=110&&f.linha&&f.max===0,JSON.stringify(f));
+await C.click('[data-mv="editar"]');T('celular: "Saída máx." continua no modo Editar',await vis(C,'#scheduleTable [data-label^="Saída máx"]'));
+T('celular: a página não rola de lado',await C.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+T('celular: a escala não mudou',antesC===await escala(C));
+const P=await abre({viewport:{width:1366,height:800}});
+/* uma folga a menos: gera erro na semana */
+await P.evaluate(()=>{week().employees[2].offDays=[];render()});const antesP=await escala(P);
+T('erros do Cadastro recolhidos, com a contagem',await P.evaluate(()=>/\d+ erros? nesta semana/.test(document.querySelector('#scheduleWarning summary').textContent)&&!document.querySelector('#scheduleWarning details').open));
+await P.click('#scheduleWarning summary');T('tocar abre a lista com Corrigir',await vis(P,'#scheduleWarning .fix-btn'));
+await P.evaluate(()=>render());T('a lista continua aberta quando a tela atualiza',await vis(P,'#scheduleWarning .fix-btn'));
+await P.evaluate(()=>{document.querySelector('#scheduleWarning details').open=false;document.getElementById('printFileButton').click()});await P.waitForTimeout(500);
+T('impressão travada por erro abre a lista sozinha',await vis(P,'#scheduleWarning .fix-btn'));
+await P.click('#compliancePanel details[data-nivel="erro"] summary');T('erros de lei abrem ao tocar',await vis(P,'#compliancePanel .finding .fix-btn'));
+T('Excluir escondido na linha fechada',!(await vis(P,'.operator-card.fechado .remove-btn')));
+await P.click('.operator-card .oc-abrir');T('Excluir aparece com a ficha aberta',await vis(P,'.operator-card:not(.fechado) .remove-btn'));
+T('cobertura: número do meio sem cor',await P.evaluate(()=>getComputedStyle(document.querySelector('#coverageBoard td.coverage-mid')).backgroundColor==='rgb(255, 255, 255)'));
+T('sem "5x2" e sem postos com zero no topo',await P.evaluate(()=>!document.getElementById('modelMetric').offsetHeight&&![...document.querySelectorAll('#postBreakdown b')].some(b=>b.textContent==='0')));
+T('olhar e abrir não muda a escala',antesP===await escala(P));
+T('sem erros de script',!C.errs.length&&!P.errs.length,[...C.errs,...P.errs].join(' | '));
+await b.close()})();

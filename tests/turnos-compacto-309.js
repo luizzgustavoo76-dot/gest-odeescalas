@@ -9,7 +9,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2200);
 await A.evaluate(()=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());state.baseMonday='2026-12-13';state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(6)}state.selectedWeek=0;render()});
-await A.click('.tab[data-tab="shifts"]');await A.waitForTimeout(500);return A}
+await A.evaluate(()=>{const t=document.getElementById('toggleSettings');if(t.getAttribute('aria-expanded')==='false')t.click()});await A.click('.tab[data-tab="shifts"]');await A.waitForTimeout(500);return A}
 const topo=(A,q)=>A.evaluate(q=>{const e=document.querySelector(q);return e?Math.round(e.getBoundingClientRect().top):null},q);
 (async()=>{const b=await chromium.launch();
 for(const w of [1366,1920]){const A=await abre(b,{width:w,height:900});

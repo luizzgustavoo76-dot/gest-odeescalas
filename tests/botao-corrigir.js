@@ -12,7 +12,7 @@ await A.evaluate(()=>{state.selectedSector='frente-caixa';state.selectedWeek=0;s
 await A.evaluate(()=>{week().employees[2].offDays=[];week().employees[3].offDays=[];render()});
 const a=await A.evaluate(()=>({txt:document.getElementById('scheduleWarning').textContent,btn:!!document.querySelector('#scheduleWarning .fix-btn'),vis:!document.getElementById('scheduleWarning').hidden}));
 T('aviso de folga faltando mostra nomes e botão Corrigir',a.vis&&a.btn&&/sem 2 folgas obrigatórias: Colaboradora 3, Colaboradora 4/.test(a.txt),a.txt.slice(0,160));
-await A.click('#scheduleWarning .fix-btn');await A.waitForTimeout(400);
+await A.click('#scheduleWarning summary');await A.click('#scheduleWarning .fix-btn');await A.waitForTimeout(400);
 const b1=await A.evaluate(()=>({n:issues().filter(t=>/folgas obrigat/.test(t)).length,off:week().employees.slice(2,4).map(e=>effOff(e).length),t:document.getElementById('toast').textContent}));
 T('clicar em Corrigir dá as folgas que faltavam',b1.n===0&&b1.off.every(x=>x===2)&&/Corrigido/.test(b1.t),JSON.stringify(b1));
 // 2) almoços coincidentes

@@ -43,7 +43,7 @@ afterRender.push(addBars);
 try {
   render();
 } catch (e) {}
-painelRecolhivel(document.querySelector('.settings'), document.getElementById('toggleSettings'), 'bom-dia-cfg-collapsed');
+painelRecolhivel(document.querySelector('.settings'), document.getElementById('toggleSettings'), matchMedia('(max-width:760px)').matches ? 'bom-dia-cfg-collapsed-cel' : 'bom-dia-cfg-collapsed', matchMedia('(max-width:760px)').matches);
 painelRecolhivel(document.querySelector('.operators'), document.getElementById('toggleOperators'), 'bom-dia-op-collapsed');
 painelRecolhivel(
   document.getElementById('coverageBoard') && document.getElementById('coverageBoard').closest('.coverage-board'),
