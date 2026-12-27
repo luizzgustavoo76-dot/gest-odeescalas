@@ -164,6 +164,9 @@ td{border-bottom:1px solid #666;padding:6px;vertical-align:top;font-weight:bold}
 const ENCAIXA_JS = `<script>(function(){var px=function(mm){return mm*96/25.4};
 function fit(){var l=document.querySelectorAll('.fit');for(var i=0;i<l.length;i++){var el=l[i],W=px(+el.getAttribute('data-w')),H=px(+el.getAttribute('data-h'))*0.97,z=1;
 el.style.zoom=1;el.style.width=W+'px';for(var k=0;k<3;k++){var h=el.scrollHeight*z;if(h<=H&&z===1)break;z=Math.max(0.35,Math.min(1,z*H/h));el.style.zoom=z;el.style.width=(W/z)+'px';}
+/* build 355: folha com sobra cresce até encher a página (no máximo data-max), para ler de longe na parede */
+var M=+el.getAttribute('data-max')||1;if(z===1&&M>1){var a=1,b=M;for(var j=0;j<9;j++){var m=j?(a+b)/2:M;el.style.zoom=m;el.style.width=(W/m)+'px';if(el.scrollHeight*m<=H&&el.scrollWidth<=Math.ceil(W/m)){a=m;if(!j)break}else b=m}
+z=a;el.style.zoom=z;el.style.width=(W/z)+'px';}
 el.style.overflow='hidden';el.style.maxHeight=(H/z)+'px';}}
 window.__encaixa=fit;fit();window.addEventListener('load',fit);window.addEventListener('beforeprint',fit);})();<\/script>`;
 function folhaDiaHtml(key, logo) {

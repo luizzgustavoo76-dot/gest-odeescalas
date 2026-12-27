@@ -531,7 +531,7 @@ async function imprimeFeriado(isoD, todos) {
               .join('')}`;
           })
           .join('');
-        return `<div class="setor"><h2>${esc(SECTORS[k])} <small>${emps.length} pessoa${emps.length === 1 ? '' : 's'}</small></h2><table><thead><tr><th>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+        return `<div class="setor"><h2>${esc(SECTORS[k])} <small>${emps.length} pessoa${emps.length === 1 ? '' : 's'}</small></h2><table><thead><tr><th${hasPosts() ? ' style="width:50%"' : ''}>Colaboradora</th>${hasPosts() ? '<th>Posto</th>' : ''}</tr></thead><tbody>${linhas}</tbody></table></div>`;
       }),
     )
     .join('');
