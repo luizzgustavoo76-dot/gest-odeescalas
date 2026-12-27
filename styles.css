@@ -1479,7 +1479,7 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
   .top-undo .undo-main{font-size:0!important}.top-undo .undo-main::before{content:'↶';font-size:17px}
 }
 
-/* build 336: tela mais limpa (aprovar com o Luiz) */
+/* build 335: tela mais limpa (prévias aprovadas pelo Luiz em 27/12/2026) */
 .erros-dobra>summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 0;list-style:none;display:flex;align-items:center;gap:8px}
 .erros-dobra>summary::-webkit-details-marker{display:none}
 .erros-dobra>summary::after{content:'▾ ver';color:var(--red);font-size:12px}
