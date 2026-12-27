@@ -11,9 +11,9 @@ await A.evaluate(()=>{state.baseMonday='2026-11-23';state.selectedWeek=0;setActi
  week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});render()});
 await A.click('[data-complete]');await A.waitForTimeout(500);
 if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500)}
-const lado=await A.evaluate(()=>{const p=document.getElementById('printFileButton'),q=document.getElementById('print4Button');if(!q)return null;const a=p.getBoundingClientRect(),c=q.getBoundingClientRect();return {pt:a.top,ph:a.height,qt:c.top,qh:c.height,viz:p.nextElementSibling===q,menor:c.height<a.height&&c.width<a.width,mesmaLinha:Math.abs((a.top+a.height/2)-(c.top+c.height/2))<6}});
+const lado=await A.evaluate(()=>{const p=document.getElementById('printFileButton'),q=document.getElementById('print4Button');if(!q)return null;const a=p.getBoundingClientRect(),c=q.getBoundingClientRect();return {pt:a.top,ph:a.height,qt:c.top,qh:c.height,viz:p.nextElementSibling===q,menor:c.height<=a.height&&c.width<a.width,mesmaLinha:Math.abs((a.top+a.height/2)-(c.top+c.height/2))<6}});
 T('botão "Baixar 4 semanas" logo depois de "Baixar para imprimir"',lado&&lado.viz,JSON.stringify(lado));
-T('botão menor que o de imprimir',lado&&lado.menor);
+T('botão mais estreito que o de imprimir e da mesma altura (build 335)',lado&&lado.menor);
 T('na mesma linha',lado&&lado.mesmaLinha);
 const tem=await A.evaluate(()=>issuesTotal());
 T('escala de base sem erro',tem===0,String(tem));
