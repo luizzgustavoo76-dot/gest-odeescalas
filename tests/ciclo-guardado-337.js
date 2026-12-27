@@ -58,4 +58,36 @@ const ok=(A,s)=>A.click('.ask-overlay:last-of-type '+s).then(()=>A.waitForTimeou
  await A.evaluate(()=>{for(let i=0;i<3;i++)document.getElementById('undoBtn').click()});await A.waitForTimeout(100);
  T('destravada, o Desfazer volta a funcionar',await A.evaluate(()=>sector().weeks[0].employees[0].shift===0));
  T('sem erro de script',!A.errs.length,A.errs.join('; '));await A.context().close()}
+{const A=await abre();
+ /* quem entrou depois da Semana 1 é conferida e aparece no resumo */
+ await A.evaluate(()=>{const r=roster();r[8].name='Pessoa Nova';r[8].station='caixa';sector().weeks.forEach((w,wi)=>{if(wi)w.employees.push({...JSON.parse(JSON.stringify(w.employees[0])),id:9,name:'Pessoa Nova',offDays:['segunda','sábado'],sundayWork:false})&&(w.activeCount=9)});
+  const e=k=>sector().weeks[k].employees[8];e(1).offDays=['segunda'];e(1).sundayWork=true;e(2).sundayWork=true;e(2).offDays=['sábado'];render()});await A.waitForTimeout(100);
+ const c=await A.evaluate(()=>compliance().map(x=>x.text).filter(t=>/Pessoa Nova/.test(t)).join(' | '));
+ T('quem entrou depois: domingos seguidos e dias seguidos viram erro',/dois domingos seguidos/.test(c)&&/dias seguidos sem descanso/.test(c),c.slice(0,250));
+ T('e aparece no Resumo por colaboradora',await A.evaluate(()=>/Pessoa Nova/.test(document.getElementById('resumoCiclo').textContent)&&/mais de 5 dias/.test(document.getElementById('resumoCiclo').textContent)));
+ await A.evaluate(()=>{window.TESTE_AUTO_OK=1;corrigirTodos()});await A.waitForTimeout(300);
+ T('Corrigir resolve para ela também',await A.evaluate(()=>!compliance().some(x=>x.level==='erro'&&/Pessoa Nova.*(seguidos|domingo)/.test(x.text))),await A.evaluate(()=>compliance().filter(x=>/Pessoa Nova/.test(x.text)).map(x=>x.text).join('|')));
+ /* restaurar mantém o tamanho da equipe */
+ await A.evaluate(()=>{state.selectedWeek=1;render();document.getElementById('resetButton').click()});await ok(A,'[data-a="1"]');
+ T('Restaurar semana mantém a equipe do mesmo tamanho',await A.evaluate(()=>week().employees.length===9&&week().employees[8].name==='Pessoa Nova'));
+ await A.evaluate(()=>document.getElementById('resetAllButton').click());await ok(A,'[data-a="1"]');
+ T('Restaurar as 4 semanas também',await A.evaluate(()=>sector().weeks.map(w=>w.employees.length).join()==='8,9,9,9'),await A.evaluate(()=>sector().weeks.map(w=>w.employees.length).join()));
+ T('sem erro de script',!A.errs.length,A.errs.join('; '));await A.context().close()}
+{const A=await abre();
+ /* Histórico: "Voltar tudo" não troca o ciclo, não mexe em semana travada nem nos ciclos guardados */
+ const volta=async(sem)=>{await A.evaluate(()=>{const id=__db.escalas_historico.filter(x=>x.setor===state.selectedSector)[0].id;window.__rpc={historico_mudancas:()=>({data:[{id,versao_em:'2026-12-18T12:00:00Z',mudou_em:'2026-12-18T13:24:00Z',quem:'X',mudancas:['Semana 1: folgas']}]})}});
+  await A.click('#userMenuBtn');await A.click('#histBtn');await A.waitForTimeout(400);await A.evaluate(()=>document.querySelector('#histLista [data-volta]').click());await A.waitForTimeout(150);await ok(A,'[data-a="1"]');await A.waitForTimeout(400);
+  return A.evaluate(()=>{const o=document.querySelector('.ask-overlay');const t=o?o.innerText:'';if(o)o.remove();return t})};
+ await A.evaluate(()=>{save()});await A.waitForTimeout(1500);
+ const v0=await A.evaluate(()=>__ve());
+ await A.evaluate(()=>{const r=__db.escalas.find(x=>x.setor===state.selectedSector);__db.escalas_historico=[{id:1,dono:'u1',setor:state.selectedSector,dados:JSON.parse(JSON.stringify(r.dados))}];week().employees[0].shift=1;render();alternaTrava(0)});
+ const v1=await A.evaluate(()=>__ve());
+ let m=await volta();
+ T('voltar versão com semana travada diferente: avisa e não muda',/semana travada \(1\)/.test(m)&&await A.evaluate(()=>__ve())===v1,m.slice(0,120));
+ await A.evaluate(()=>{delete week().travada;avancaCiclo()});const v2=await A.evaluate(()=>__ve());
+ m=await volta();
+ T('versão de outro ciclo: avisa e não muda',/ciclo aberto era outro/.test(m)&&await A.evaluate(()=>__ve())===v2,m.slice(0,160));
+ await A.evaluate(()=>{voltaCiclo('2026-12-06')});m=await volta();
+ T('no ciclo certo volta, e o ciclo novo continua guardado',!m&&await A.evaluate(()=>__ve())===v0&&await A.evaluate(()=>(sector().ciclos||[]).some(c=>c.inicio==='2027-01-03')),m.slice(0,160));
+ T('sem erro de script',!A.errs.length,A.errs.join('; '));await A.context().close()}
 await b.close()})().catch(e=>{console.log('FALHA '+e.message);process.exit(1)});

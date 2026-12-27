@@ -292,13 +292,15 @@ function fixSundays(target, source, idx) {
 /* ===== resumo do ciclo (4 semanas) por colaboradora: domingos, folgas, dias e horas ===== */
 function resumoCiclo() {
   const weeks = sector().weeks,
-    n = weeks[0].employees.length;
+    /* build 337: quem entrou depois da Semana 1 também aparece */
+    n = Math.max(...weeks.map((w) => w.employees.length));
   return Array.from({ length: n }, (_, i) => {
-    const r = { name: weeks[0].employees[i].name, domT: 0, domF: 0, folgas: 0, dias: 0, min: 0, aus: 0, ausDom: 0, seq: 0 };
+    const r = { name: weeks.find((w) => w.employees[i]).employees[i].name, sem: 0, domT: 0, domF: 0, folgas: 0, dias: 0, min: 0, aus: 0, ausDom: 0, seq: 0 };
     let run = 0;
     weeks.forEach((w, wi) => {
       const e = w.employees[i];
       if (!e) return;
+      if (!foraSemana(e, wi)) r.sem++;
       DAYS.forEach((d) => {
         const a = ausente(e, d[0], wi),
           t = worksOn(e, d[0], wi);
@@ -332,7 +334,7 @@ function renderResumo() {
     lim = maxSeguidos(); /* build 337: o limite da aba Regras, igual ao aviso de erros */
   const rows = L.map(
     (r) =>
-      `<tr><th class="oa-row">${escape(r.name)}${r.saiuEm ? ` <small class="saiu-tag">saiu em ${brData(r.saiuEm).slice(0, 5)}</small>` : ''}</th><td data-label="Domingos trabalhados">${r.domT}</td><td data-label="Domingos de folga" class="${r.domF + r.ausDom < 2 && !r.saiuEm ? 'oa-bad' : ''}">${r.domF}</td><td data-label="Folgas na semana">${r.folgas}</td><td data-label="Dias trabalhados">${r.dias}</td><td data-label="Horas no ciclo">${hm(r.min)}</td><td data-label="Média por semana">${hm(Math.round(r.min / 4))}</td><td data-label="Maior sequência (dias)" class="${r.seq > lim ? 'oa-bad' : ''}">${r.seq}</td><td data-label="Férias / atestado">${r.aus || '—'}</td></tr>`,
+      `<tr><th class="oa-row">${escape(r.name)}${r.saiuEm ? ` <small class="saiu-tag">saiu em ${brData(r.saiuEm).slice(0, 5)}</small>` : ''}</th><td data-label="Domingos trabalhados">${r.domT}</td><td data-label="Domingos de folga" class="${(r.sem < 4 ? r.domT > 2 : r.domF + r.ausDom < 2) && !r.saiuEm ? 'oa-bad' : ''}">${r.domF}</td><td data-label="Folgas na semana">${r.folgas}</td><td data-label="Dias trabalhados">${r.dias}</td><td data-label="Horas no ciclo">${hm(r.min)}</td><td data-label="Média por semana">${hm(Math.round(r.min / (r.sem || 1)))}</td><td data-label="Maior sequência (dias)" class="${r.seq > lim ? 'oa-bad' : ''}">${r.seq}</td><td data-label="Férias / atestado">${r.aus || '—'}</td></tr>`,
   ).join('');
   el.innerHTML = `<div class="section-heading"><div><p class="eyebrow">RESUMO DO CICLO</p><h2>Resumo por colaboradora</h2><p>${short(date('domingo', 0))} a ${short(date('sábado', 3))} · 4 semanas de ${SECTORS[state.selectedSector]}. Em vermelho: menos de 2 domingos de folga no mês ou mais de ${lim} dias seguidos de trabalho.</p></div></div><div class="table-wrap"><table class="oa-table resumo-table"><thead><tr><th>Colaboradora</th><th>Domingos trabalhados</th><th>Domingos de folga</th><th>Folgas na semana</th><th>Dias trabalhados</th><th>Horas no ciclo</th><th>Média por semana</th><th>Maior sequência (dias)</th><th>Dias de férias / atestado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }

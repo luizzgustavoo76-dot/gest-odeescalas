@@ -203,10 +203,14 @@ document.addEventListener('click', (e) => {
 });
 function alertaTravada(semanas, acao) {
   const lst = semanas.length === 1 ? 'A Semana ' + semanas[0] + ' está travada' : 'As Semanas ' + semanas.join(', ') + ' estão travadas';
-  askEscolha('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.', [['ok', 'Entendi']]);
+  avisaBalao('🔒 ' + lst + '.\n\nNão dá para ' + acao + ', porque mudaria a semana travada. Destrave a semana (botão "Semana travada · destravar") e tente de novo.');
+}
+/* balão só de aviso, com o botão "Entendi" */
+function avisaBalao(msg) {
+  askEscolha(msg, [['ok', 'Entendi']]);
   const ov = [...document.querySelectorAll('.ask-overlay')].pop(),
     cancela = ov && ov.querySelector('[data-e=""]');
-  if (cancela) cancela.remove(); /* aviso: só "Entendi" */
+  if (cancela) cancela.remove();
 }
 /* build 271: excluir com semana travada → marca "Saiu da escala" só nas semanas destravadas (as travadas não mudam).
    Nessas semanas ela some da escala, dos domingos, das folgas e dos PDVs; o histórico das travadas continua. */

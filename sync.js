@@ -486,7 +486,7 @@
   /* compara as semanas travadas de agora com o retrato antigo x: devolve as que mudariam ("Padaria 2");
      nas outras, x fica com o cadeado como está agora. Nome não conta: vem da ficha, igual em todas as semanas. */
   function guardaTravas(x){
-    const presas=[],semCad=w=>JSON.stringify(w,(k,v)=>k==='travada'||k==='name'?undefined:v);
+    const presas=[],semCad=w=>estavel({...w,travada:0,employees:(w.employees||[]).map(e=>({...e,name:''}))});
     const ciclosDe=(sec,base)=>[{inicio:base,semanas:sec.weeks||[],aberto:1},...(sec.ciclos||[])];
     Object.keys(state.sectors).forEach(k=>{
       const la=x.sectors[k]?ciclosDe(x.sectors[k],x.baseMonday):[];
@@ -562,8 +562,9 @@
       b.disabled=true;
       const {data:v,error:e2}=await sb.from('escalas_historico').select('dados').eq('id',+b.dataset.ver).maybeSingle();
       if(e2||!v){warn('Não foi possível carregar essa versão.');b.disabled=false;return}
-      const d={...v.dados},rs=d._roster;delete d._roster;
-      state.sectors[setor]=d;state.roster=state.roster||{};
+      const d=JSON.parse(JSON.stringify(v.dados)),rs=d._roster;delete d._roster;
+      const nao=impedeVersao(d,state.sectors[setor],null);if(nao){fecha();avisaBalao(nao);return}
+      state.sectors[setor]=versaoNaTela(d,state.sectors[setor]);state.roster=state.roster||{};
       if(Array.isArray(rs)&&rs.length)state.roster[setor]=rs;
       state.notice='';fecha();
       try{normalize();render()}catch(x){console.warn(x)}
@@ -571,6 +572,28 @@
     });
   }
 
+  /* build 337: de que ciclo são as semanas da versão antiga d? Os ciclos são criados em ordem, então é o mais antigo que ela ainda não tinha guardado */
+  function cicloDaVersao(d,sec){
+    const tinha=(d.ciclos||[]).map(c=>c.inicio);
+    return [state.baseMonday,...(sec.ciclos||[]).map(c=>c.inicio)].filter(x=>!tinha.includes(x)).sort()[0];
+  }
+  /* o que não é a escala do ciclo aberto (ciclos guardados, ponto) fica como está ao voltar uma versão */
+  const FORA_DA_VERSAO=['ciclos','planos','realizado','confDia','puxaIgnora'];
+  function versaoNaTela(d,sec){
+    const out={...d};
+    [...new Set([...Object.keys(sec),...Object.keys(d)])].filter(c=>FORA_DA_VERSAO.includes(c)||/^ponto/.test(c)).forEach(c=>{if(sec[c]===undefined)delete out[c];else out[c]=sec[c]});
+    return out;
+  }
+  const semCadeado=w=>estavel({...w,travada:0});
+  /* devolve o motivo de não poder voltar (outro ciclo ou semana travada que mudaria), ou '' */
+  function impedeVersao(d,sec,k){
+    const c=cicloDaVersao(d,sec);
+    if(c!==state.baseMonday)return 'Essa versão é de quando o ciclo aberto era outro'+(c?' ('+cicloTxt(c)+')':'')+'. Abra esse ciclo pelas setas do topo e tente de novo. Nada mudou.';
+    const tr=k===null?sec.weeks.map((w,i)=>w.travada&&(!d.weeks||!d.weeks[i]||semCadeado(d.weeks[i])!==semCadeado(w))?i+1:0).filter(Boolean):[];
+    if(tr.length)return 'Isso mudaria semana travada ('+tr.join(', ')+'). Destrave antes, ou volte só a semana que você quer. Nada mudou.';
+    if(k===null)d.weeks.forEach((w,i)=>{if(sec.weeks[i]&&sec.weeks[i].travada)w.travada=sec.weeks[i].travada;else delete w.travada});
+    return '';
+  }
   function mostraMudancas(L,lista,setor,fecha){
     const vis=lista.filter(v=>(v.mudancas||[]).length);
     if(!vis.length){L.innerHTML='<p class="hist-vazio">Ainda não há alterações guardadas deste setor.</p>';return}
@@ -581,18 +604,18 @@
       const b=e.target.closest('button[data-volta]');if(!b)return;
       const k=b.dataset.sem?+b.dataset.sem-1:null,sec=state.sectors[setor];
       if(k!==null&&sec.weeks[k]&&sec.weeks[k].travada){warn('A Semana '+(k+1)+' está travada. Destrave a semana antes de voltar a versão dela.');return}
-      const trav=k===null?sec.weeks.map((w,i)=>w.travada?i+1:0).filter(Boolean):[];
-      const ok=await askConfirm(k===null?'Voltar '+nomeSetor(setor)+' inteiro para como estava antes desta alteração?'+(trav.length?'\n\n⚠️ Isso também muda a(s) semana(s) travada(s): '+trav.join(', ')+'.':'')+'\n\nDá para desfazer com Ctrl+Z (Desfazer).':'Voltar só a Semana '+(k+1)+' de '+nomeSetor(setor)+' para como estava antes desta alteração?\n\nAs outras semanas não mudam. Dá para desfazer (Desfazer).');
+      const ok=await askConfirm(k===null?'Voltar '+nomeSetor(setor)+' inteiro para como estava antes desta alteração?'+'\n\nDá para desfazer com Ctrl+Z (Desfazer).':'Voltar só a Semana '+(k+1)+' de '+nomeSetor(setor)+' para como estava antes desta alteração?\n\nAs outras semanas não mudam. Dá para desfazer (Desfazer).');
       if(!ok)return;
       b.disabled=true;
       const {data:v,error:e2}=await sb.from('escalas_historico').select('dados').eq('id',+b.dataset.volta).maybeSingle();
       if(e2||!v){warn('Não foi possível carregar essa versão.');b.disabled=false;return}
       const d=JSON.parse(JSON.stringify(v.dados)),rs=d._roster;delete d._roster;
+      const nao=impedeVersao(d,sec,k);if(nao){fecha();avisaBalao(nao);return}
       if(k!==null){
         const at=(state.roster&&state.roster[setor])||[];
         if(!d.weeks||!d.weeks[k]||d.weeks[k].employees.length!==sec.weeks[k].employees.length||d.weeks[k].employees.some((x,i)=>!at[i]||at[i].name!==x.name)){warn('Nessa versão o cadastro da Semana '+(k+1)+' era diferente (entrou ou saiu gente). Use "Voltar tudo" ou ajuste à mão.');b.disabled=false;return}
         sec.weeks[k]=d.weeks[k];
-      }else{state.sectors[setor]=d;state.roster=state.roster||{};if(Array.isArray(rs)&&rs.length)state.roster[setor]=rs}
+      }else{state.sectors[setor]=versaoNaTela(d,sec);state.roster=state.roster||{};if(Array.isArray(rs)&&rs.length)state.roster[setor]=rs}
       state.notice='';fecha();
       try{normalize();render();save()}catch(x){console.warn(x)}
       toast(k===null?'Setor voltou para a versão de antes. Se não era essa, use Desfazer.':'Semana '+(k+1)+' voltou para a versão de antes. Se não era essa, use Desfazer.',true);

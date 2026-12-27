@@ -600,6 +600,8 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
   {
     const tv = sector().weeks.map((w, wi) => (w.travada ? wi + 1 : 0)).filter(Boolean);
     if (tv.length) return alertaTravada(tv, 'restaurar as 4 semanas');
+    const cad = sector().weeks.findIndex((w) => cadTravado(w));
+    if (cad >= 0) return avisaCadTravado(cad);
   }
   if (
     await await askConfirm(
@@ -608,7 +610,8 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
         '? Toda a escala deste setor será apagada (os outros setores não mudam).',
     )
   ) {
-    sector().weeks = [0, 1, 2, 3].map(newWeek);
+    /* build 337: a equipe continua do mesmo tamanho (voltava sempre com 12 pessoas) */
+    sector().weeks = sector().weeks.map((w) => ({ ...newWeek(), activeCount: w.employees.length }));
     state.selectedWeek = 0;
     state.notice = '';
     render();
@@ -617,8 +620,9 @@ document.getElementById('resetAllButton').addEventListener('click', async () => 
 });
 document.getElementById('resetButton').addEventListener('click', async () => {
   if (week().travada) return alertaTravada([state.selectedWeek + 1], 'restaurar esta semana');
+  if (cadTravado()) return avisaCadTravado();
   if (await await askConfirm('Restaurar somente a semana aberta? Esta ação não muda as outras semanas.')) {
-    sector().weeks[state.selectedWeek] = newWeek();
+    sector().weeks[state.selectedWeek] = { ...newWeek(), activeCount: week().employees.length };
     render();
     toast('A semana ' + (state.selectedWeek + 1) + ' foi restaurada.', true);
   }

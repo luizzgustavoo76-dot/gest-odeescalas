@@ -592,7 +592,8 @@ function sundayNote(r) {
 function corrigirDomingos(base = 0) {
   const weeks = sector().weeks,
     keep = state.selectedWeek,
-    n = Math.min(...weeks.map((w) => w.employees.length));
+    n = Math.max(...weeks.map((w) => w.employees.length)), /* build 337: inclui quem entrou depois da Semana 1 */
+    ficha = (i) => (weeks.find((w) => w.employees[i]) || weeks[0]).employees[i];
   const works = (wi, i) => !!(weeks[wi].employees[i] && weeks[wi].employees[i].sundayWork && !ausente(weeks[wi].employees[i], 'domingo', wi)),
     worked = (i) => weeks.filter((_, wi) => works(wi, i)).length,
     seguido = (i) => weeks.some((_, wi) => wi < weeks.length - 1 && works(wi, i) && works(wi + 1, i)),
@@ -615,7 +616,7 @@ function corrigirDomingos(base = 0) {
       const cand = [];
       for (let q = 0; q < n; q++) {
         const eq = w.employees[q];
-        if (q === p || works(wi, q) || (eq.folgaFixa && eq.folgaFixa.includes('domingo')) || sundayEligible(q)) continue;
+        if (!eq || q === p || works(wi, q) || (eq.folgaFixa && eq.folgaFixa.includes('domingo')) || sundayEligible(q)) continue;
         if (hasPosts() && eq.station !== sp && w.employees.filter((e) => e.station === sp && e.sundayWork).length - 1 < sundayPostMin(sp, w)) continue;
         cand.push(q);
       }
@@ -644,7 +645,7 @@ function corrigirDomingos(base = 0) {
       const livre = (q, k) => !ausente(weeks[k].employees[q], 'domingo', k) && !(weeks[k].employees[q].folgaFixa && weeks[k].employees[q].folgaFixa.includes('domingo')) && !closedDay('domingo', k);
       const par = [];
       for (let q = 0; q < n; q++) {
-        if (q === p || w.employees[q].station !== sp || works(wi, q) || !works(wi + 1, q)) continue;
+        if (q === p || !w.employees[q] || !w2.employees[q] || !w2.employees[p] || w.employees[q].station !== sp || works(wi, q) || !works(wi + 1, q)) continue;
         if (wi > 0 && works(wi - 1, q)) continue; /* a colega não pode ter trabalhado o domingo anterior */
         if (weeks[wi + 2] && works(wi + 2, p)) continue; /* p não pode trabalhar o domingo depois do próximo */
         if (!livre(q, wi) || !livre(p, wi + 1)) continue;
@@ -672,11 +673,11 @@ function corrigirDomingos(base = 0) {
       for (let i = 0; i < n; i++) if (viola(i)) c++;
       return c;
     };
-    const grupos = hasPosts() ? [...new Set([...sem].map((i) => weeks[base].employees[i].station))] : [null];
+    const grupos = hasPosts() ? [...new Set([...sem].map((i) => ficha(i).station))] : [null];
     grupos.forEach((sp) => {
       const antes = conta(),
         guarda = weeks.map((w) => w.employees.map((e) => e.sundayWork)),
-        doGrupo = (i) => sp === null || weeks[base].employees[i].station === sp,
+        doGrupo = (i) => sp === null || ficha(i).station === sp,
         mexidas = [];
       for (let wi = base + 1; wi < weeks.length; wi++) {
         const w = weeks[wi];
@@ -704,7 +705,7 @@ function corrigirDomingos(base = 0) {
     balanceOffs(weeks[wi], true);
   });
   state.selectedWeek = keep;
-  const restam = [...sem].map((i) => weeks[0].employees[i].name);
+  const restam = [...sem].map((i) => ficha(i).name);
   return { trocas, restam };
 }
 function corrigirNota(c) {
