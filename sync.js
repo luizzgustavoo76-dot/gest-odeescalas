@@ -716,7 +716,9 @@
     perfil=p;if(!alvo||alvo!==user.id){alvo=user.id;alvoNome=''}
     {const u=lsUso();if(u&&Date.now()-u>inatLimite()){try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}saindoInat=true;sair();return}
       ultimoUso=Date.now();try{localStorage.setItem(CH_USO,String(ultimoUso))}catch(e){}}
-    $('userWho').textContent=(perfil.nome||user.email)+(perfil.papel==='admin'?' · administrador':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor]?' · '+SECTORS[perfil.setor]:''));
+    /* build 344: no botão do topo aparece só o nome (o nível cortava no meio); nome e nível inteiros ficam no menu da conta */
+    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
+      w.textContent=perfil.nome||user.email;if(nv){const s=document.createElement('span');s.className='who-nivel';s.textContent=' · '+nv;w.append(s)}}
     {const av=$('userAv'),n=(perfil.nome||user.email||'?').trim();if(av)av.textContent=n.charAt(0).toUpperCase();const mw=$('userMenuWho');if(mw)mw.textContent=$('userWho').textContent}
     $('adminBtn').hidden=!ehAdmin();bar.hidden=false;
     if(await carregar(true)){travaSetor();tempoReal();if(ehAdmin())lembraBackup()}

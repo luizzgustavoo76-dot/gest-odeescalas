@@ -270,11 +270,11 @@ body.adm-aberto{overflow:hidden}
 #verComo{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff4d6;border:2px solid #e0a800;color:#6b4a00;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700}
 #verComo[hidden]{display:none}#verComo .button{padding:7px 14px;min-height:0;font-size:13px}
 #contaNova{background:#e8f1ff;border:2px solid #7aa7e8;color:#173766;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}#contaNova[hidden]{display:none}
-#userBar #pwBtn{padding:6px 12px;min-height:0;font-size:13px}
+
 #passForm p{margin:0}
 /* desfazer/refazer e histórico da conta */
 #userBar .icone{padding:4px 10px;min-height:0;font-size:18px;line-height:1.2}#userBar .icone:disabled{opacity:.35;cursor:default}
-#userBar #histBtn{padding:6px 12px;min-height:0;font-size:13px}
+
 #histOverlay{position:fixed;inset:0;background:rgba(15,25,45,.55);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .hist-box{background:#fff;border-radius:14px;width:100%;max-width:760px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .hist-box header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.hist-box h2{margin:0;font-size:19px;color:#173766}.hist-box small{color:#697386}
@@ -1630,4 +1630,35 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   #sundaySchedule .d-ent,#sundaySchedule .d-int,#sundaySchedule .d-sai{font-size:13px}
   #sundaySchedule .d-ent::before{content:'Entrada '}#sundaySchedule .d-int::before{content:'Intervalo '}#sundaySchedule .d-sai::before{content:'Saída '}
   .rel-vazio thead{display:none}
+}
+
+/* build 344: acertos de alinhamento, letra cortada e botões pequenos no celular */
+.user-chip .who-nivel{display:none}
+.hero #acharBtn{margin-right:0;align-self:center}.hero .status{align-self:center}
+#userMenu{width:max-content;max-width:calc(100vw - 28px)}
+.settings [data-panel="gen"] .mov-grid{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.settings [data-panel="gen"] #cicloAvancar{margin-top:12px}
+.settings [data-panel="shifts"] .auto-flags .check-row{flex-wrap:wrap;row-gap:0}.settings [data-panel="shifts"] .auto-flags .check-row small{flex-basis:100%;padding-left:24px}
+.rel-zero{color:#6b7484}
+.afd-top h3{color:var(--navy)}
+.adm-novo .adm-linha{align-items:end}
+@media screen and (max-width:760px){
+  .hero{gap:10px}.hero #acharBtn{margin:0}
+  .metrics:has(#pdvMetricCard[hidden]) .metric:nth-child(3){grid-column:1/-1}
+  .period-tab{display:flex;flex-direction:column;align-items:center}
+  body.resumo-cel .dashboard .table-wrap{border:0;border-radius:0}
+  .setting-block>label:has(>.escopo){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.setting-block>label>.escopo{margin-left:0}
+  .post-plan .pp-acoes .button:not(#clearPosts),.rep-par .button{width:100%}
+  .shift-card .time-grid{align-items:end}
+  body:not(.resumo-cel) #scheduleTable :is(td[data-label="Turno"],td[data-label="Posto"]){align-items:center}
+  body:not(.resumo-cel) #scheduleTable :is(td[data-label="Turno"],td[data-label="Posto"])::before{margin-right:auto}
+  .hj-bts .button,.hj-top-bt .button{min-height:38px;padding:7px 12px}
+  .afd-filtros>label{display:grid;grid-template-columns:48px 1fr;align-items:center;width:100%}.afd-filtros>label select{width:100%}
+  .afd-filtros .afd-acoes{width:100%;display:flex}.afd-filtros .afd-acoes .button{flex:1}
+  .adm-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}.adm-filtros #fQ,.adm-filtros #fOrdem{grid-column:1/-1}.adm-filtros>*{width:100%;min-width:0}
+  /* área de toque maior, sem mudar o tamanho do botão */
+  .ajuda-btn,.fix-btn,#errPanel .ep-ir{position:relative}.ajuda-btn::after,.fix-btn::after,#errPanel .ep-ir::after{content:'';position:absolute;inset:-9px -6px}
+  #rodizioPeriodo{font-size:13.5px;padding-left:10px}
+  .rel-tbl td:empty{display:none}
+  body.resumo-cel #scheduleTable tr.grp{padding:0;margin-bottom:6px}
 }

@@ -114,10 +114,11 @@
       <div class="adm-lote" id="admLote"></div>
       <div id="admLista"></div>`;
   }
+  const qtUsu=n=>n+(n===1?' usuário':' usuários');
   function desenhaLista(){
     const r=filtrada(),box=ov.querySelector('#admLista');if(!box)return;
     box.innerHTML=r.length?r.map(cartao).join(''):'<p class="adm-vazio">Nenhum usuário encontrado.</p>';
-    ov.querySelector('#admTotal').textContent=lista.length+' usuário(s)'+(r.length!==lista.length?' · '+r.length+' exibido(s)':'');
+    ov.querySelector('#admTotal').textContent=qtUsu(lista.length)+(r.length!==lista.length?' · mostrando '+r.length:'');
     desenhaLote();
   }
   function desenhaLote(){
@@ -246,7 +247,7 @@
   async function carrega(){
     try{const r=await chama({acao:'listar'});lista=r.usuarios||[];ultimoBackup=r.ultimo_backup||null;erros24=r.erros_24h||0;marcados=new Set([...marcados].filter(i=>lista.some(u=>u.id===i)));
       if(!ov||!ov.isConnected)return; /* build 235: o painel foi fechado antes de terminar de carregar */
-      ov.querySelector('#admTotal').textContent=lista.length+' usuário(s)';mostra()}
+      ov.querySelector('#admTotal').textContent=qtUsu(lista.length);mostra()}
     catch(e){if(!ov||!ov.isConnected)return;ov.querySelector('#admConteudo').innerHTML='<p class="adm-vazio">Não foi possível carregar os usuários: '+esc(e.message)+'</p>'}
   }
   function mostra(){
