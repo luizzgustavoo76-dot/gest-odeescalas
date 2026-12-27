@@ -1713,3 +1713,20 @@ section.operators.cad-travado .operator-card.flutua .oc-head .remove-btn{display
 .operator-card.flutua .ficha-pe{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 @media(max-width:700px){.operator-card.flutua .oc-nome{white-space:normal;overflow:visible}.operator-card.flutua .ficha-pe{gap:8px;padding-left:0;padding-right:0}.operator-card.flutua .ficha-pe>span{flex:1 0 100%}}
 .ficha-trava{flex:1 0 100%;margin:0 0 8px!important;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#92400e;font-size:13px;font-weight:600}
+
+/* build 352: no celular, menos rolagem até os nomes da escala */
+@media screen and (max-width:760px){
+  .hero{flex-flow:row wrap;align-items:center;justify-content:space-between;margin-bottom:10px}.hero>div:first-child:not(.status){flex:1 0 100%}
+  .hero #acharBtn{width:auto;flex:0 1 auto;min-width:0;min-height:38px;padding:0 14px}.hero .status{flex:0 1 auto;font-size:11.5px;margin:0}
+  .metrics{grid-template-columns:repeat(3,1fr)!important;margin-bottom:10px}
+  .metrics:has(#pdvMetricCard[hidden]){grid-template-columns:1fr 1fr!important}.metrics:has(#pdvMetricCard[hidden]) .metric:nth-child(3){grid-column:auto}
+  .metrics .metric,.metrics .metric.highlight{grid-column:auto;display:block;padding:7px 10px}.metrics .metric>span{display:block;font-size:11px;line-height:1.25}.metrics .metric>.metric-value{font-size:18px}
+  .metrics .post-breakdown{display:none}
+  .settings.collapsed{padding-top:12px!important;padding-bottom:12px!important}
+  .layout{gap:12px}.dashboard{margin-top:0;padding-top:14px}
+  .schedule-title:has(.lock-week.on) #weekTitle{font-size:14px}
+  .schedule-title{margin-bottom:10px}.schedule-title>div:first-child{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;width:100%}.schedule-title .eyebrow{grid-column:1/-1}
+  #weekTitle{font-size:15px;margin:0}.lock-week .cap{display:inline-block}.lock-week .cap::first-letter{text-transform:uppercase}.schedule-title .lock-week{margin:0;padding:7px 9px;font-size:12.5px;min-height:36px;white-space:nowrap}
+  .coverage .coverage-card{padding-top:6px;padding-bottom:6px}
+  body.resumo-cel .cores-legenda{display:none}
+}
