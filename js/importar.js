@@ -400,6 +400,7 @@ function aplicarPlanilha(res) {
   const orig = state.selectedSector,
     secs = Object.keys(res.bySector),
     entrou = {};
+  marcaMudanca();
   secs.forEach((sec) => {
     const L = res.bySector[sec],
       pl = planoImportacao(sec, L);

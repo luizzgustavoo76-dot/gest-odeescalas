@@ -1023,7 +1023,14 @@ function renderWarning() {
   el.innerHTML = `<details class="erros-dobra"${aberta ? ' open' : ''}><summary>${list.length} erro${list.length === 1 ? '' : 's'} nesta semana</summary>${list.map((t, i) => '<div class="warn-line">• ' + escape(t) + fixBtn(list.fix && list.fix[i], t) + '</div>').join('')}</details>`;
 }
 /* guarda o estado do setor antes de uma ação grande: o botão Desfazer (topo da página) volta a ele */
+/* build 353: a mudança que também troca de semana ou de setor (Gerar, Restaurar, falta pela tela Hoje) entra no
+   Desfazer; sem o aviso, sync.js acha que foi só a troca de tela e a mudança ficava sem volta */
+var mudancaDeVerdade = false;
+function marcaMudanca() {
+  mudancaDeVerdade = true;
+}
 function snapDesfazer() {
+  marcaMudanca();
   const sel = state.selectedSector;
   state.undo = { ...(state.undo || {}), [sel]: { at: new Date().toISOString(), weeks: clone(sector().weeks), roster: clone((state.roster && state.roster[sel]) || []) } };
 }
