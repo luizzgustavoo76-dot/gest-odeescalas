@@ -658,7 +658,7 @@ function abreEscalaFeriado(isoD) {
       lojaToda ? `<button type="button" role="tab" data-fer-aba="loja" class="${aba === 'loja' ? 'on' : ''}">3. Loja toda</button>` : ''
     }</div>
 <div class="fer-aba">${aba === 'turnos' ? turnosHtml : aba === 'loja' ? lojaHtml : pessoasHtml}</div>
-<div class="ask-actions"><button type="button" class="button outline" data-fx="0">Cancelar</button>${aba === 'turnos' ? '<button type="button" class="button outline" data-fer-aba="pessoas">Próximo: quem trabalha →</button>' : ''}<button type="button" class="button" data-fx="1">Salvar escala do feriado</button></div><p class="fer-msg" role="alert"></p>`;
+<div class="ask-actions"><p class="fer-msg" role="alert"></p><button type="button" class="button outline" data-fx="0">Cancelar</button>${aba === 'turnos' ? '<button type="button" class="button outline" data-fer-aba="pessoas">Próximo: quem trabalha →</button>' : ''}<button type="button" class="button" data-fx="1">Salvar escala do feriado</button></div>`;
   };
   const msg = (t) => (box.querySelector('.fer-msg').textContent = t || '');
   const remapeia = (n) => Object.keys(rasc.pessoas).forEach((p) => (rasc.pessoas[p] = Math.min(rasc.pessoas[p], n - 1)));

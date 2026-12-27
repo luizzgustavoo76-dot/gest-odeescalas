@@ -18,7 +18,7 @@ for(const a of ['resumo','atividade','historico']){await adm(C,a);await C.waitFo
 T('celular: o botão Restaurar aparece inteiro',await C.evaluate(()=>{const r=document.querySelector('.adm-matriz button[data-h]').getBoundingClientRect();return r.width>40&&r.right<=innerWidth}));
 /* computador */
 const P=await abre(1366,900);await P.evaluate(()=>document.getElementById('adminBtn').click());await P.waitForTimeout(400);
-await P.waitForSelector('.adm-matriz table');
+await adm(P,'resumo');await P.waitForSelector('.adm-matriz table');
 const al=await P.evaluate(()=>{const t=document.querySelector('.adm-matriz table');return [...t.querySelectorAll('tbody tr:first-child td')].map(d=>getComputedStyle(d).textAlign)});
 T('Painel ADM: conteúdo alinhado com o título da coluna',al.every(x=>x==='left'||x==='start'),al.join());
 await P.evaluate(()=>document.getElementById('adminOverlay').remove());

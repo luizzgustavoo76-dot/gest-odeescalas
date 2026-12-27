@@ -17,7 +17,7 @@
       .tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{flex:1;padding:10px;border-radius:10px;border:2px solid #173766;background:#fff;color:#173766;font-weight:700;font-size:15px}
       .tabs button.on{background:#173766;color:#fff}
       .dia{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid #edf0f5;align-items:flex-start}.dia:last-child{border-bottom:0}
-      .dia .d{min-width:74px;font-weight:700;color:#173766}.dia .d small{display:block;font-weight:400;color:#697386}
+      .dia .d{flex:0 0 84px;font-weight:700;color:#173766}.dia .d small{display:block;font-weight:400;color:#697386}
       .dia.hoje{background:#fff7e0;border-radius:8px}.dia.passou{opacity:.5}
       .st{font-weight:700}.st.fol{color:#b91c1c}.st.trab{color:#14532d}.st.aus{color:#92400e}.st.fech{color:#6b7280}
       .det{font-size:13.5px;color:#333}
@@ -25,7 +25,8 @@
       .dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.dias button{flex:0 0 auto;border:1px solid #b8c3d4;background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;color:#173766}
       .dias button.on{background:#173766;color:#fff;border-color:#173766}.dias button b{display:block;font-size:15px}
       .turno{margin:10px 0 0}.turno h3{margin:0 0 4px;font-size:15px;color:#173766}.turno h3 small{font-weight:400;color:#555}
-      .turno li{margin:2px 0}.turno ul{margin:0;padding-left:18px}
+      .turno ul{margin:0;padding:0;list-style:none}.turno li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #edf0f5}.turno li:last-child{border-bottom:0}.turno li small{color:#555;text-align:right}
+      details.antes{border-bottom:1px solid #edf0f5}details.antes>summary{cursor:pointer;padding:8px 4px;color:#173766;font-weight:700;font-size:14px}
       .msg{text-align:center;color:#555;padding:30px 10px}
       .rod{font-size:12px;color:#697386;text-align:center;margin:16px 0 30px}
     </style>
@@ -72,7 +73,7 @@
         }
         function minha(n) {
           if (!n) return '<p class="msg">Escolha o seu nome acima para ver a sua escala.</p>';
-          return D.semanas.map((w, wi) => '<div class="sem">Semana ' + (w.n || wi + 1) + ' · ' + br(w.dias[0].iso) + ' a ' + br(w.dias[6].iso) + '</div>' + w.dias.map((d) => {
+          const parte = (cabe) => D.semanas.map((w, wi) => { const ds = w.dias.filter(cabe); return !ds.length ? '' : '<div class="sem">Semana ' + (w.n || wi + 1) + ' · ' + br(w.dias[0].iso) + ' a ' + br(w.dias[6].iso) + '</div>' + ds.map((d) => {
             const t = d.trab.find((x) => x.n === n), a = d.aus.find((x) => x.n === n), f = d.folga.includes(n);
             let st, det = '';
             if (d.fechado) { st = '<span class="st fech">Loja fechada</span>'; det = esc(d.fechado); }
@@ -83,7 +84,10 @@
             if (d.feriado && !d.fechado) det = (det ? det + ' · ' : '') + 'Feriado: ' + esc(d.feriado);
             const cls = d.iso === hojeIso ? ' hoje' : d.iso < hojeIso ? ' passou' : '';
             return '<div class="dia' + cls + '"><div class="d">' + NOMES[d.key] + ' ' + br(d.iso) + (d.iso === hojeIso ? '<small>hoje</small>' : '') + '</div><div>' + st + (det ? '<div class="det">' + det + '</div>' : '') + '</div></div>';
-          }).join('')).join('');
+          }).join(''); }).join('');
+          /* build 341: abre no dia de hoje; os dias que já passaram ficam numa linha que abre ao tocar */
+          const antes = parte((d) => d.iso < hojeIso), resto = parte((d) => d.iso >= hojeIso);
+          return antes && resto ? '<details class="antes"><summary>Dias que já passaram</summary>' + antes + '</details>' + resto : antes + resto;
         }
         function doDia() {
           const todos = D.semanas.flatMap((s) => s.dias);
@@ -94,7 +98,7 @@
           else {
             const gs = [];
             d.trab.forEach((t) => { const k = t.g + '|' + t.i + '|' + t.f; let g = gs.find((x) => x.k === k); if (!g) gs.push((g = { k, g: t.g, i: t.i, f: t.f, a: t.a, ps: [] })); g.ps.push(t); });
-            corpo = gs.map((g) => '<div class="turno"><h3>' + esc(g.g) + ' <small>' + esc(g.i) + '–' + esc(g.f) + (g.a ? ' · almoço ' + esc(g.a) : '') + '</small></h3><ul>' + g.ps.map((t) => '<li>' + esc(t.n) + (t.p ? ' <small>(' + esc(t.p) + ')</small>' : '') + '</li>').join('') + '</ul></div>').join('') || '<p class="msg">Ninguém escalado.</p>';
+            corpo = gs.map((g) => '<div class="turno"><h3>' + esc(g.g) + ' <small>' + esc(g.i) + '–' + esc(g.f) + (g.a ? ' · almoço ' + esc(g.a) : '') + '</small></h3><ul>' + g.ps.map((t) => '<li>' + esc(t.n) + (t.p ? ' <small>' + esc(t.p) + '</small>' : '') + '</li>').join('') + '</ul></div>').join('') || '<p class="msg">Ninguém escalado.</p>';
             if (d.folga.length) corpo += '<p class="det"><b>Folga:</b> ' + d.folga.map(esc).join(', ') + '</p>';
             if (d.aus.length) corpo += '<p class="det"><b>Ausentes:</b> ' + d.aus.map((a) => esc(a.n)).join(', ') + '</p>';
           }

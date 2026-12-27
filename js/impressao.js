@@ -212,7 +212,7 @@ ${escopaXf(FOLHA_DIA_CSS)}
 .xf table.xf-cob{table-layout:fixed}.xf table.xf-cob th,.xf table.xf-cob td{text-align:center;border:1px solid #475569;padding:3px 2px;font-size:11px;font-weight:700}
 .xf table.xf-cob td:first-child,.xf table.xf-cob th:first-child{width:11%;font-weight:600}.xf table.xf-cob th{text-transform:none;font-size:10px;color:#173766}
 .xf table.xf-cob small{display:block;font-size:8.5px;font-weight:700;color:#222;line-height:1.15}.xf table.xf-cob .cov-pdv{color:#173766}
-.xf .coverage-high{background:#dcfce7}.xf .coverage-low{background:#fee2e2}.xf .coverage-mid{background:#fef9c3}.xf .coverage-none{background:#f3f4f6;color:#9ca3af}
+.xf .coverage-high{background:#dcfce7}.xf .coverage-low{background:#fee2e2}.xf .coverage-mid{background:#fff}.xf .coverage-none{background:#f3f4f6;color:#9ca3af}
 .xf .xf-nota{font-size:10px;color:#555;margin:6px 0 0}`;
 /* build 287: cidade da conta (Painel ADM) nos títulos das impressões; conta sem cidade fica sem */
 function cidadeNome() {
@@ -226,10 +226,12 @@ function xfTopo(logo, titulo, sub) {
 function folhaFolgasHtml(logo) {
   const wi = state.selectedWeek,
     esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  /* setor com um posto só: repetir o posto em cada nome não diz nada */
+  const comPosto = hasPosts() && new Set(sector().weeks[wi].employees.map((e) => e.station)).size > 1;
   const linhas = DAYS.map((d) => {
     const p = pessoasDoDia(wi, d[0]),
       dt = date(d[0], wi),
-      nomes = (l) => l.map((x) => esc(x.e.name) + (x.fixa ? ' 🔒' : '') + (hasPosts() && POST_NAMES[x.e.station] ? ' <small>(' + esc(POST_NAMES[x.e.station]) + ')</small>' : '')).join(', ') || '—';
+      nomes = (l) => l.map((x) => esc(x.e.name) + (x.fixa ? ' 🔒' : '') + (comPosto && POST_NAMES[x.e.station] ? ' <small>(' + esc(POST_NAMES[x.e.station]) + ')</small>' : '')).join(', ') || '—';
     if (p.fechado) return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">—</td><td colspan="2">Loja fechada: ${esc(p.fechado)}</td></tr>`;
     return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">${p.ferAberto ? '—' : p.trab.length}</td><td>${p.ferAberto ? 'Feriado: veja a escala do feriado' : nomes(p.folga)}</td><td>${nomes(p.aus)}</td></tr>`;
   }).join('');
