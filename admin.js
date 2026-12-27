@@ -44,6 +44,20 @@
   const gerarSenha=()=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint32Array(10));r.forEach(n=>s+=a[n%a.length]);return s};
 
   /* ---------- Resumo ---------- */
+  const nomeCidade=u=>{const c=window.cidadeInfo&&window.cidadeInfo(u.cidade);return c?c.nome:''};
+  /* build 339: preenche "Como está cada loja" (as contas saem do turnos-lojas.js, só leitura) */
+  function ligaResumo(){
+    const o=ov,ativa=()=>ov===o&&aba==='resumo',linha=u=>[...o.querySelectorAll('[data-sit]')].find(x=>x.dataset.sit===u.id);
+    const poe=(u,cel)=>{const tr=linha(u);if(tr)cel.forEach(([t,c],i)=>{const td=tr.cells[i+1];td.textContent=t;td.className=c||''})};
+    window.turnosLojas.situacao(ctx.sb,lista,ativa,(u,s)=>{
+      if(s.falhou)return poe(u,[['Não deu para ler'],['—'],['—']]);
+      if(s.vazia)return poe(u,[['Sem escala'],['—'],['—']]);
+      const H={fechado:['🔒 Fechado','sit-ok'],parte:['Parte travada','sit-at'],aberto:['Aberto',''],sem:['Sem escala','sit-mal']}[s.hoje];
+      const n=s.faltam.length,quando=s.dias===1?'começa amanhã':'começa em '+s.dias+' dias';
+      const P=!n?['Montado','sit-ok']:n<s.setores?['Falta '+s.faltam.join(', ')+' · '+quando,'sit-at']:['Falta montar · '+quando,s.dias<=7?'sit-mal':'sit-at'];
+      poe(u,[H,P,[String(s.erros),s.erros?'sit-mal':'sit-ok']]);
+    }).catch(e=>{if(ativa())aviso('Não foi possível ler as escalas das lojas: '+e.message)});
+  }
   function resumo(){
     const n=lista.length,ad=lista.filter(u=>u.papel==='admin').length,bl=lista.filter(u=>u.bloqueado).length,nunca=lista.filter(u=>!u.ultimo_login).length;
     const vazios=lista.filter(u=>!u.bloqueado&&!u.setores_salvos).length;
@@ -54,10 +68,10 @@
     if(erros24)alertas.push(erros24+' erro(s) do app nas últimas 24 horas. Veja na aba Atividade, filtro "Só erros do app".');
     if(nunca)alertas.push(nunca+' usuário(s) nunca entraram.');
     if(vazios)alertas.push(vazios+' conta(s) ainda sem nenhuma escala salva (ainda não importaram os dados).');
-    const tab=`<div class="adm-matriz"><table><thead><tr><th>Conta</th><th>Setores com dados</th><th>Última edição</th><th></th></tr></thead><tbody>${lista.map(u=>`<tr><td>${esc(u.nome||u.email)}${u.bloqueado?' <span class="adm-tag red">bloqueado</span>':''}</td><td>${u.setores_salvos} de ${SETORES.length}</td><td>${fmt(u.ultima_edicao)}</td><td><button type="button" class="button outline" data-abrir="${esc(u.id)}">Abrir dados</button></td></tr>`).join('')}</tbody></table></div>`;
+    const tab=`<div class="adm-matriz"><table class="adm-sit"><thead><tr><th>Loja</th><th>Ciclo de hoje</th><th>Próximo ciclo</th><th>Erros</th><th>Última edição</th><th></th></tr></thead><tbody>${lista.map(u=>`<tr data-sit="${esc(u.id)}"><td>${esc(u.nome||u.email)}${nomeCidade(u)?' <small>'+esc(nomeCidade(u))+'</small>':''}${u.bloqueado?' <span class="adm-tag red">bloqueado</span>':''}</td><td>…</td><td>…</td><td>…</td><td>${fmt(u.ultima_edicao)}</td><td><button type="button" class="button outline" data-abrir="${esc(u.id)}">Abrir dados</button></td></tr>`).join('')}</tbody></table></div>`;
     return `<div class="adm-cards"><div><b>${n}</b><span>contas</span></div><div><b>${ad}</b><span>administradores</span></div><div><b>${n-ad}</b><span>usuários</span></div><div class="${bl?'red':''}"><b>${bl}</b><span>bloqueados</span></div></div>
       ${alertas.length?`<div class="adm-alertas">${alertas.map(a=>`<p>⚠ ${esc(a)}</p>`).join('')}</div>`:'<p class="adm-ok">✓ Nenhum alerta.</p>'}
-      <h3>Dados de cada conta</h3><p class="adm-ajuda">Cada conta tem as próprias escalas, separadas das outras. Como administrador você pode abrir e editar os dados de qualquer uma.</p>${tab}`;
+      <h3>Como está cada loja</h3><p class="adm-ajuda">Erros: das semanas que ainda não acabaram, no ciclo de hoje e no próximo. Esta tela só mostra; para mexer, use "Abrir dados".</p>${tab}`;
   }
 
   /* ---------- Usuários ---------- */
@@ -238,7 +252,7 @@
   function mostra(){
     ov.querySelectorAll('.adm-abas button').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
     const box=ov.querySelector('#admConteudo');aviso('');
-    if(aba==='resumo')box.innerHTML=resumo();
+    if(aba==='resumo'){box.innerHTML=resumo();ligaResumo()}
     else if(aba==='usuarios'){box.innerHTML=usuarios();ligaUsuarios();desenhaLista()}
     else if(aba==='turnos'){const o=ov;window.turnosLojas.mostra(box,ctx.sb,lista,()=>ov===o&&aba==='turnos')} /* build 312: turnos-lojas.js */
     else if(aba==='atividade')atividade();

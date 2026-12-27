@@ -1570,6 +1570,11 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 }
 @media(max-width:760px){.top-actions>.imp-menu-w{order:2}
 .operator-card.flutua{top:auto;bottom:0;left:0;transform:none;width:100vw;max-height:88dvh;border-radius:16px 16px 0 0}}
+/* build 339: avisos em cima da escala da semana e "Como está cada loja" */
+#avisosSemana .dif-semana{margin:0 0 14px}#avisosSemana:empty{display:none}
+.adm-sit td:first-child small{display:block;color:#697386}#admConteudo .adm-sit td{color:#374151}
+#admConteudo .adm-sit td.sit-ok{color:#14673f;font-weight:700}#admConteudo .adm-sit td.sit-at{color:#92400e;font-weight:700}#admConteudo .adm-sit td.sit-mal{color:#a1161a;font-weight:700}
+@media print{#avisosSemana{display:none!important}}
 
 /* build 340: tabelas do Painel ADM alinhadas ao título da coluna e com letra legível; no celular o texto quebra em vez de sumir */
 .adm-matriz td:not(:first-child):not(.mE):not(.mV){text-align:left;color:#3b475c}

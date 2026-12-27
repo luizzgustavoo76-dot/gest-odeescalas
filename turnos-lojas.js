@@ -45,7 +45,7 @@
 
   /* roda fn com os dados de outra conta no lugar dos da tela e devolve tudo como estava. Tem que ser síncrono: assim o salvamento
      automático (sync.js) nunca enxerga os dados trocados. */
-  function comoConta(u, fn) {
+  function comoConta(u, fn, deixa = []) {
     const antes = { state, cidade: window.cidadeConta, postos: { ...POST_NAMES }, mudo: toastMudo };
     toastMudo = true;
     try {
@@ -59,7 +59,7 @@
           state.settings = clone(d.settings || {});
         } else if (state.sectors[l.setor] !== undefined) {
           const leve = {};
-          Object.keys(d).forEach((k) => !PESADOS.includes(k) && (leve[k] = d[k]));
+          Object.keys(d).forEach((k) => (!PESADOS.includes(k) || deixa.includes(k)) && (leve[k] = d[k]));
           const s = clone(leve),
             rs = s._roster;
           delete s._roster;
@@ -296,5 +296,68 @@
       if (minha === vez && ativa()) box.innerHTML = '<p class="adm-vazio">Não foi possível carregar os turnos: ' + esc(e.message) + '</p>';
     }
   }
-  window.turnosLojas = { mostra };
+  /* ===== build 339: "Como está cada loja" (aba Resumo do Painel ADM). Só leitura.
+     hoje: o ciclo que tem o dia de hoje; prox: o seguinte. erros: nas semanas desses dois ciclos que ainda não acabaram. ===== */
+  function situacaoConta(u) {
+    const hoje = iso(new Date()),
+      base = baseDe(u),
+      iniHoje = addDias(base, 28 * Math.floor(Math.round((new Date(hoje + 'T12:00:00') - new Date(base + 'T12:00:00')) / 864e5) / 28)),
+      iniProx = addDias(iniHoje, 28),
+      deVerdade = (l) => (l || []).some((x) => x && x.name && !/^colaboradora \d+$/i.test(x.name)),
+      emUso = (linhas[u.id] || []).filter((l) => SECTORS[l.setor] && l.dados && l.dados.weeks && l.dados.weeks.length && (deVerdade(l.dados._roster) || l.dados.weeks.some((w) => deVerdade(w.employees)))),
+      semanas = (d, ini) => (ini === base ? d.weeks : ((d.ciclos || []).find((c) => c.inicio === ini) || {}).semanas || (d.planos && d.planos[ini]) || null);
+    if (!emUso.length) return { vazia: true };
+    const deHoje = emUso.map((l) => semanas(l.dados, iniHoje)).filter(Boolean),
+      travas = deHoje.flat().map((w) => !!(w && w.travada)),
+      faltam = emUso.filter((l) => !semanas(l.dados, iniProx)).map((l) => SECTORS[l.setor]);
+    const erros = comoConta(
+      u,
+      () => {
+        if (!state.settings.semanaDom) migraSemanaDomingo();
+        let n = 0;
+        [iniHoje, iniProx].forEach((ini) =>
+          noCicloDe(ini, () => {
+            emUso.forEach((l) => {
+              if (ini !== base && !((l.dados.ciclos || []).some((c) => c.inicio === ini))) return;
+              state.selectedSector = l.setor;
+              state.selectedWeek = 0;
+              normalize();
+              n += errosUnicos(errosPorSemana().map((e, wi) => (iso(date('sábado', wi)) < hoje ? [] : e))).flat().length;
+            });
+          }),
+        );
+        return n;
+      },
+      ['ciclos'],
+    );
+    return {
+      hoje: !deHoje.length ? 'sem' : travas.every(Boolean) ? 'fechado' : travas.some(Boolean) ? 'parte' : 'aberto',
+      setores: emUso.length,
+      faltam,
+      dias: Math.round((new Date(iniProx + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5),
+      erros,
+    };
+  }
+  /* carrega as escalas e entrega a situação de cada conta, uma por vez, para a tela não travar */
+  async function situacao(sb, lista, ativa, entrega) {
+    const minha = ++vez,
+      { data, error } = await sb.from('escalas').select('*').in('dono', lista.map((u) => u.id));
+    if (error) throw error;
+    if (minha !== vez || !ativa()) return;
+    linhas = {};
+    (data || []).forEach((l) => (linhas[l.dono] = linhas[l.dono] || []).push(l));
+    for (const u of lista) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (minha !== vez || !ativa()) return;
+      let s;
+      try {
+        s = situacaoConta(u);
+      } catch (e) {
+        console.warn(e);
+        s = { falhou: true };
+      }
+      entrega(u, s);
+    }
+  }
+  window.turnosLojas = { mostra, situacao };
 })();

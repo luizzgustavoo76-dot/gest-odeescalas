@@ -119,6 +119,8 @@
         try {
           f.contentWindow.focus();
           f.contentWindow.print();
+          /* build 339: a equipe toda recebeu a ficha: vale como impressa (só uma pessoa ou só a lista de ciência, não) */
+          if (op.fichas && !op.pessoa) marcaImpressa(sector().weeks.map((_, i) => i));
         } catch (_) {
           toast('Não deu para imprimir aqui.');
         }
