@@ -79,8 +79,12 @@ function render() {
       card.appendChild(bd);
     }
     card.classList.toggle('com-postos', ks.length > 0);
-    bd.hidden = !ks.length;
-    bd.innerHTML = ks.map((k) => '<span><b>' + w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length + '</b> ' + POST_NAMES[k] + '</span>').join('');
+    bd.hidden = ks.filter((k) => w.employees.some((e) => e.station === k && !saiuDaSemana(e))).length < 2; /* com um posto só, repetiria o total */
+    bd.innerHTML = ks
+      .map((k) => [w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length, POST_NAMES[k]])
+      .filter((x) => x[0]) /* posto sem ninguém não ocupa lugar */
+      .map((x) => `<span><b>${x[0]}</b> ${x[1]}</span>`)
+      .join('');
   }
   document.getElementById('shiftMetric').textContent = porPosto() ? w.shifts.length + ' (' + postKeys().length + ' postos)' : w.shifts.length;
   document.getElementById('modelMetric').textContent = w.model;
@@ -931,7 +935,9 @@ function renderWarning() {
   const list = issues(),
     el = document.getElementById('scheduleWarning');
   el.hidden = !list.length;
-  el.innerHTML = list.map((t, i) => '<div class="warn-line">• ' + escape(t) + fixBtn(list.fix && list.fix[i], t) + '</div>').join('');
+  /* lista recolhida: os mesmos erros já estão no botão vermelho do topo */
+  const aberta = !!el.querySelector('details[open]');
+  el.innerHTML = `<details class="erros-dobra"${aberta ? ' open' : ''}><summary>${list.length} erro${list.length === 1 ? '' : 's'} nesta semana</summary>${list.map((t, i) => '<div class="warn-line">• ' + escape(t) + fixBtn(list.fix && list.fix[i], t) + '</div>').join('')}</details>`;
 }
 /* guarda o estado do setor antes de uma ação grande: o botão Desfazer (topo da página) volta a ele */
 function snapDesfazer() {
@@ -1011,7 +1017,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* Painéis que recolhem/expandem (a escolha é só visual e fica guardada no aparelho) */
-function painelRecolhivel(secao, botao, chave) {
+function painelRecolhivel(secao, botao, chave, fechadoNaPrimeira = false) {
   if (!secao || !botao) return;
   const set = (c) => {
     secao.classList.toggle('collapsed', c);
@@ -1021,9 +1027,10 @@ function painelRecolhivel(secao, botao, chave) {
       localStorage.setItem(chave, c ? '1' : '0');
     } catch (e) {}
   };
-  let c = false;
+  let c = fechadoNaPrimeira;
   try {
-    c = localStorage.getItem(chave) === '1';
+    const v = localStorage.getItem(chave);
+    if (v !== null) c = v === '1';
   } catch (e) {}
   set(c);
   botao.addEventListener('click', () => set(!secao.classList.contains('collapsed')));

@@ -1478,3 +1478,65 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
   .hero h1{font-size:18px}
   .top-undo .undo-main{font-size:0!important}.top-undo .undo-main::before{content:'↶';font-size:17px}
 }
+
+/* build 336: tela mais limpa (aprovar com o Luiz) */
+.erros-dobra>summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 0;list-style:none;display:flex;align-items:center;gap:8px}
+.erros-dobra>summary::-webkit-details-marker{display:none}
+.erros-dobra>summary::after{content:'▾ ver';color:var(--red);font-size:12px}
+.erros-dobra[open]>summary::after{content:'▴ fechar'}
+.findings .erros-dobra>summary{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;padding:10px 14px;color:var(--navy);justify-content:space-between}
+.findings .erros-dobra.erro>summary{border-left-color:var(--red);color:#a1161a}
+.findings .erros-dobra.atencao>summary{border-left-color:#d97706}
+.findings .erros-dobra[open]>.finding{margin-top:8px}
+@media screen{
+  /* cobertura: só o maior e o menor número do quadro têm cor */
+  #coverageBoard td.coverage-mid{background:#fff;color:var(--ink)}
+  /* cadastro: linhas sem a faixa amarela; Excluir só com a ficha aberta */
+  .operator-card::before{display:none}
+  .operator-card.fechado .remove-btn{display:none}
+  .operator-card:not(.fechado){border-left:4px solid var(--navy)}
+  /* o modelo é sempre 5x2: sai dos números do topo e da aba Equipe */
+  .metrics .metric:has(#modelMetric),[data-panel="team"] .setting-block:has(>.model-toggle){display:none}
+  .notice{background:transparent;border:0;padding:0 4px;margin-top:14px}.notice strong{display:none}.notice p{margin:3px 0 0;color:var(--muted)}
+  
+}
+@media screen and (min-width:761px){
+  .cfg-group .cfg-btns{grid-template-columns:repeat(4,1fr)!important}
+  .hoje-slot .button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+}
+@media screen and (max-width:760px){
+  /* título e botão Recolher lado a lado */
+  .settings .section-heading{flex-direction:row;align-items:center!important}
+  .settings .section-heading .button{width:auto}
+  .metrics{grid-template-columns:1fr 1fr!important}
+  .table-wrap #scheduleTable td.c-name,.table-wrap #scheduleTable td.c-name button{text-align:left!important;margin:0!important;justify-content:flex-start}
+  .settings.collapsed .cfg-foot{display:none}
+  .hoje-slot .hoje-btn{white-space:nowrap}
+  /* turnos numa caixa só */
+  .coverage{gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+  .coverage-card{border:0;border-radius:0;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff}
+  .coverage-card+.coverage-card{border-top:1px solid var(--line)}
+  /* resumo da escala: ficha baixa, nome e horário na mesma linha */
+  body.resumo-cel #scheduleTable tr:has(.c-name){grid-template-columns:1fr auto auto;gap:0 6px;padding:8px 12px;margin-bottom:6px}
+  body.resumo-cel #scheduleTable td.c-name{grid-column:1;grid-row:1;padding:0}
+  body.resumo-cel #scheduleTable td.c-name .employee-link{min-height:28px;text-align:left}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td[data-label="Entrada"]{grid-column:2;grid-row:1;font-weight:700}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td[data-label="Saída"]{grid-column:3;grid-row:1;font-weight:700}
+  body.resumo-cel #scheduleTable td[data-label="Entrada"]::before{display:none}
+  body.resumo-cel #scheduleTable td[data-label="Saída"]::before{content:'às'}
+  body.resumo-cel #scheduleTable td[data-label="Posto"]::before{display:none}
+  body.resumo-cel #scheduleTable td.c-off::before{content:'Folgas'}
+  body.resumo-cel #scheduleTable tr:has(.c-name) td:is(.c-max,[data-label^="Saída máx"]){display:none}
+  /* cadastro: nome e "editar" na mesma linha */
+  .operator-card h3.oc-head .oc-abrir{grid-column:2;grid-row:1}
+  .operator-card:not(.fechado) h3.oc-head .remove-btn{grid-column:2;grid-row:2}
+  .operator-card:not(.fechado) h3.oc-head .oc-res{grid-column:1}
+  /* resumo por colaboradora: 4 números por linha */
+  .resumo-table tr{grid-template-columns:repeat(4,1fr)!important;gap:2px 8px!important;padding:8px 12px;margin-bottom:6px}
+  .resumo-table td{flex-direction:column-reverse!important;justify-content:flex-end!important;align-items:flex-start!important;border:0!important;padding:3px 0!important;font-size:14px}
+  .resumo-table td::before{font-size:10px!important;line-height:1.15}
+  .resumo-table td.oa-bad{padding:3px 6px!important}
+  /* períodos críticos em duas colunas; números da CLT também */
+  .alerts-list,.legal-cards{grid-template-columns:1fr 1fr!important;gap:6px}
+}
+@media(min-width:761px) and (max-width:1500px){.hoje-slot .tx-mes{display:inline}.brand small{display:none}.brand strong{font-size:19px}.top-main .brand{min-width:0}}
