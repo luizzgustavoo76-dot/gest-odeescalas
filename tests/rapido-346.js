@@ -1,4 +1,4 @@
-/* build 343: a memória do desenho (naTela) dá a mesma tela que a conta completa; visão geral fecha com Esc e cabe no celular */
+/* build 346: a memória do desenho (naTela) dá a mesma tela que a conta completa; visão geral fecha com Esc e cabe no celular */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();

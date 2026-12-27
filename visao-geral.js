@@ -87,7 +87,12 @@
     try {
       base = await buildPrintHtml(false);
     } catch (e) {}
-    const blocos = ks.map((k) => ({ k, ...linhasSetor(k) })).filter((b) => b.n);
+    /* build 344: setor que a loja não usa (só "Colaboradora 1", sem nome) não vai para o papel */
+    const emUso = ks.filter((k) => {
+      const l = ((state.sectors[k] && state.sectors[k].weeks[wi]) || {}).employees || [];
+      return l.length > 1 || l.some((e) => e.name && !/^colaboradora \d+$/i.test(e.name));
+    });
+    const blocos = (emUso.length ? emUso : ks).map((k) => ({ k, ...linhasSetor(k) })).filter((b) => b.n);
     const ini = date('domingo', wi),
       fim = date('sábado', wi);
     state.selectedWeek = orig;
@@ -165,7 +170,7 @@
     },
     true,
   );
-  /* build 343: Esc fecha, como nas outras janelas */
+  /* build 346: Esc fecha, como nas outras janelas */
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && document.getElementById('vgOv') && !document.querySelector('.ask-overlay')) fecha();
   });

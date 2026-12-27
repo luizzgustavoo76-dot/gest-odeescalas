@@ -24,6 +24,17 @@ function offText(e) {
   const t = offTextBase(e);
   return e.folgaFixa && e.folgaFixa.length && !/^(Férias|Atestado|Afastamento|Definir)/i.test(t) ? t + ' 🔒' : t;
 }
+/* build 345: no resumo do celular, as folgas sem o ano e a ausência de dias seguidos como "de … a …" */
+function folgaCel(e) {
+  const fora = DAYS.map((d, i) => (ausente(e, d[0]) ? i : -1)).filter((i) => i >= 0),
+    seguidos = fora.length > 2 && fora[fora.length - 1] - fora[0] === fora.length - 1;
+  let t = offText(e);
+  if (seguidos && fora.length < 7) {
+    const dia = (i) => short(date(DAYS[i][0])).slice(0, 5);
+    t = t.replace(/(Férias|Atestado|Afastamento[^:]*): .*?(?= 🔒|$)/, (_, tipo) => tipo + ' de ' + dia(fora[0]) + ' a ' + dia(fora[fora.length - 1]));
+  }
+  return t.replace(/(\d\d\/\d\d)\/\d\d/g, '$1');
+}
 const cadTurno = (e) => (e.fixo !== undefined ? '<span class="cad" title="Turno fixo: não trocar">🔒</span>' : '');
 function offTextBase(e) {
   /* férias/atestado na semana: aparece na impressão e no WhatsApp no lugar das folgas desses dias */

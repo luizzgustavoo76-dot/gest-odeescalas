@@ -391,14 +391,7 @@ document.addEventListener('change', async (event) => {
     if (f === 'name') {
       const antigo = e.name,
         novo = formataNome(t.value) || 'Colaboradora ' + e.id;
-      roster()[+t.dataset.employee].name = novo;
-      /* build 337: a escala do feriado é guardada pelo nome; quem mudava de nome sumia dela */
-      if (novo !== antigo && !w.employees.some((x) => x !== e && x.name === antigo))
-        Object.values(sector().feriadoEscala || {}).forEach((ef) => {
-          if (!ef || !ef.pessoas || ef.pessoas[antigo] === undefined || ef.pessoas[novo] !== undefined) return;
-          ef.pessoas[novo] = ef.pessoas[antigo];
-          delete ef.pessoas[antigo];
-        });
+      trocaNome(state.selectedSector, +t.dataset.employee, antigo, novo);
       render();
       return;
     }

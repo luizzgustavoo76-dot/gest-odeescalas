@@ -112,6 +112,11 @@
   const top=document.getElementById('topUser')||document.querySelector('.top-actions');(top||document.body).appendChild(bar);
   // Sair: encerra a sessão, apaga o login guardado no aparelho e recarrega a página (funciona mesmo com sessão antiga/inválida)
   const sair=async()=>{
+    /* build 344: tocar em Sair logo depois de mudar algo perdia a mudança (ela só é salva 0,8 s depois) */
+    if(me&&pronto){
+      try{await salvaAgora()}catch(e){}
+      if(pronto&&pendentes().length&&!(await askConfirm('As últimas alterações ainda não foram salvas'+(falhasRede?', porque está sem internet':'')+'.\n\nSair agora perde essas alterações. Sair mesmo assim?')))return;
+    }
     clearTimeout(timer);timer=null;pronto=false;
     try{await Promise.race([sb.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(r,2500))])}catch(e){}
     try{Object.keys(localStorage).filter(k=>/^sb-/.test(k)||k.indexOf('supabase')>=0).forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -134,7 +139,8 @@
   ['pointerdown','click','keydown','wheel','touchstart','scroll'].forEach(ev=>window.addEventListener(ev,marcaUso,{capture:true,passive:true}));
   async function sairPorInatividade(){
     if(saindoInat)return;saindoInat=true;tiraAvisoInat();
-    try{if(pronto&&(timer||pendentes().length)){clearTimeout(timer);timer=null;await enviar()}}catch(e){} // salva o que estiver pendente antes de sair
+    try{await salvaAgora()}catch(e){} // salva o que estiver pendente antes de sair
+    if(naoSalvo()){saindoInat=false;return} // sem internet: sair agora perderia as alterações; sai quando conseguir salvar
     try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}
     sair();
   }
@@ -223,13 +229,56 @@
     if(!data||!data.length)return'conflito';
     ver[it.setor]=data[0].atualizado_em;return'ok';
   }
+  /* build 344: a internet que cai por um instante não perde mais o que foi mudado. Antes a tela travava e mandava carregar a
+     versão da nuvem, jogando fora as últimas alterações. Agora elas ficam na tela e o app tenta salvar de novo sozinho. */
+  let falhasRede=0;
+  const semRede=e=>navigator.onLine===false||/failed to fetch|networkerror|network request|load failed|fetch failed|connection|conex/i.test(String((e&&e.message)||e||''));
+  /* salva o que falta e espera terminar, também quando já havia um salvamento em andamento */
+  async function salvaAgora(){
+    const fim=Date.now()+10000;
+    while(pushing&&Date.now()<fim)await new Promise(r=>setTimeout(r,100));
+    if(pronto&&(timer||pendentes().length)){clearTimeout(timer);timer=null;await enviar()}
+  }
+  const naoSalvo=()=>falhasRede>0&&pronto&&pendentes().length>0;
+  function esperaRede(){
+    falhasRede++;clearTimeout(timer);timer=setTimeout(enviar,Math.min(30000,3000*2**(falhasRede-1)));
+    let b=document.getElementById('semRedeAviso');
+    if(!b){b=document.createElement('div');b.id='semRedeAviso';b.className='outros-aviso';b.setAttribute('role','alert');const m=document.querySelector('main');(m||document.body).insertBefore(b,(m||document.body).firstChild)}
+    b.textContent='📴 Sem internet: o que você mudou está nesta tela, mas ainda não foi salvo. Não feche o app. Ele tenta salvar de novo sozinho.';b.hidden=false;
+    status('Sem internet · tentando salvar de novo…','err');
+  }
+  function redeVoltou(){
+    if(!falhasRede)return;falhasRede=0;
+    const b=document.getElementById('semRedeAviso');if(b)b.hidden=true;
+    try{toast('A internet voltou e suas alterações foram salvas.',true)}catch(e){}
+  }
+  /* depois de ficar sem internet ou com o app em segundo plano, o que outra pessoa salvou nesse tempo não chegava pela atualização
+     na hora: confere a versão de cada setor e carrega só os que mudaram. Com alteração ainda por salvar, não mexe. */
+  let conferindo=false,sumiu=0;
+  async function confereNuvem(){
+    const livre=()=>me&&pronto&&!offline&&!timer&&!pushing&&!pendentes().length;
+    if(conferindo||!livre())return;conferindo=true;
+    try{
+      const dono=alvo,{data,error}=await sb.from('escalas').select('setor,atualizado_em').eq('dono',dono);
+      if(error)return;
+      const mud=(data||[]).filter(l=>l.atualizado_em!==ver[l.setor]&&(l.setor==='_config'||state.sectors[l.setor]!==undefined)).map(l=>l.setor);
+      if(!mud.length)return;
+      const r=await sb.from('escalas').select('*').eq('dono',dono).in('setor',mud);
+      if(r.error||alvo!==dono||!livre())return;
+      const novas=(r.data||[]).filter(l=>{const igual=canon(l.dados)===canon(l.setor==='_config'?cfgDados():carga(l.setor));if(igual)ver[l.setor]=l.atualizado_em;return!igual});
+      if(!novas.length)return;
+      aplicar(novas);travaSetor();status('Atualizado com o que foi salvo em outro aparelho · '+hora(),'ok');
+    }catch(e){}finally{conferindo=false}
+  }
+  window.addEventListener('online',()=>{if(falhasRede&&me&&pronto){clearTimeout(timer);timer=null;enviar()}else setTimeout(confereNuvem,1000)});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sumiu=Date.now();else if(sumiu&&Date.now()-sumiu>30000)confereNuvem()});
   async function enviar(){
     timer=null; /* o temporizador já disparou: sem isso ele ficava "ligado" para sempre e travava o botão de nova versão */
     if(!me||!pronto)return;
     if(pushing){again=true;return}
     pushing=true;
     try{
-      const lista=pendentes();if(!lista.length){status('Sincronizado com a nuvem · '+hora(),'ok');return}
+      const lista=pendentes();if(!lista.length){redeVoltou();status('Sincronizado com a nuvem · '+hora(),'ok');return}
       status('Salvando na nuvem…','busy');
       const negado=[],conflito=[];
       for(const it of lista){
@@ -251,8 +300,9 @@
         if(error)throw error;
         aplicar(data);travaSetor();
       }
-      status('Sincronizado com a nuvem · '+hora(),'ok');mostraNova();guardaOffline();
+      redeVoltou();status('Sincronizado com a nuvem · '+hora(),'ok');mostraNova();guardaOffline();
     }catch(e){
+      if(semRede(e)&&me&&pronto){esperaRede();return}
       console.warn(e);pronto=false;registraErro((e&&e.message)||e,'ao salvar na nuvem');
       erro('Conexão perdida','Não foi possível salvar na nuvem. As últimas alterações não foram salvas. Reconecte e carregue de novo a versão da nuvem.',()=>carregar(true));
     }finally{pushing=false;if(again){again=false;agendar()}}
@@ -311,7 +361,7 @@
     if(error){pronto=false;
       {const snap=primeira!==false&&me&&alvo===me.id?leOffline(me.id):null;if(snap){abreOffline(snap);return false}}
       erro('Sem conexão','Não foi possível buscar as escalas na nuvem. Verifique a internet e tente de novo.',()=>carregar(primeira));return false}
-    clearTimeout(timer);timer=null;
+    clearTimeout(timer);timer=null;falhasRede=0;{const b=document.getElementById('semRedeAviso');if(b)b.hidden=true}
     try{if(typeof window.defineCidade==='function'){if(perfil&&alvo===me.id)window.defineCidade(perfil.cidade);else{const {data:pc}=await sb.from('perfis').select('cidade').eq('id',alvo).maybeSingle();window.defineCidade(pc&&pc.cidade)}}}catch(e){}
     for(const k of Object.keys(ver))delete ver[k];
     for(const k of Object.keys(synced))delete synced[k];
@@ -399,7 +449,15 @@
 
   /* ---------- build 292: link da escala para a equipe (só leitura) ---------- */
   let links={};const linkTimers={};
-  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token})}catch(e){}}
+  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token});await linksEmDia()}catch(e){}}
+  /* build 343: o link só era refeito depois de salvar; ao virar o ciclo (ou fechando o app logo depois de salvar) a equipe via a escala velha.
+     Ao abrir o app, confere cada link e refaz só o que estiver diferente. A escala não muda. */
+  async function linksEmDia(){
+    const dono=alvo;if(!Object.keys(links).length||typeof window.snapshotPublico!=='function')return;
+    const {data}=await sb.from('links_escala').select('setor,dados').eq('dono',dono);
+    const so=d=>{const {gerado,...r}=d||{};return canon(r)};
+    for(const l of data||[]){if(!pronto||alvo!==dono)return;if(links[l.setor]&&state.sectors[l.setor]&&so(JSON.parse(JSON.stringify(window.snapshotPublico(l.setor))))!==so(l.dados))await linkAtualiza(l.setor,true)}
+  }
   function linkAtualiza(k,ja){
     if(!links[k]||typeof window.snapshotPublico!=='function')return;
     clearTimeout(linkTimers[k]);
@@ -652,7 +710,8 @@
   if(mainEl)mainEl.insertBefore(vc,mainEl.firstChild);
   async function trocarAlvo(id,nome){
     if(!ehAdmin()||!me||!id)return false;
-    if(pronto&&(timer||pendentes().length)){clearTimeout(timer);timer=null;await enviar()}
+    await salvaAgora();
+    if(naoSalvo()){warn('Sem internet: espere salvar as alterações desta conta antes de abrir outra.');return false}
     alvo=id;alvoNome=id===me.id?'':(nome||'outra conta');
     vc.hidden=id===me.id;$('verComoTxt').textContent='Você está vendo e editando os dados de '+alvoNome+'.';
     const ok=await carregar(false);return ok;
@@ -716,7 +775,9 @@
     perfil=p;if(!alvo||alvo!==user.id){alvo=user.id;alvoNome=''}
     {const u=lsUso();if(u&&Date.now()-u>inatLimite()){try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}saindoInat=true;sair();return}
       ultimoUso=Date.now();try{localStorage.setItem(CH_USO,String(ultimoUso))}catch(e){}}
-    $('userWho').textContent=(perfil.nome||user.email)+(perfil.papel==='admin'?' · administrador':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor]?' · '+SECTORS[perfil.setor]:''));
+    /* build 345: no botão do topo aparece só o nome (o nível cortava no meio); nome e nível inteiros ficam no menu da conta */
+    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
+      w.textContent=perfil.nome||user.email;if(nv){const s=document.createElement('span');s.className='who-nivel';s.textContent=' · '+nv;w.append(s)}}
     {const av=$('userAv'),n=(perfil.nome||user.email||'?').trim();if(av)av.textContent=n.charAt(0).toUpperCase();const mw=$('userMenuWho');if(mw)mw.textContent=$('userWho').textContent}
     $('adminBtn').hidden=!ehAdmin();bar.hidden=false;
     if(await carregar(true)){travaSetor();tempoReal();if(ehAdmin())lembraBackup()}
