@@ -582,7 +582,7 @@ function applyPostPlan(silent, ext) {
     weeks = sector().weeks;
   weeks.forEach((w) => normalizeWeek(w));
   const fail = (m) => {
-      toast(m);
+      if (!(ext && ext.quieto)) toast(m);
       return false;
     },
     total = postKeys().reduce((t, k) => t + (postShiftsCustom(k) ? 1 : postSlots(k).length), 0);
