@@ -10,6 +10,35 @@ async function perguntaHorario(oque, antes, novo, verbo, daAbertaEmDiante) {
   else render(); /* cancelou: o campo volta a mostrar o horário que vale */
   return ok === 'sim';
 }
+/* build 351: na semana travada, o botão que só mexeria nela avisa na hora, em vez de perguntar e dizer "Pronto" sem mudar nada */
+const SO_TRAVADA = [
+  ['[data-sun-rem],#addSunBtn', 'mudar o domingo', 'aberta'],
+  ['[data-suggest-off]', 'sugerir folgas', 'aberta'],
+  ['[data-ajuste]', 'ajustar a escala por aqui', 'aberta'],
+  ['#addEmpBtn', 'adicionar colaboradora', 'daqui'],
+  ['[data-complete],[data-replicate][data-alvo="prox"],[data-replicate="all"]', 'copiar para as próximas semanas', 'proximas'],
+  ['[data-replicate]', 'copiar para as outras semanas', 'outras'],
+  ['[data-suggest-off-all]', 'recalcular as folgas', 'todas'],
+  ['[data-suggest-sundays]', 'sugerir os domingos', 'todas'],
+];
+document.addEventListener(
+  'click',
+  (ev) => {
+    const r = ev.target.closest && SO_TRAVADA.find(([sel]) => ev.target.closest(sel));
+    if (!r) return;
+    const aberta = state.selectedWeek,
+      alvo = sector()
+        .weeks.map((w, i) => ({ w, i }))
+        .filter(({ i }) => ({ aberta: i === aberta, daqui: i >= aberta, proximas: i > aberta, outras: i !== aberta, todas: true })[r[2]]);
+    if (!alvo.length || !alvo.every(({ w }) => w.travada)) return;
+    /* desligar o ajuste que já estava ligado continua valendo */
+    if (r[0] === '[data-ajuste]' && modoAjuste) return;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    alertaTravada(alvo.map(({ i }) => i + 1), r[1]);
+  },
+  true,
+);
 document.addEventListener('change', async (event) => {
   const t = event.target,
     w = week();
@@ -74,6 +103,9 @@ document.addEventListener('change', async (event) => {
     return;
   }
   if (t.id === 'pdvInicio') {
+    /* build 351: o número vale para todas as semanas, então com semana travada pergunta antes */
+    const fechadas = sector().weeks.map((x, i) => (x.travada ? i + 1 : 0)).filter(Boolean);
+    if (fechadas.length && Math.floor(+t.value) !== pdvInicio() && !(await askConfirm('Mudar o número do 1º PDV?\n\nO número dos PDVs muda em todas as semanas, também nas travadas (' + fechadas.join(', ') + '). Se a escala já foi impressa, ela fica diferente do papel.'))) return render();
     state.settings.pdvInicio = Math.max(1, Math.min(999, Math.floor(+t.value) || 1));
     render();
     toast('PDVs numerados a partir do ' + pdvInicio() + ' (PDV 1 = ' + pdvN(1) + ', PDV 2 = ' + pdvN(2) + '…).', true);
