@@ -573,9 +573,9 @@
   }
 
   /* build 337: de que ciclo são as semanas da versão antiga d? Os ciclos são criados em ordem, então é o mais antigo que ela ainda não tinha guardado */
-  function cicloDaVersao(d,sec){
+  function cicloDaVersao(d,sec,base){
     const tinha=(d.ciclos||[]).map(c=>c.inicio);
-    return [state.baseMonday,...(sec.ciclos||[]).map(c=>c.inicio)].filter(x=>!tinha.includes(x)).sort()[0];
+    return [base,...(sec.ciclos||[]).map(c=>c.inicio)].filter(x=>!tinha.includes(x)).sort()[0];
   }
   /* o que não é a escala do ciclo aberto (ciclos guardados, ponto) fica como está ao voltar uma versão */
   const FORA_DA_VERSAO=['ciclos','planos','realizado','confDia','puxaIgnora'];
@@ -586,14 +586,15 @@
   }
   const semCadeado=w=>estavel({...w,travada:0});
   /* devolve o motivo de não poder voltar (outro ciclo ou semana travada que mudaria), ou '' */
-  function impedeVersao(d,sec,k){
-    const c=cicloDaVersao(d,sec);
-    if(c!==state.baseMonday)return 'Essa versão é de quando o ciclo aberto era outro'+(c?' ('+cicloTxt(c)+')':'')+'. Abra esse ciclo pelas setas do topo e tente de novo. Nada mudou.';
+  function impedeVersao(d,sec,k,base=state.baseMonday){
+    const c=cicloDaVersao(d,sec,base);
+    if(c!==base)return 'Essa versão é de quando o ciclo aberto era outro'+(c?' ('+cicloTxt(c)+')':'')+'. Abra esse ciclo pelas setas do topo e tente de novo. Nada mudou.';
     const tr=k===null?sec.weeks.map((w,i)=>w.travada&&(!d.weeks||!d.weeks[i]||semCadeado(d.weeks[i])!==semCadeado(w))?i+1:0).filter(Boolean):[];
     if(tr.length)return 'Isso mudaria semana travada ('+tr.join(', ')+'). Destrave antes, ou volte só a semana que você quer. Nada mudou.';
     if(k===null)d.weeks.forEach((w,i)=>{if(sec.weeks[i]&&sec.weeks[i].travada)w.travada=sec.weeks[i].travada;else delete w.travada});
     return '';
   }
+  window.impedeVersao=impedeVersao; /* o Painel ADM usa a mesma conferência */
   function mostraMudancas(L,lista,setor,fecha){
     const vis=lista.filter(v=>(v.mudancas||[]).length);
     if(!vis.length){L.innerHTML='<p class="hist-vazio">Ainda não há alterações guardadas deste setor.</p>';return}

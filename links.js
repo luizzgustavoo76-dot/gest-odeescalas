@@ -71,22 +71,18 @@
   /* o ciclo de hoje, quando está guardado e a tela mostra outro (ex.: já montando janeiro): entra no link também,
      senão a equipe deixava de ver a escala da semana em que está */
   function semanasDeHoje() {
-    const hj = iso(new Date()),
-      dentro = (ini) => ini <= hj && hj < addDias(ini, 28);
-    if (dentro(state.baseMonday)) return [];
-    const c = (sector().ciclos || []).find((x) => dentro(x.inicio));
-    if (!c) return [];
-    const sec = sector(),
-      weeks = sec.weeks,
-      base = state.baseMonday;
-    try {
-      sec.weeks = JSON.parse(JSON.stringify(c.semanas));
-      state.baseMonday = c.inicio;
-      return semanasDoLink();
-    } finally {
-      sec.weeks = weeks;
-      state.baseMonday = base;
-    }
+    const hj = iso(new Date());
+    if (state.baseMonday <= hj && hj < addDias(state.baseMonday, 28)) return [];
+    const k = state.selectedSector,
+      tem = (sector().ciclos || []).some((c) => c.inicio <= hj && hj < addDias(c.inicio, 28));
+    return (
+      (tem &&
+        noCicloDe(hj, () => {
+          state.selectedSector = k;
+          return semanasDoLink();
+        })) ||
+      []
+    );
   }
 
   window.snapshotPublico = function (k) {

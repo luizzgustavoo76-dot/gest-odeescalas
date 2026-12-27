@@ -122,7 +122,8 @@
   }
   function abre() {
     fecha();
-    if (semana === null) semana = state.selectedWeek;
+    const naTela = state.selectedWeek;
+    if (semana === null) semana = naTela;
     state.selectedWeek = semana;
     const ks = Object.keys(SECTORS);
     const tabs = [0, 1, 2, 3].map((i) => `<button type="button" class="period-tab ${i === semana ? 'active' : ''}" data-vg-sem="${i}">Semana ${i + 1}<small>${range(i)}</small></button>`).join('');
@@ -130,6 +131,8 @@
     el.id = 'vgOv';
     el.className = 'afd-ov vg-ov';
     el.innerHTML = `<div class="afd-box vg-box" role="dialog" aria-label="Todos os setores"><div class="afd-top"><h3>Todos os setores</h3><button type="button" class="button outline" id="vgImprime" title="A semana escolhida, com todos os setores, em folha A4 deitada, um setor embaixo do outro">🖨 Imprimir todos os setores</button><button type="button" class="button outline" id="vgFecha">Fechar</button></div><div class="period-tabs vg-tabs">${tabs}</div>${ks.map(bloco).join('')}</div>`;
+    /* build 337: a semana da tela atrás não muda (ao fechar, a tela mostrava uma semana e as edições iam para outra) */
+    state.selectedWeek = naTela;
     document.body.appendChild(el);
     el.addEventListener('click', (ev) => {
       const t = ev.target;

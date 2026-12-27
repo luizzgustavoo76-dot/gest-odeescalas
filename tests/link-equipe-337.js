@@ -1,4 +1,4 @@
-/* build 337: link da equipe com nomes parecidos, feriado com escala própria e o ciclo de hoje quando a tela mostra outro */
+/* build 337: link da equipe, tela Hoje e visão geral com nomes parecidos, feriado com escala própria e o ciclo de hoje quando a tela mostra outro */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
@@ -29,5 +29,11 @@ const ok=(A,s)=>A.click('.ask-overlay:last-of-type '+s).then(()=>A.waitForTimeou
  const s2=await A.evaluate(()=>{avancaCiclo();const a=JSON.stringify([state.sectors,state.baseMonday]);const r=snapshotPublico('frente-caixa');return{r,igual:a===JSON.stringify([state.sectors,state.baseMonday])}});
  T('com janeiro na tela, o link continua com o ciclo de hoje e traz o novo',s2.r.semanas.length===8&&JSON.stringify(s2.r.semanas.slice(0,4).map(w=>w.dias.map(d=>d.trab.map(t=>[t.n,t.i,t.f]))))===JSON.stringify(JSON.parse(antes).map(w=>w.dias.map(d=>d.trab.map(t=>[t.n,t.i,t.f]))))&&s2.r.semanas[4].dias[0].iso==='2027-01-03'&&s2.r.semanas[4].n===1);
  T('montar o link não muda a escala',s2.igual);
+ /* tela Hoje com janeiro aberto mostra o dia de hoje do ciclo guardado */
+ const h=await A.evaluate(()=>{const a=JSON.stringify([state.sectors,state.baseMonday,state.selectedWeek]);abreHoje();const o=document.getElementById('hojeOv');const t=o.innerText;const n=o.querySelectorAll('[data-hj-abre]').length;o.remove();return{t,n,igual:a===JSON.stringify([state.sectors,state.baseMonday,state.selectedWeek])}});
+ T('tela Hoje mostra o ciclo de hoje, só para consulta',/trabalhando/i.test(h.t)&&/só para consulta/.test(h.t)&&/Semana 4 do ciclo/.test(h.t)&&h.n===0&&h.igual,h.t.slice(0,200));
+ /* visão geral: trocar a semana nela não troca a semana da tela atrás */
+ await A.evaluate(()=>visaoGeral.abre());await A.click('[data-vg-sem="2"]');const vg=await A.evaluate(()=>document.querySelector('#vgOv .period-tab.active').dataset.vgSem);await A.click('#vgFecha');
+ T('fechar Todos os setores deixa a mesma semana na tela',vg==='2'&&await A.evaluate(()=>state.selectedWeek===0));
  T('sem erro de script',!A.errs.length,A.errs.join('; '))}
 await b.close()})().catch(e=>{console.log('FALHA '+e.message);process.exit(1)});

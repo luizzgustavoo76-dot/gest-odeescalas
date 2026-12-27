@@ -524,6 +524,30 @@ function diasAntesDoCiclo(i) {
   }
   return n;
 }
+/* build 337: roda fn com o ciclo que tem o dia isoD no lugar do que está na tela (numa cópia: nada é gravado nem muda).
+   fn recebe o início desse ciclo. Sem ciclo guardado com esse dia, devolve null. fn precisa ser síncrona. */
+function noCicloDe(isoD, fn) {
+  const dentro = (ini) => ini <= isoD && isoD < addDias(ini, 28);
+  if (dentro(state.baseMonday)) return fn(state.baseMonday);
+  const ini = [...new Set(Object.values(state.sectors).flatMap((s) => ((s && s.ciclos) || []).map((c) => c.inicio)))].find(dentro);
+  if (!ini) return null;
+  const antes = { sectors: state.sectors, base: state.baseMonday, setor: state.selectedSector, semana: state.selectedWeek };
+  try {
+    state.sectors = {};
+    Object.keys(antes.sectors).forEach((k) => {
+      const s = antes.sectors[k],
+        c = ((s && s.ciclos) || []).find((x) => x.inicio === ini);
+      state.sectors[k] = c ? { ...s, weeks: clone(c.semanas), ciclos: s.ciclos.filter((x) => x !== c) } : { ...s, weeks: s && s.weeks ? s.weeks.map((w) => ({ ...clone(w), activeCount: 1, employees: [] })) : s && s.weeks, ciclos: [] };
+    });
+    state.baseMonday = ini;
+    return fn(ini);
+  } finally {
+    state.sectors = antes.sectors;
+    state.baseMonday = antes.base;
+    state.selectedSector = antes.setor;
+    state.selectedWeek = antes.semana;
+  }
+}
 /* build 337: cada ciclo guardado tem o próprio posto, restrição, folga fixa e turno fixo. Ao abrir, a ficha volta a ser a dele
    (antes valia a do ciclo que estava na tela, e abrir o ciclo antigo mudava folga, turno e posto de quem teve a ficha alterada). */
 function fichaDoCiclo(sk) {
