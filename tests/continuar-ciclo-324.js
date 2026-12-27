@@ -73,7 +73,7 @@ await A.evaluate(()=>{state.selectedWeek=0;render()});T('na Semana 1 os dois apa
  await A.click('#copiaRegrasCiclo');await A.click('.ask-box [data-a="1"]');await A.waitForTimeout(300);
  T('regras: copiadas nas 4 semanas',await A.evaluate(()=>sector().weeks.every(w=>sundayPostMin('caixa',w)===3&&podeVazio('recepcao',w)&&diasEvitar('caixa',w).join()==='sexta,sábado')));
  T('regras: a escala montada não muda',JSON.stringify(await est())===JSON.stringify(a));
- await A.click('#copiaRegrasCiclo');await A.waitForTimeout(200);T('regras: já iguais, só avisa',!(await A.$('.ask-overlay')))}
+ T('regras: já iguais, o botão some (build 331) e a função só avisa',!(await A.$('#copiaRegrasCiclo'))&&await A.evaluate(async()=>{await copiaRegrasDoCiclo();return !document.querySelector('.ask-overlay')}))}
 if(process.env.PRINT){await monta('semanal',true);await A.setViewportSize({width:390,height:844});await A.evaluate(()=>{continuaTurnosDoCiclo()});await A.waitForTimeout(300);await A.screenshot({path:process.env.PRINT+'/turnos-celular.png'})}
 await A.evaluate(()=>{document.querySelectorAll('.ask-overlay').forEach(o=>o.remove());sector().ciclos=[];sector().planos={};render()});T('sem ciclo anterior guardado, não aparece',!(await A.$('#continuaTurnos')));
 T('sem erros de página',errs.length===0,errs.join(';'));
