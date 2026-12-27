@@ -1,5 +1,5 @@
 /* build 309: aba Turnos compacta: carga horária, quantidade de turnos e domingo com vários turnos na mesma linha;
-   domingo com tipo, entrada e saída na mesma linha; texto longo do "Domingo com vários turnos" com "Saiba mais" */
+   domingo com tipo, entrada e saída na mesma linha; texto longo do "Domingo com vários turnos" atrás do "?" */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
@@ -24,9 +24,9 @@ for(const w of [1366,1920]){const A=await abre(b,{width:w,height:900});
  T(w+': sem rolagem para o lado',!(await A.evaluate(()=>document.documentElement.scrollWidth>innerWidth)));
  T(w+': sem erros de script',!A.errs.length,A.errs.join(' | '));
  if(w===1366){
-  const bt=await A.$('#domVariosPanel .ajuda-mais:not([hidden])');
-  T('texto do "Domingo com vários turnos" resumido com "Saiba mais"',!!bt&&await A.evaluate(()=>document.querySelector('#domVariosPanel p.helper').classList.contains('ajuda-curta')));
-  if(bt){await bt.click();await A.waitForTimeout(200);T('"Saiba mais" mostra o texto inteiro',await A.evaluate(()=>!document.querySelector('#domVariosPanel p.helper').classList.contains('ajuda-curta')))}
+  /* build 348: a explicação fica atrás do "?" (antes, "Saiba mais") */
+  T('texto do "Domingo com vários turnos" escondido atrás do "?"',!(await A.isVisible('#domVariosPanel p.helper')));
+  await A.click('#domVariosPanel [data-dobra]');T('"?" mostra o texto inteiro sem ligar a opção',await A.isVisible('#domVariosPanel p.helper')&&!(await A.isChecked('#domVarios')));await A.click('#domVariosPanel [data-dobra]');
   await A.evaluate(()=>{week().sunday.mode='dia';render()});await A.waitForTimeout(200);
   const h=await A.evaluate(()=>document.querySelector('.sunday-card:not([hidden]) .helper').textContent);
   T('dia todo: dica mostra a carga (sem texto de código)',/8h24/.test(h)&&!/\$\{/.test(h),h);

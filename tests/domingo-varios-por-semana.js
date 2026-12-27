@@ -12,6 +12,9 @@ await A.evaluate(()=>{state.selectedSector='padaria';state.selectedWeek=1;render
 const liga=(v)=>A.evaluate(v=>{const c=document.getElementById('domVarios');c.checked=v;c.dispatchEvent(new Event('change',{bubbles:true}))},v);
 await liga(true);await A.waitForTimeout(150);
 T('ligar na Semana 2 liga só a Semana 2',await A.evaluate(()=>sector().weeks.map(w=>betaDomTurnos(sector(),w)?1:0).join(''))==='0100',await A.evaluate(()=>sector().weeks.map(w=>betaDomTurnos(sector(),w)?1:0).join('')));
+/* build 348: o texto fica atrás do "?"; a etiqueta "só da Semana 2" continua à vista */
+T('etiqueta à vista diz que vale só para a semana',await A.evaluate(()=>/só da Semana 2/.test(document.getElementById('domVariosPanel').innerText)));
+await A.evaluate(()=>document.querySelector('#domVariosPanel [data-dobra]').click());
 T('texto diz que vale só para a semana',await A.evaluate(()=>/Vale só para a Semana 2/.test(document.getElementById('domVariosPanel').innerText)));
 T('etiqueta "só da Semana 2"',await A.evaluate(()=>{const t=document.querySelector('#domVariosPanel .escopo');return !t||/só da Semana 2/.test(t.textContent)}));
 /* monta turnos no domingo da Semana 2 */
