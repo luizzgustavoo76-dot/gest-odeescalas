@@ -1662,3 +1662,16 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   .rel-tbl td:empty{display:none}
   body.resumo-cel #scheduleTable tr.grp{padding:0;margin-bottom:6px}
 }
+
+/* build 344: menos coisa na tela (postos sem ninguém numa linha, setas à direita e ordenar numa lista no celular) */
+.pp-sem{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}.pp-sem>summary{cursor:pointer;padding:10px 12px;font-size:13px;color:var(--muted)}.pp-sem>summary b{color:var(--navy)}.pp-sem>.pp-grid{padding:0 12px 12px}
+.rel-ordena{display:none}
+@media screen and (max-width:760px){
+  body.resumo-cel #scheduleTable td.c-off::after{content:attr(data-cel)}
+  .parte-cel>.section-heading>div:first-child{position:relative;width:100%;padding-right:26px}
+  .parte-cel>.section-heading h2::after,.parte-fechada>.section-heading h2::after{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:17px}
+  .parte-cel{margin-top:12px!important}.parte-fechada{padding-top:14px!important;padding-bottom:14px!important}
+  .rel-ordena{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:4px 0 10px;font-size:13px;font-weight:700}
+  .rel-ordena select{font:inherit;font-size:14px;min-height:40px;border:1px solid #cfd6e0;border-radius:8px;padding:6px 10px;background:#fff;color:var(--navy)}
+  .rel-tbl thead{display:none}.rel-cab-pc{display:none}
+}

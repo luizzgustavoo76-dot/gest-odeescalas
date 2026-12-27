@@ -1304,11 +1304,20 @@
       <p class="afd-coleta">Dias conferidos no mês: <b>${R.diasConf.length}</b>${R.diasConf.length ? ' (' + brD(R.diasConf[0]) + ' a ' + brD(R.diasConf[R.diasConf.length - 1]) + ')' : ''}. Entram os dias cujo ponto foi conferido no app (botão "Conferir ponto"). Férias, atestados e faltas lançados contam mesmo sem ponto.</p>
       ${R.semNomes ? `<p class="afd-sem-nomes">⚠️ O último arquivo do ponto veio sem os nomes de <b>${R.semNomes.n} de ${R.semNomes.total}</b> pessoas, então quem o relógio não identificou não aparece com falta aqui. Gere o arquivo de novo com data inicial <b>${DATA_ANTIGA}</b> e final de hoje.</p>` : ''}
       ${kComDado.length ? `<div class="afd-copia-setores"><b>📋 Copiar para o encarregado:</b> ${kComDado.map((k) => `<button type="button" class="button outline" data-rel-copia="${k}">${esc(SECTORS[k])}</button>`).join('')}${kComDado.length > 1 ? '<button type="button" class="button outline" data-rel-copia="">Todos</button>' : ''}</div>` : ''}
-      ${R.lista.length ? '<p class="rel-legenda"><span><i class="rel-bar erro"></i>teve falta</span><span><i class="rel-bar atencao"></i>teve atraso</span><span><b class="rel-esq">⚠</b> atraso de 2h ou mais num dia: provável ponto esquecido</span><span>Clique no <b>nome</b> para ver os dias · clique no <b>título da coluna</b> para ordenar</span></p>' : ''}
+      ${R.lista.length ? '<p class="rel-legenda"><span><i class="rel-bar erro"></i>teve falta</span><span><i class="rel-bar atencao"></i>teve atraso</span><span><b class="rel-esq">⚠</b> atraso de 2h ou mais num dia: provável ponto esquecido</span><span>Clique no <b>nome</b> para ver os dias<span class="rel-cab-pc"> · clique no <b>título da coluna</b> para ordenar</span></span></p>' : ''}
+      ${R.lista.length > 1 ? `<label class="rel-ordena">Ordenar por <select id="relOrdenaCel"><option value="">Setor e nome</option>${cols.map((c) => `<option value="${c.k}" ${relOrdem && relOrdem.k === c.k ? 'selected' : ''}>${c.t}</option>`).join('')}</select></label>` : ''}
       <div class="afd-scroll rel-scroll"><table class="afd-tbl afd-resumo rel-tbl${R.lista.length ? '' : ' rel-vazio'}"><thead><tr>${cols.map((c) => `<th data-ord="${c.k}" title="Ordenar por ${c.t.toLowerCase()}">${c.t}<span class="rel-seta"></span></th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>`;
     document.body.appendChild(o);
     window.__relatorio = R;
     pintaRel(o, R, cols);
+    /* build 344: no celular, uma lista no lugar dos dez botões de ordenar */
+    const oc = o.querySelector('#relOrdenaCel');
+    if (oc)
+      oc.addEventListener('change', () => {
+        const c = cols.find((x) => x.k === oc.value);
+        relOrdem = c ? { k: c.k, dir: c.txt ? 1 : -1 } : null;
+        pintaRel(o, R, cols);
+      });
     o.querySelector('.rel-tbl').addEventListener('click', (ev) => {
       const th = ev.target.closest('th[data-ord]');
       if (th) {

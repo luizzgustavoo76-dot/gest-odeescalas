@@ -798,7 +798,9 @@ function postsPanel() {
         return `<span class="post-col"><b>${POST_NAMES[k]}</b><small class="${n === s || !s ? '' : 'post-warn'}">${n} colaboradora${n === 1 ? '' : 's'}${n !== s && s ? ' · ' + s + ' vaga' + (s === 1 ? '' : 's') : ''}${fora ? ' · ' + fora + ' de férias/atestado nesta semana' : ''}</small></span>`;
       })
       .join(''),
-    cards = keys
+    /* build 344: posto sem ninguém na semana não ocupa um quadro inteiro; os quadros ficam numa linha que abre ao tocar */
+    semGente = keys.filter((k) => !w.employees.some((e) => e.station === k && !saiuDaSemana(e))),
+    quadros = (ks) => ks
       .map((k) => {
         const n = w.employees.filter((e) => e.station === k && !saiuDaSemana(e)).length /* build 275: quem saiu da escala não conta */,
           fora = w.employees.filter((e) => e.station === k && foraSemana(e) && !saiuDaSemana(e)).length,
@@ -813,9 +815,10 @@ function postsPanel() {
           )
           .join('')}</div>`;
       })
-      .join('');
+      .join(''),
+    cards = quadros(keys.filter((k) => !semGente.includes(k)));
   return `<div class="setting-block rotation-block post-plan"><label>Rodízio de turnos dos postos</label><p class="helper">O posto de cada colaboradora é o da ficha e não muda; no posto Operadora Caixa, o PDV é escolhido no painel "PDVs de cada turno" (aba Regras). Em cada turno, informe quantas colaboradoras de cada posto trabalham nele; elas passam para outro turno ${{ quinzenal: 'a cada 2 semanas', mensal: 'a cada ciclo (as 4 semanas ficam iguais; a troca acontece ao avançar o ciclo)' }[sector().rodizio] || 'a cada semana'}. Sem alteração, o sistema divide automaticamente entre cedo e tarde.</p>
-  <div class="pp-grid">${cards}</div>
+  <div class="pp-grid">${cards}</div>${semGente.length ? `<details class="pp-sem"><summary>Sem ninguém nesta semana: <b>${semGente.map((k) => escape(POST_NAMES[k])).join(', ')}</b></summary><div class="pp-grid">${quadros(semGente)}</div></details>` : ''}
   <p class="helper">Dica: a soma de cada quadro deve ser igual ao número de colaboradoras daquele posto nesta semana. Quem tem restrição de horário fica nos turnos cedo.</p>
   <div class="pp-acoes"><span class="rep-rot">Aplicar o rodízio da Semana ${state.selectedWeek + 1}:</span><button class="button outline" id="applyPostsSemana" type="button">Só nesta semana</button><button class="button outline" id="applyPostsProx" type="button" ${state.selectedWeek >= sector().weeks.length - 1 ? 'disabled' : ''}>↪ Nesta e nas próximas</button><button class="button secondary" id="applyPosts" type="button">⇉ Em todas as semanas</button><button class="button link" id="clearPosts" type="button">Limpar escolha (automático)</button></div>
   <p class="helper">Os números acima valem só para a Semana ${state.selectedWeek + 1}. "Nesta e nas próximas" e "Em todas as semanas" levam esses números junto. Muda o turno de quem está em algum posto; as demais não são alteradas.</p></div>`;
