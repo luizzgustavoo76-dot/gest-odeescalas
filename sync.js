@@ -290,8 +290,11 @@
 
   /* ---------- preferências visuais (único uso do aparelho além do login) ---------- */
   const UIK='bom-dia-ui';
-  const guardaUi=()=>{if(!uiOk)return;try{localStorage.setItem(UIK,JSON.stringify({sector:state.selectedSector,week:state.selectedWeek}))}catch(e){}};
-  const restauraUi=()=>{try{const u=JSON.parse(localStorage.getItem(UIK)||'null');if(u&&state.sectors[u.sector]){state.selectedSector=u.sector;state.selectedWeek=Math.min(3,Math.max(0,+u.week||0))}}catch(e){}uiOk=true};
+  const diaHoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const guardaUi=()=>{if(!uiOk)return;try{localStorage.setItem(UIK,JSON.stringify({sector:state.selectedSector,week:state.selectedWeek,dia:diaHoje()}))}catch(e){}};
+  const restauraUi=()=>{try{const u=JSON.parse(localStorage.getItem(UIK)||'null');if(u&&state.sectors[u.sector]){state.selectedSector=u.sector;state.selectedWeek=Math.min(3,Math.max(0,+u.week||0))}
+    /* primeira abertura do dia: vai para a semana de hoje; no mesmo dia, volta para a semana em que estava */
+    if((!navigator.webdriver||window.TESTA_SEMANA_HOJE)&&(!u||u.dia!==diaHoje())){const n=Math.floor((new Date(diaHoje()+'T12:00:00')-new Date(state.baseMonday+'T12:00:00'))/6048e5);if(n>=0&&n<=3)state.selectedWeek=n}}catch(e){}uiOk=true};
 
   const mainEl=document.querySelector('main');
 

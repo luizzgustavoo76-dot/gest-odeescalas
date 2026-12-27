@@ -10,10 +10,10 @@ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 if(nome==='celular'){ /* build 236: no celular as ações menos usadas ficam no botão ⋯ */
 T(nome+': barra do topo sem rolar de lado',await A.evaluate(()=>{const t=document.querySelector('.top-actions');return t.scrollWidth<=t.clientWidth+1}));
-T(nome+': Importar/Conferir/Histórico escondidos até abrir ⋯',await A.evaluate(()=>document.getElementById('histPontoBtn').offsetParent===null&&document.getElementById('printFileButton').offsetParent!==null));
+T(nome+': Importar/Conferir/Histórico escondidos até abrir ⋯',await A.evaluate(()=>document.getElementById('histPontoBtn').offsetParent===null&&document.getElementById('impAbre').offsetParent!==null));
 await A.click('#maisAcoes');await A.waitForTimeout(100);}
 T(nome+': menu da conta começa fechado',await A.evaluate(()=>document.getElementById('userMenu').hidden));
-if(nome==='PC')T(nome+': botões de ação na mesma fila',await A.evaluate(()=>{const bs=[document.getElementById('xlsxFile').parentElement,document.getElementById('pontoBtn'),document.getElementById('histPontoBtn'),document.getElementById('printFileButton')];const ys=bs.map(e=>Math.round(e.getBoundingClientRect().top));return Math.max(...ys)-Math.min(...ys)<4}));
+if(nome==='PC')T(nome+': botões de ação na mesma fila',await A.evaluate(()=>{const bs=[document.getElementById('xlsxFile').parentElement,document.getElementById('pontoBtn'),document.getElementById('histPontoBtn'),document.getElementById('impAbre')];const ys=bs.map(e=>Math.round(e.getBoundingClientRect().top));return Math.max(...ys)-Math.min(...ys)<4}));
 if(nome==='celular'){await A.click('#maisAcoes');await A.waitForTimeout(100);T(nome+': ⋯ fecha de novo',await A.evaluate(()=>document.getElementById('histPontoBtn').offsetParent===null))}
 else T(nome+': Importar e Conferir lado a lado',await A.evaluate(()=>{const a=document.getElementById('xlsxFile').parentElement.getBoundingClientRect(),c=document.getElementById('pontoBtn').getBoundingClientRect();return Math.abs(a.top-c.top)<3&&c.left>=a.right-1||nome==='x'}));
 await A.click('#userMenuBtn');

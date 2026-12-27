@@ -22,7 +22,7 @@ render();
   if (!bt || !bar) return;
   const poe = (on) => { bar.classList.toggle('aberta', on); bt.setAttribute('aria-expanded', on ? 'true' : 'false'); bt.textContent = on ? '✕' : '⋯'; };
   bt.addEventListener('click', () => poe(!bar.classList.contains('aberta')));
-  bar.addEventListener('click', (ev) => { const b = ev.target.closest('#undoTopBtn,.import-label,#histPontoBtn,#pontoBtn,.print4-action'); if (b && bar.classList.contains('aberta')) setTimeout(() => poe(false), 300); });
+  bar.addEventListener('click', (ev) => { const b = ev.target.closest('#undoTopBtn,.import-label,#histPontoBtn,#pontoBtn'); if (b && bar.classList.contains('aberta')) setTimeout(() => poe(false), 300); });
   document.addEventListener('click', (ev) => { if (bar.classList.contains('aberta') && !bar.contains(ev.target)) poe(false); });
 })();
 (function () {
@@ -193,5 +193,23 @@ try {
       if (toastEm < inicio) toast(typeof hit[1] === 'function' ? hit[1]() : hit[1], true);
     };
     setTimeout(mostra, 60);
+  });
+})();
+
+/* build 338: um botão Imprimir só, com a lista do que dá para imprimir */
+(function () {
+  const bt = document.getElementById('impAbre'),
+    m = document.getElementById('impMenu');
+  if (!bt || !m) return;
+  const poe = (on) => {
+    m.hidden = !on;
+    bt.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
+  bt.addEventListener('click', () => poe(m.hidden));
+  document.addEventListener('click', (ev) => !m.hidden && !bt.contains(ev.target) && poe(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || m.hidden) return;
+    poe(false);
+    bt.focus();
   });
 })();

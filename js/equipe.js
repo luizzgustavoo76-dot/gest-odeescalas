@@ -139,7 +139,7 @@ function aplicaTroca(w, a, b, da, db) {
   poe(A, novaA);
   poe(B, novaB);
 }
-async function trocaFolga() {
+async function trocaFolga(id) {
   const wi = state.selectedWeek,
     w = week();
   if (w.travada || w.realizada) return alertaTravada([wi + 1], 'trocar folga');
@@ -172,7 +172,9 @@ async function trocaFolga() {
     $q('#trDb').innerHTML = `<option value="${p[1]}" selected></option>`;
   };
   {
-    const alvo = pess.find((x) => parValido(pess[0].i, x.i));
+    const p1 = pess.find((x) => String(x.e.id) === String(id)) || pess[0];
+    $q('#trA').value = String(p1.i);
+    const alvo = pess.find((x) => parValido(p1.i, x.i));
     if (alvo) $q('#trB').value = String(alvo.i);
     sugere();
   }

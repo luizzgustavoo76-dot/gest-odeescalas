@@ -23,7 +23,7 @@ await A.keyboard.press('ArrowLeft');await A.keyboard.press('ArrowLeft');await A.
 T('setas do teclado: volta ao domingo',/Domingo, 06\/12\/26/.test(await A.evaluate(()=>document.querySelector('#diaModal h3').textContent)));
 T('domingo: Maria Luísa trabalhando',await A.evaluate(()=>[...document.querySelectorAll('#diaModal .ds-nome')].some(x=>x.textContent==='Maria Luísa')));
 await A.click('#diaModal .ds-nome');await A.waitForTimeout(300);
-T('clicar no nome fecha e abre a colaboradora',await A.evaluate(()=>!document.getElementById('diaModal')));
+T('clicar no nome fecha e abre a ficha da colaboradora',await A.evaluate(()=>!document.getElementById('diaModal')&&!!document.querySelector('.operator-card.flutua')));await A.click('[data-ficha-fecha]');
 await A.click('.ds-dia[data-dia=quarta]');await A.keyboard.press('Escape');
 T('Esc fecha',await A.evaluate(()=>!document.getElementById('diaModal')));
 T('sem erros de script',!errs.length,errs.join(' | '));

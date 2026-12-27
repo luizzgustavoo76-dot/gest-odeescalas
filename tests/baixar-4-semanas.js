@@ -11,13 +11,13 @@ await A.evaluate(()=>{state.baseMonday='2026-11-23';state.selectedWeek=0;setActi
  week().employees.forEach(e=>{e.sundayWork=false;e.offDays=[]});sector().weeks.slice(1).forEach(w=>{w.employees=[]});render()});
 await A.click('[data-complete]');await A.waitForTimeout(500);
 if(await A.$('.ask-actions [data-a="1"]')){await A.click('.ask-actions [data-a="1"]');await A.waitForTimeout(500)}
-const lado=await A.evaluate(()=>{const p=document.getElementById('printFileButton'),q=document.getElementById('print4Button');if(!q)return null;const a=p.getBoundingClientRect(),c=q.getBoundingClientRect();return {pt:a.top,ph:a.height,qt:c.top,qh:c.height,viz:p.nextElementSibling===q,menor:c.height<=a.height&&c.width<a.width,mesmaLinha:Math.abs((a.top+a.height/2)-(c.top+c.height/2))<6}});
-T('botão "Baixar 4 semanas" logo depois de "Baixar para imprimir"',lado&&lado.viz,JSON.stringify(lado));
-T('botão mais estreito que o de imprimir e da mesma altura (build 335)',lado&&lado.menor);
-T('na mesma linha',lado&&lado.mesmaLinha);
+await A.click('#impAbre');
+T('"As 4 semanas" vem logo depois de "Esta semana" no menu Imprimir',await A.evaluate(()=>document.getElementById('printFileButton').nextElementSibling.id==='print4Button'&&document.getElementById('print4Button').offsetHeight>=36));
+await A.keyboard.press('Escape');
 const tem=await A.evaluate(()=>issuesTotal());
 T('escala de base sem erro',tem===0,String(tem));
 await A.evaluate(()=>{state.selectedWeek=2;render()});
+await A.click('#impAbre');
 const [dl]=await Promise.all([A.waitForEvent('download',{timeout:15000}),A.click('#print4Button')]);
 const html=fs.readFileSync(await dl.path(),'utf8');
 T('nome do arquivo com 4 semanas e período',/^escala-[a-z-]+_4-semanas_23-11-2026-a-20-12-2026\.html$/.test(dl.suggestedFilename()),dl.suggestedFilename());
@@ -31,7 +31,7 @@ T('volta para a semana que estava aberta',await A.evaluate(()=>state.selectedWee
 // com erro em uma semana: não baixa e mostra a semana com erro
 await A.evaluate(()=>{const w=sector().weeks[1];w.employees.forEach(e=>{e.offDays=[]});state.selectedWeek=0;render()});
 let baixou=false;A.once('download',()=>baixou=true);
-await A.click('#print4Button');await A.waitForTimeout(1500);
+await A.click('#impAbre');await A.click('#print4Button');await A.waitForTimeout(1500);
 T('com erro não baixa',!baixou);
 const sw=await A.evaluate(()=>[state.selectedWeek,errosPorSemana().map(l=>l.length)]);
 T('com erro abre a primeira semana com erro',sw[1][sw[0]]>0&&sw[1].slice(0,sw[0]).every(n=>!n),JSON.stringify(sw));

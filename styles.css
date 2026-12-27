@@ -1553,3 +1553,20 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
   .ds-tab.com-posto td:first-child{white-space:normal}
   .ds-tab.com-posto td:nth-child(2){grid-row:2;grid-column:1/-1;padding-top:0;color:var(--muted)}
 }
+
+/* build 338: ficha da pessoa por cima da escala e menu Imprimir */
+#fichaFundo{display:none}
+@media screen{
+body.com-ficha #toast{z-index:500}body.com-ficha{overflow:hidden}body.com-ficha #fichaFundo{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:400}
+.operator-card.flutua{position:fixed;z-index:401;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35);border-radius:14px;margin:0;background:#fff}
+.operator-card.flutua .oc-head{position:sticky;top:0;background:#fff;z-index:2}.operator-card.flutua .oc-abrir{font-size:18px;padding:6px}
+.operator-card.flutua .oc-nome{font-size:18px}
+.ficha-pe{display:flex;align-items:center;gap:8px;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;flex-wrap:wrap}.ficha-pe span{flex:1 1 160px;color:var(--muted);font-size:12.5px}
+.operator-card:not(.flutua) .ficha-pe{display:none}
+body.com-ficha .operators.collapsed #operatorsList{display:block!important;height:0;overflow:hidden}
+.imp-menu-w{position:relative;margin-left:auto}.imp-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:90;width:min(300px,calc(100vw - 24px));background:#fff;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.3);padding:6px}.imp-menu[hidden]{display:none}
+.top-actions .imp-menu .imp-item{display:block!important;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;color:var(--navy);font-size:14px}.imp-item small{display:block;color:var(--muted);font-size:12px;margin-top:1px}.imp-item+.imp-item{border-top:1px solid #eef0f3!important}
+.imp-item:hover{background:#f1f5fb!important}
+}
+@media(max-width:760px){.top-actions>.imp-menu-w{order:2}
+.operator-card.flutua{top:auto;bottom:0;left:0;transform:none;width:100vw;max-height:88dvh;border-radius:16px 16px 0 0}}

@@ -530,10 +530,7 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (jump) {
-    abreCartao(jump.dataset.jump, true);
-    /* build 336: ficha mais alta que a tela (celular): mostra pelo começo, com o nome logo abaixo da barra fixa */
-    const f = document.getElementById('operator-' + jump.dataset.jump);
-    if (f) f.scrollIntoView({ behavior: 'smooth', block: f.offsetHeight > innerHeight - 220 ? 'start' : 'center' });
+    abreFicha(jump.dataset.jump);
     return;
   }
   if (tab) {

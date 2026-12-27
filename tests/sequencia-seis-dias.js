@@ -16,7 +16,7 @@ const r=await A.evaluate(()=>{state.baseMonday='2026-11-23';for(let i=0;i<4;i++)
 // trava a impressão da semana 4 e mostra a mensagem com Corrigir
 await A.evaluate(()=>{state.selectedWeek=3;render()});
 let baixou=false;A.on('download',()=>baixou=true);
-await A.click('#printFileButton');await A.waitForTimeout(500);
+await A.click('#impAbre');await A.click('#printFileButton');await A.waitForTimeout(500);
 const av=await A.evaluate(()=>{const w=document.getElementById('scheduleWarning');return {vis:!w.hidden,txt:w.innerText,btn:!!w.querySelector('.fix-btn')}});
 T('com mais de 6 dias seguidos a impressão fica travada',!baixou&&av.vis&&/dias seguidos sem descanso/.test(av.txt),av.txt);
 T('a mensagem traz o botão Corrigir',av.btn);

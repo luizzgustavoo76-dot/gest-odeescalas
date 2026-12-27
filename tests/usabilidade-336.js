@@ -36,7 +36,7 @@ for(const [nome,V] of [['computador',P],['celular',null]]){const A=V||await abre
   T('sem erros de página (celular)',A.errs.length===0,A.errs.join(';'))}}
 /* imprimir com erro */
 await P.evaluate(()=>{week().employees.forEach(e=>e.offDays=[]);render();scrollTo(0,0)});
-await P.click('#printFileButton');await P.waitForTimeout(150);
+await P.click('#impAbre');await P.click('#printFileButton');await P.waitForTimeout(150);
 T('imprimir com erro diz o motivo',await P.evaluate(()=>{const t=document.getElementById('toast');return !t.hidden&&/Semana 2 tem \d+ erro/.test(t.textContent)}),await P.innerText('#toast'));
 /* trocar folga */
 await P.evaluate(()=>{const w=week();w.employees.forEach((e,i)=>{e.sundayWork=false;e.offDays=[['segunda'],['segunda'],['quarta']][i]||['sexta']});render()});const s0=await ve(P);
