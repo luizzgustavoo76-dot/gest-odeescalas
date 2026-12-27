@@ -155,7 +155,9 @@ const FOLHA_DIA_CSS = `
 .top h1{margin:0;font-size:20px;color:#173766}.top p{margin:2px 0 0;color:#555}
 h3{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px;color:#173766}h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}h3 small{font-weight:400;color:#666}
 table{width:100%;border-collapse:collapse;page-break-inside:avoid}th{text-align:left;font-size:10px;text-transform:uppercase;color:#173766;font-weight:bold;border-bottom:2px solid #173766;padding:4px 6px}
-td{border-bottom:1px solid #666;padding:6px;vertical-align:top;font-weight:bold}td small{color:#333;font-weight:bold}.vis{width:22%}
+td{border-bottom:1px solid #666;padding:6px;vertical-align:top;font-weight:bold}td small{color:#333;font-weight:bold}
+/* build 340: as tabelas dos turnos ficam com as colunas na mesma linha; a do visto tem onde assinar */
+.dia-t{table-layout:fixed}.dia-t .cn{width:26%}.dia-t .ch{width:10%}.dia-t .ca{width:14%}.dia-t .vis{width:14%}.dia-t td.vis{border-left:1px solid #bbb}
 .outros{margin:12px 0 0}.aviso{padding:10px;background:#f3f4f6}.rod{margin-top:18px;font-size:10px;color:#777}
 `;
 /* build 262: cada folha cabe numa página só — encolhe (zoom) o que passar da altura da folha. Vai junto no HTML impresso. */
@@ -185,7 +187,7 @@ function folhaDiaHtml(key, logo) {
     corpo = grupos
       .map(
         (g) =>
-          `<h3><i style="background:${g.cor || '#173766'}"></i>${esc(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h3><table><thead><tr><th>Nome</th>${posts ? '<th>Posto</th>' : ''}<th>Entra</th><th>Almoço</th><th>Sai</th><th class="vis">Visto</th></tr></thead><tbody>${g.l
+          `<h3><i style="background:${g.cor || '#173766'}"></i>${esc(g.nome)} <small>${g.l.length} pessoa${g.l.length === 1 ? '' : 's'}</small></h3><table class="dia-t"><thead><tr><th${posts ? ' class="cn"' : ''}>Nome</th>${posts ? '<th>Posto</th>' : ''}<th class="ch">Entra</th><th class="ca">Almoço</th><th class="ch">Sai</th><th class="vis">Visto</th></tr></thead><tbody>${g.l
             .map((x) => `<tr><td><b>${esc(x.e.name)}</b></td>${posts ? `<td>${esc(x.posto || '—')}${x.nota ? `<br><small>↺ ${esc(x.nota)}</small>` : ''}</td>` : ''}<td>${hm(x.ini)}</td><td>${x.alm ? hm(x.alm[0]) + '–' + hm(x.alm[1]) : '—'}</td><td>${hm(x.fim)}</td><td class="vis"></td></tr>`)
             .join('')}</tbody></table>`,
       )
