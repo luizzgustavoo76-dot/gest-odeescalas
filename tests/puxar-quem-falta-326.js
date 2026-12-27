@@ -43,7 +43,7 @@ const outros=await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employe
 T('folgas, turno e domingo das outras pessoas não mudam',antes===outros);
 T('um Desfazer só volta tudo',await A.evaluate(()=>{const u=state.undo[state.selectedSector];return !!u&&u.weeks.every(w=>w.employees.length===3)}));
 /* build 327: Ignorar tira da lista deste setor e não muda a escala; dá para voltar */
-await A.evaluate(()=>{const s=sector();const ant=s.ciclos[0].semanas;ant.forEach(w=>{const z=JSON.parse(JSON.stringify(w.employees[0]));z.name='Zeca Outro Setor';w.employees.push(z)})});
+await A.evaluate(()=>{const s=sector();const ant=s.ciclos[0].semanas;ant.forEach(w=>{const z=JSON.parse(JSON.stringify(w.employees[0]));z.name='Zeca Outro Setor';w.employees.push(z)});render()});
 const esc0=await A.evaluate(()=>JSON.stringify(sector().weeks.map(w=>w.employees.map(e=>[e.name,e.offDays,e.shift,e.sundayWork]))));
 await A.click('#puxaQuemFalta');await A.waitForSelector('[aria-label="Puxar quem falta"]');
 T('Zeca aparece antes de ignorar',/Zeca Outro Setor/.test(await A.innerText('[aria-label="Puxar quem falta"]')));
@@ -59,6 +59,8 @@ T('"Voltar a mostrar os ignorados" traz o Zeca de volta',/Zeca Outro Setor/.test
 await A.click('[aria-label="Puxar quem falta"] [data-a="0"]');await A.waitForTimeout(150);
 /* aba Rodízio: continuar do ciclo anterior na Semana 1 */
 await A.click('[data-tab="rotation"]');await A.waitForTimeout(150);
+T('Semana 1 já passou: o rodízio não tem o que mudar e o botão não aparece (build 331)',await A.locator('#continuaRodizio').count()===0);
+await A.clock.setFixedTime(new Date('2026-12-05T10:00:00-03:00'));await A.evaluate(()=>{const w=sector().ciclos[0].semanas[3];Object.assign(w.shifts[0],{start:'07:30',lunchStart:'12:00'});render()});
 T('aba Rodízio tem "Continuar o rodízio do ciclo anterior"',await A.locator('#continuaRodizio').count()===1);
 await A.evaluate(()=>{state.selectedWeek=1;render()});await A.waitForTimeout(100);
 T('só na Semana 1',await A.locator('#continuaRodizio').count()===0&&await A.locator('#puxaQuemFalta').count()===0);

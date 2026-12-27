@@ -1456,7 +1456,7 @@ body.imprimindo-turnos #adminOverlay *{-webkit-print-color-adjust:exact;print-co
 @media(max-width:620px){.cont-tab th,.cont-tab td{padding:6px 4px;font-size:12px}}
 .cont-tab th{position:sticky;top:0;background:#f1f5f9;color:var(--navy);z-index:1}.cont-tab th:first-child,.cont-tab td:first-child{text-align:left}
 .cont-tab td.mudou{background:#e7f5ec;color:#166534;font-weight:700}.cont-tab em{font-style:normal;font-size:11px;background:#fef3c7;color:#92400e;border-radius:6px;padding:1px 5px}
-/* build 330: Fechar ciclo no topo, ao lado das datas; "Alterar a data" na aba Gerar */
+/* build 332: Fechar ciclo no topo, ao lado das datas; "Alterar a data" na aba Gerar */
 .ciclo-fecha{white-space:nowrap}
 .topbar .ciclo-fecha.on{background:#fff;color:#173766;border-color:#fff}
 .ciclo-avancado{margin-top:10px}.ciclo-avancado small{display:block;margin-top:4px;color:var(--muted)}

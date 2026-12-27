@@ -1,4 +1,4 @@
-/* build 330: "Fechar ciclo" trava as 4 semanas de todos os setores sem mudar a escala; reabrir solta só o que o fechamento travou */
+/* build 332: "Fechar ciclo" trava as 4 semanas de todos os setores sem mudar a escala; reabrir solta só o que o fechamento travou */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();
