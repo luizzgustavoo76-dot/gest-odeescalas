@@ -587,7 +587,18 @@ function poeFicha() {
   if (!c.querySelector('.ficha-pe')) {
     const p = document.createElement('div');
     p.className = 'ficha-pe';
-    p.innerHTML = '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span><button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button><button type="button" class="button" data-ficha-fecha>Pronto</button>';
+    /* build 349: travada, a ficha diz o que não muda e como destravar */
+    const sem = week().travada,
+      cad = cadTravado(),
+      trava =
+        sem && cad
+          ? 'Semana e cadastro travados: aqui é só para ver. Para mudar, destrave a semana ao lado das datas e desmarque "Travar cadastro".'
+          : sem
+            ? 'Semana travada: turno, posto e folgas são só para ver. Para mudar, destrave a semana ao lado das datas.'
+            : cad
+              ? 'Cadastro travado: aqui é só para ver. Para mudar, desmarque "Travar cadastro" em Colaboradoras ativas.'
+              : '';
+    p.innerHTML = (trava ? '<p class="ficha-trava">🔒 ' + trava + '</p>' : '') + '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span>' + (trava ? '' : '<button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button>') + '<button type="button" class="button" data-ficha-fecha>Pronto</button>';
     c.appendChild(p);
   }
   /* cada mudança redesenha a ficha: continua no ponto em que estava */

@@ -54,8 +54,8 @@
     return m ? +m[1] : 1e4;
   };
   const SIT = { loja: 'Na loja', alm: 'No almoço', antes: 'Ainda não entrou', saiu: 'Já saiu' };
-  const pessoa = (t) =>
-    `<li class="hj-p">${t.sit ? `<i class="hj-dot ${t.sit}" title="${SIT[t.sit]}" aria-label="${SIT[t.sit]}"></i>` : ''}<b>${esc(t.e.name.split(' ').slice(0, 2).join(' '))}</b>${funcao(t) ? `<small>${esc(funcao(t))}</small>` : ''}</li>`;
+  const pessoa = (t, k) =>
+    `<li class="hj-p"${k ? ` role="button" tabindex="0" data-hj-p="${k}|${t.i}" title="Marcar falta ou atestado, ver quem cobre"` : ''}>${t.sit ? `<i class="hj-dot ${t.sit}" title="${SIT[t.sit]}" aria-label="${SIT[t.sit]}"></i>` : ''}<b>${esc(t.e.name.split(' ').slice(0, 2).join(' '))}</b>${funcao(t) ? `<small>${esc(funcao(t))}</small>` : ''}</li>`;
 
   function bloco(k, pos, agoraMin, soVer) {
     return como(k, () => {
@@ -109,7 +109,7 @@
         <div class="hj-turnos">${grupos
           .map(
             (g) =>
-              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><ul class="hj-ps">${g.ps.map(pessoa).join('')}</ul></div>`,
+              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><ul class="hj-ps">${g.ps.map((t) => pessoa(t, soVer ? '' : k)).join('')}</ul></div>`,
           )
           .join('')}</div>
         ${p.folga.length ? `<p class="hj-l"><b>Folga:</b> ${p.folga.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' '))).join(', ')}</p>` : ''}
@@ -152,6 +152,11 @@
     o.querySelector('#hojeImprimir').onclick = imprime;
     o.addEventListener('click', (e) => {
       if (e.target === o) return fecha();
+      const q = e.target.closest('[data-hj-p]');
+      if (q) {
+        const [k, i] = q.dataset.hjP.split('|');
+        return abreFalta(k, +i, pos, abre);
+      }
       const a = e.target.closest('[data-hj-abre]'),
         d = e.target.closest('[data-hj-dia]');
       if (a || d) {
