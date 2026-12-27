@@ -296,7 +296,7 @@ function renderShifts() {
   document.getElementById('shiftsEditor').innerHTML =
     (ci ? '' : loadInfo()) +
     '<div class="shifts-top">' +
-    `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>(os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min)</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>(entrada + jornada + 2h de almoço)</small></label>${hasPosts() ? `<label class="check-row pp-toggle"><input type="checkbox" data-porposto="1" ${porPosto() ? 'checked' : ''} /> <b>Turnos por posto</b> <small>(cada posto com os seus horários e almoços; os turnos gerais ficam guardados e voltam ao desmarcar)</small></label>` : ''}</div>` +
+    `<div class="auto-flags"><label class="check-row"><input type="checkbox" data-autoflag="autoAlmoco" ${autoAlmoco(week()) ? 'checked' : ''} /> Calcular horário de almoço automático <small>Os almoços dos turnos se encaixam em cascata, sempre com alguém na loja; tolerância de 5 min.</small></label><label class="check-row"><input type="checkbox" data-autoflag="autoSaida" ${autoSaida(week()) ? 'checked' : ''} /> Calcular saída automática <small>Entrada + jornada + 2h de almoço.</small></label>${hasPosts() ? `<label class="check-row pp-toggle"><input type="checkbox" data-porposto="1" ${porPosto() ? 'checked' : ''} /> <b>Turnos por posto</b> <small>Cada posto com os seus horários e almoços; os turnos gerais ficam guardados e voltam ao desmarcar.</small></label>` : ''}</div>` +
     sundayCard() +
     '</div>' +
     (porPosto()
@@ -587,7 +587,18 @@ function poeFicha() {
   if (!c.querySelector('.ficha-pe')) {
     const p = document.createElement('div');
     p.className = 'ficha-pe';
-    p.innerHTML = '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span><button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button><button type="button" class="button" data-ficha-fecha>Pronto</button>';
+    /* build 349: travada, a ficha diz o que não muda e como destravar */
+    const sem = week().travada,
+      cad = cadTravado(),
+      trava =
+        sem && cad
+          ? 'Semana e cadastro travados: aqui é só para ver. Para mudar, destrave a semana ao lado das datas e desmarque "Travar cadastro".'
+          : sem
+            ? 'Semana travada: turno, posto e folgas são só para ver. Para mudar, destrave a semana ao lado das datas.'
+            : cad
+              ? 'Cadastro travado: aqui é só para ver. Para mudar, desmarque "Travar cadastro" em Colaboradoras ativas.'
+              : '';
+    p.innerHTML = (trava ? '<p class="ficha-trava">🔒 ' + trava + '</p>' : '') + '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span>' + (trava ? '' : '<button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button>') + '<button type="button" class="button" data-ficha-fecha>Pronto</button>';
     c.appendChild(p);
   }
   /* cada mudança redesenha a ficha: continua no ponto em que estava */
@@ -1039,9 +1050,50 @@ function poeAjudas() {
   });
 }
 afterRender.push(poeAjudas);
+/* build 348: na Configuração da semana, as explicações ficam atrás do "?" ao lado do nome de cada opção; o que está aberto continua aberto depois de um desenho.
+   Cada linha: chave, onde fica o "?" e quais textos ele mostra. Avisos e valores calculados continuam sempre à vista. */
+const DOBRAS = [
+    ['pdv', '.pdv-setting>label[for=pdvCount]', '.pdv-setting>.helper'],
+    ['carga', '#cargaInfo .load-info>strong', '#cargaInfo .helper'],
+    ['domVarios', '#domVariosPanel .check-row', '#domVariosPanel .helper'],
+    ['autoAlmoco', '.auto-flags .check-row:has([data-autoflag=autoAlmoco])', '.auto-flags .check-row:has([data-autoflag=autoAlmoco])>small'],
+    ['autoSaida', '.auto-flags .check-row:has([data-autoflag=autoSaida])', '.auto-flags .check-row:has([data-autoflag=autoSaida])>small'],
+    ['porPosto', '.auto-flags .pp-toggle', '.auto-flags .pp-toggle>small'],
+    ['modeloRod', '.rodizio-periodo>label', '.rodizio-periodo>.helper'],
+    ['rodPostos', '.post-plan>label', '.post-plan>.helper'],
+    ['gerar', '#genPanel>.gen-col:nth-child(1)>.setting-block>label', '#genPanel>.gen-col:nth-child(1)>.setting-block>.helper'],
+    ['movimento', '#genPanel>.gen-col:nth-child(2)>.setting-block>label', '#genPanel>.gen-col:nth-child(2)>.setting-block>.helper'],
+    ['ciclo', '#genPanel .ciclos-block>label', '#genPanel .ciclos-block>label+.helper,#genPanel>.gen-col:nth-child(3)>.helper'],
+  ],
+  dobraAberta = new Set();
+function dobraAjudas() {
+  DOBRAS.forEach(([chave, onde, quais]) => {
+    const t = document.querySelector(onde),
+      ps = document.querySelectorAll(quais),
+      on = dobraAberta.has(chave);
+    if (!t || !ps.length) return;
+    ps.forEach((p) => {
+      p.classList.add('dobra');
+      p.classList.toggle('dobra-on', on);
+    });
+    let b = t.querySelector('.ajuda-btn');
+    if (!b) {
+      t.insertAdjacentHTML('beforeend', ` <button type="button" class="ajuda-btn" data-dobra="${chave}" title="O que é isto?" aria-label="O que é isto?">?</button>`);
+      b = t.querySelector('.ajuda-btn');
+    }
+    if (b.getAttribute('aria-expanded') !== String(on)) b.setAttribute('aria-expanded', on);
+  });
+}
+afterRender.push(dobraAjudas);
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('.ajuda-btn');
   if (!b) return;
+  if (b.dataset.dobra) {
+    ev.preventDefault();
+    const k = b.dataset.dobra;
+    dobraAberta.has(k) ? dobraAberta.delete(k) : dobraAberta.add(k);
+    return dobraAjudas();
+  }
   const h = b.closest('.section-heading, .hero, .tem-ajuda');
   const on = h.classList.toggle('mostra-ajuda');
   /* aba Regras: pedir a explicação de uma regra recolhida abre a regra junto */

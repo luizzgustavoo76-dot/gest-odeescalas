@@ -142,13 +142,6 @@ afterRender.push(renderResumoRegras);
   document.querySelectorAll('[data-panel]').forEach((p) => typeof MutationObserver === 'function' && new MutationObserver(roda).observe(p, { childList: true, subtree: true }));
   afterRender.push(roda);
 }
-{
-  let agendado = false;
-  const roda = () => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; resumeAjudas(); }); };
-  afterRender.push(roda);
-  window.addEventListener('resize', roda);
-  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('[data-tab]')) roda(); });
-}
 afterRender.push(() => {
   const n = document.querySelector('.dashboard .table-note');
   if (!n) return;

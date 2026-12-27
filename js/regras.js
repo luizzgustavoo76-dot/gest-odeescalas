@@ -381,39 +381,6 @@ function marcaEscopos() {
     }
   });
 }
-const ajudaAberta = new Set();
-function resumeAjudas() {
-  /* só o texto do "Domingo com vários turnos" (aba Turnos); na aba Regras as explicações ficam no "?" */
-  const ps = [...document.querySelectorAll('#domVariosPanel p.helper')].filter((p) => p.offsetParent); /* aba fechada: mede quando abrir */
-  ps.forEach((p) => {
-    const txt = p.textContent.trim();
-    if (txt.length < 130) return;
-    const chave = txt.slice(0, 60);
-    let bt = p.nextElementSibling && p.nextElementSibling.classList.contains('ajuda-mais') ? p.nextElementSibling : null;
-    if (!bt) {
-      bt = document.createElement('button');
-      bt.type = 'button';
-      bt.className = 'ajuda-mais';
-      bt.addEventListener('click', () => {
-        ajudaAberta.has(chave) ? ajudaAberta.delete(chave) : ajudaAberta.add(chave);
-        resumeAjudas();
-      });
-      p.after(bt);
-    }
-    /* mede o texto inteiro */
-    const tinha = p.classList.contains('ajuda-curta');
-    if (tinha) p.classList.remove('ajuda-curta');
-    const lh = parseFloat(getComputedStyle(p).lineHeight) || 16,
-      linhas = Math.round(p.scrollHeight / lh),
-      vale = linhas > 3,
-      aberto = ajudaAberta.has(chave);
-    if (vale && !aberto) p.classList.add('ajuda-curta');
-    const rot = aberto ? 'Mostrar menos ▴' : 'Saiba mais ▾';
-    if (bt.hidden !== !vale) bt.hidden = !vale;
-    if (bt.textContent !== rot) bt.textContent = rot;
-    bt.setAttribute('aria-expanded', aberto ? 'true' : 'false');
-  });
-}
 /* "Recalcular as semanas": refaz as folgas das 4 semanas do setor aberto com o limite de dias seguidos atual (com Desfazer) */
 document.addEventListener('click', (e) => {
   const b = e.target && e.target.closest && e.target.closest('[data-recalc-seg]');
