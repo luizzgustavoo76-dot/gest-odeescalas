@@ -251,7 +251,7 @@
   }
   function mostra(){
     ov.querySelectorAll('.adm-abas button').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
-    const box=ov.querySelector('#admConteudo');aviso('');
+    const box=ov.querySelector('#admConteudo');aviso('');ov.querySelector('#admNiveis').hidden=aba!=='usuarios'; /* build 341 */
     if(aba==='resumo'){box.innerHTML=resumo();ligaResumo()}
     else if(aba==='usuarios'){box.innerHTML=usuarios();ligaUsuarios();desenhaLista()}
     else if(aba==='turnos'){const o=ov;window.turnosLojas.mostra(box,ctx.sb,lista,()=>ov===o&&aba==='turnos')} /* build 312: turnos-lojas.js */
@@ -331,7 +331,7 @@
       <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="turnos">Todos os turnos</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
       <p id="admMsg" class="adm-msg" hidden></p>
       <div id="admConteudo"><p class="adm-vazio">Carregando…</p></div>
-      <p class="adm-ajuda">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
+      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
     document.body.appendChild(ov);
     ov.querySelector('#admFechar').addEventListener('click',fechaPainel);
     ov.querySelector('.adm-abas').addEventListener('click',e=>{const b=e.target.closest('button[data-aba]');if(!b)return;aba=b.dataset.aba;mostra()});

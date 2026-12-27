@@ -1596,3 +1596,7 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
 .fer-box .ask-actions{position:sticky;bottom:-22px;background:#fff;z-index:3;margin:16px -24px 0;padding:12px 24px 14px}
 @media(max-width:620px){.fer-box .ask-actions{bottom:-16px;margin:16px -16px 0;padding:10px 16px 12px;gap:8px}.fer-box .ask-actions .button{flex:1 1 auto;padding:10px 12px;font-size:13px}.fer-box .ask-actions [data-fer-aba]{order:3;flex-basis:100%}}
 .fer-box .ask-actions .fer-msg{flex:1 0 100%;margin:0}.fer-box .ask-actions .fer-msg:empty{display:none}
+
+/* build 341: explicações do balão do feriado atrás do "?" */
+.fer-box .fer-ajuda{background:#f4f7fb;border-left:3px solid #9db8de;border-radius:6px;padding:8px 10px;font-size:13px}.fer-box .fer-ajuda[hidden]{display:none}
+.fer-box .fer-sug .fer-ajuda{flex-basis:100%}

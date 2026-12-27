@@ -351,7 +351,7 @@ async function renderPonto(app){
   let A=null;
   if(S.ptDia){ if(!S._ptCache || S._ptCache.dia!==S.ptDia) S._ptCache={dia:S.ptDia, A:carregarPonto(S.ptDia)};
     A=S._ptCache.A; }
-  const topo=ptAbas()+`<div class="row" style="align-items:flex-end;margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h1>🕒 Conferência de ponto</h1><p class="sub" style="margin:0">Abra o arquivo AFD do relógio: o app confere todo mundo e diz quem sai a que horas, quem passou, almoço, extras e regras da CLT.</p></div><div class="sp"></div><button class="btn p" id="ptAbrir">📥 Abrir arquivo do ponto (AFD)</button>${A&&A.semPar.length?`<button class="btn" id="ptNomes" title="Liga o nome da escala ao nome do relógio">🔗 Ligar nomes da escala (${A.semPar.length})</button>`:''}</div>`;
+  const topo=ptAbas()+`<div class="row" style="align-items:flex-end;margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h1>🕒 Conferência de ponto</h1>${A?'':`<p class="sub" style="margin:0">Abra o arquivo AFD do relógio: o app confere todo mundo e diz quem sai a que horas, quem passou, almoço, extras e regras da CLT.</p>`}</div><div class="sp"></div><button class="btn p" id="ptAbrir">📥 Abrir arquivo do ponto (AFD)</button>${A&&A.semPar.length?`<button class="btn" id="ptNomes" title="Liga o nome da escala ao nome do relógio">🔗 Ligar nomes da escala (${A.semPar.length})</button>`:''}</div>`;
   if(!A){
     app.innerHTML=topo+`<div class="card empty"><h2>Nenhum arquivo aberto ainda</h2><p>No Gerenciador Inner Rep, gere o <b>AFD</b> (arquivo <code>AFD…txt</code>, fica em Downloads) e abra aqui.<br>As batidas ficam guardadas na sua conta e cada arquivo novo completa os dias.</p></div>`;
     ligarPonto(); return;
@@ -419,14 +419,27 @@ async function renderPonto(app){
       const saldo = p.saldo!=null? p.saldo : null;
       const tags=`${p.apr?' <span class="pp-promo">aprendiz 4h</span>':''}${p.man?' <span class="pp-promo">corrigido</span>':''}${p.just?` <span class="pp-promo">${JT[p.just.tipo]||p.just.tipo}</span>`:''}`;
       const extra = p.v.length>4? `<div class="small muted">batidas: ${p.v.map(ptHm).join(' · ')}</div>` : '';
-      return `<tr data-ptnome="${esc(p.n)}"><td><b>${esc(p.n)}</b>${tags}${extra}</td><td class="n" data-v="${e??''}">${hm(e)}</td><td class="n" data-v="${sa??''}">${hm(sa)}</td><td class="n" data-v="${va??''}">${hm(va)}</td><td class="n" data-v="${sf??p.prev??''}">${saida}</td>
-        <td class="n" data-v="${p.alm||''}">${p.alm?`<span style="color:${p.alm>PT.almMax||p.alm<PT.almMin?'var(--bad)':'inherit'}">${ptH(p.alm)}</span>`:''}</td><td class="n" data-v="${trab||''}">${trab?ptH(trab):''}</td>
-        <td class="n" data-v="${saldo??''}">${saldo==null?'':`<b style="color:${saldo<-PT.tol?'var(--bad)':saldo>PT.tol?'var(--warn,#b7791f)':'inherit'}">${sal(saldo)}</b>`}</td><td>${situ(p)}</td><td>${btCor(p.pis).replace('margin-top:4px','margin:0')}</td></tr>`; };
-    return `<div class="fc-wrap" style="margin-top:8px;max-height:640px;overflow:auto"><table class="fc-t ord pt-tab"><thead><tr><th>Funcionário</th><th class="n" data-num>Entrada</th><th class="n" data-num>Saída almoço</th><th class="n" data-num>Volta almoço</th><th class="n" data-num>Saída</th><th class="n" data-num>Almoço</th><th class="n" data-num>Trabalhou</th><th class="n" data-num>Saldo</th><th>Situação</th><th></th></tr></thead><tbody>${arr.map(linha).join('')||`<tr><td colspan="10" class="small muted">${fTab.tipo?'ninguém com esse problema neste dia ✔':'ninguém bateu ponto neste dia'}</td></tr>`}</tbody></table></div>`; };
+      return `<tr data-ptnome="${esc(p.n)}"><td><b>${esc(p.n)}</b>${tags}${extra}</td><td class="n" data-l="Entrada" data-v="${e??''}">${hm(e)}</td><td class="n" data-l="Saída almoço" data-v="${sa??''}">${hm(sa)}</td><td class="n" data-l="Volta almoço" data-v="${va??''}">${hm(va)}</td><td class="n" data-l="Saída" data-v="${sf??p.prev??''}">${saida}</td>
+        <td class="n" data-l="Almoço" data-v="${p.alm||''}">${p.alm?`<span style="color:${p.alm>PT.almMax||p.alm<PT.almMin?'var(--bad)':'inherit'}">${ptH(p.alm)}</span>`:''}</td><td class="n" data-l="Trabalhou" data-v="${trab||''}">${trab?ptH(trab):''}</td>
+        <td class="n" data-l="Saldo" data-v="${saldo??''}">${saldo==null?'':`<b style="color:${saldo<-PT.tol?'var(--bad)':saldo>PT.tol?'var(--warn,#b7791f)':'inherit'}">${sal(saldo)}</b>`}</td><td>${situ(p)}</td><td>${btCor(p.pis).replace('margin-top:4px','margin:0')}</td></tr>`; };
+    return `<div class="fc-wrap" style="margin-top:8px;max-height:640px;overflow:auto"><table class="fc-t ord pt-tab pt-dia"><thead><tr><th>Funcionário</th><th class="n" data-num>Entrada</th><th class="n" data-num>Saída almoço</th><th class="n" data-num>Volta almoço</th><th class="n" data-num>Saída</th><th class="n" data-num>Almoço</th><th class="n" data-num>Trabalhou</th><th class="n" data-num>Saldo</th><th>Situação</th><th></th></tr></thead><tbody>${arr.map(linha).join('')||`<tr><td colspan="10" class="small muted">${fTab.tipo?'ninguém com esse problema neste dia ✔':'ninguém bateu ponto neste dia'}</td></tr>`}</tbody></table></div>`; };
   const mais=(arr,n,fn,id)=>`<div class="pp-l" id="${id}">${arr.slice(0,n).map(fn).join('')}</div>${arr.length>n?`<button class="btn" data-ptmais="${id}" style="margin-top:8px">Ver todos (${arr.length})</button>`:''}`;
   /* build 329: quem foi marcado como "saiu da empresa", com o botão para voltar a acompanhar */
   const saiuL=Object.entries(A.saiu||{}).sort((x,y)=>x[0].localeCompare(y[0]));
   const avisoSaiu = saiuL.length? `<div class="note" id="ptSaiu" style="margin-bottom:10px">🚪 <b>Saíram da empresa</b> (sem alertas): ${saiuL.map(([p,d])=>`${esc(ptNome(A.nomes[p]||p.slice(p.indexOf('|')+1)))} desde ${fD(d)} <button class="btn" data-ptvolta="${esc(p)}">voltar a acompanhar</button>`).join(' · ')}</div>` : '';
+  /* build 341: cada quadro abre e fecha no título (no celular começam fechados); os que não têm nada viram uma linha só */
+  const cel=matchMedia('(max-width:760px)').matches, dobras=S.ptDob=S.ptDob||{};
+  const quadro=(k,tit,n,sub,corpo)=>({n,tit,html:`<details class="card pt-dob" data-ptdob="${k}" ${(dobras[k]??!cel)?'open':''}><summary><h2>${tit}</h2>${n?`<span class="pp-promo">${n}</span>`:''}</summary>${sub?`<p class="small muted">${sub}</p>`:''}${corpo}</details>`});
+  const quadros=[
+    quadro('almoco','🍽 Almoço',almoco.length+semInt.length,'Permitido entre 1h50 e 2h. "Tolerância" = só 1 ou 2 minutos.',`${almoco.length?lista(almoco):''}${semInt.length?lista(semInt):''}`),
+    quadro('extras','⏱ Horas extras de hoje',R.extras.length,`De quem já saiu · total ${ptH(totEx)} (${ptH(totExTol)} tirando a tolerância). Aprendizes não entram.`,`<div class="pp-l">${R.extras.sort((a,b)=>b.ex-a.ex).map(x=>`<div class="pp-i"><div class="pp-p"><b>${esc(x.n)}</b></div><div class="pp-n"><b style="color:${x.ex>PT.tol?'var(--bad)':'var(--ink)'}">+${ptH(x.ex)}</b></div></div>`).join('')}</div>`),
+    quadro('perdas','📉 Perdas de horas',perdas.length,`Teve atestado, dispensa ou precisa lançar batida?${R.dom?' Domingo tem jornada menor: saldo negativo não conta como falta.':''}`,lista(perdas)),
+    quadro('clt','⚖️ CLT e escala',clt.length,`Descanso mínimo de 11h entre um dia e outro, e folga dentro de 7 dias.${ptEh5x2(R.dia)?' Na 5x2: no máximo 5 dias seguidos e 2 folgas por semana (seg a dom).':''}`,lista(clt)),
+    quadro('noite','🌙 Turno da noite',noite.length,`Quem sai perto do fechamento (${ptHm(R.FECH)}).`,`<div class="pp-l">${noite.map(itN).join('')}</div>`),
+    quadro('falta',`❔ Não bateram ponto ${hoje?'hoje':'neste dia'}`,R.faltou.length,R.temEsc?'Pela escala da semana: <b>falta</b> = era dia de trabalho e não bateu.':'Trabalharam nos últimos 7 dias. Folga ou falta? <b>Ligue os nomes da escala</b> para o app separar folga de falta.',mais(R.faltou,10,itF,'ptFl')||'') ];
+  const comGente=quadros.filter(q=>q.n), semNada=quadros.filter(q=>!q.n);
+  const deFolga=R.folgaEsc.length?`<details class="pt-folga"><summary class="small muted">De folga pela escala: ${R.folgaEsc.length}</summary><div class="small" style="margin-top:4px">${R.folgaEsc.map(f=>`${esc(f.n)} <span class="muted">(${esc(ESC_ST[f.st]||f.st)})</span>`).join(' · ')}</div></details>`:'';
+  const cartoes=`${comGente.length?`<div class="grid pt-quadros">${comGente.map(q=>q.html).join('')}</div>`:''}${semNada.length||deFolga?`<div class="card pt-nada">${semNada.length?`<p class="small muted">✔ Sem ninguém em: ${semNada.map(q=>`<b>${q.tit}</b>`).join(' · ')}</p>`:''}${deFolga}</div>`:''}`;
   app.innerHTML = topo + seletor + (hoje? cartaoEstouro(A, S.ptDia) : '') + buscaHtml + aviso + avisoNomes + avisoSaiu + `
     <div class="small muted" style="margin:-2px 0 10px">${esc(A.empresa||'')} · arquivo gerado ${geradoTxt} · última batida do dia ${R.ultima>=0?ptHm(R.ultima):'—'}${hoje?` · conferindo às ${ptHm(Math.min(NOW,1439))}`:''} · jornada ${ptH(ptJornada(R.dia))}${ptEh5x2(R.dia)?' (5x2)':''} · fechamento ${ptHm(R.FECH)}${R.dom?' (domingo)':''}</div>
     <div class="grid kpis">
@@ -436,19 +449,8 @@ async function renderPonto(app){
       <div class="kpi"><div class="l">Perdas de horas</div><div class="v" style="color:${perdas.length?'var(--bad)':'var(--good)'}">${perdas.length}</div><div class="d">atraso, saída antes da hora ou batida faltando</div></div>
     </div>
     <div class="card" style="margin-top:12px"><h2>🚨 Alertas agora</h2>${agoraAl.length?ptBarra('al',ptConta(agoraAl.map(a=>[ptTipoDe(a)])),agoraAl.length):''}<div id="ptAlertas">${lista(alVer,agoraAl.length?'ninguém com esse problema agora ✔':'nenhum alerta neste momento ✔')}</div></div>
-    <div class="card" style="margin-top:12px"><h2>🕒 Parecer: quem sai a que horas</h2><p class="small muted" style="margin-top:-4px">Pela jornada de ${ptH(ptJornada(R.dia))}${ptEh5x2(R.dia)?' da escala 5x2':''} (aprendiz 4h), com as batidas do dia. ${fTab.ord==='saida'?'Quem está trabalhando aparece primeiro, na ordem em que deve sair.':'Na ordem do pior problema de cada pessoa.'} Clique no título de uma coluna para ordenar (nome, entrada, almoço, saída…).</p>${ordem.length?ptBarra('tab',contaTab,ordem.length,'saida'):''}${tabelaParecer(tabVer)}</div>
-    <div class="grid two pp-2" style="gap:12px;margin-top:12px">
-      <div class="card"><h2>🍽 Almoço</h2><p class="small muted" style="margin-top:-4px">Permitido entre 1h50 e 2h. "Tolerância" = só 1 ou 2 minutos.</p>${lista(almoco)}${semInt.length?lista(semInt):''}</div>
-      <div class="card"><h2>⏱ Horas extras de hoje</h2><p class="small muted" style="margin-top:-4px">De quem já saiu · total ${ptH(totEx)} (${ptH(totExTol)} tirando a tolerância). Aprendizes não entram.</p><div class="pp-l">${R.extras.sort((a,b)=>b.ex-a.ex).map(x=>`<div class="pp-i"><div class="pp-p"><b>${esc(x.n)}</b></div><div class="pp-n"><b style="color:${x.ex>PT.tol?'var(--bad)':'var(--ink)'}">+${ptH(x.ex)}</b></div></div>`).join('')||'<div class="small muted" style="padding:6px 0">ninguém fez extra ainda</div>'}</div></div>
-    </div>
-    <div class="grid two pp-2" style="gap:12px;margin-top:12px">
-      <div class="card"><h2>📉 Perdas de horas</h2><p class="small muted" style="margin-top:-4px">Teve atestado, dispensa ou precisa lançar batida?${R.dom?' Domingo tem jornada menor: saldo negativo não conta como falta.':''}</p>${lista(perdas)}</div>
-      <div class="card"><h2>⚖️ CLT e escala</h2><p class="small muted" style="margin-top:-4px">Descanso mínimo de 11h entre um dia e outro, e folga dentro de 7 dias.${ptEh5x2(R.dia)?' Na 5x2: no máximo 5 dias seguidos e 2 folgas por semana (seg a dom).':''}</p>${lista(clt)}</div>
-    </div>
-    <div class="grid two pp-2" style="gap:12px;margin-top:12px">
-      <div class="card"><h2>🌙 Turno da noite</h2><p class="small muted" style="margin-top:-4px">Quem sai perto do fechamento (${ptHm(R.FECH)}).</p><div class="pp-l">${noite.map(itN).join('')||'<div class="small muted" style="padding:6px 0">ninguém no fechamento</div>'}</div></div>
-      <div class="card"><h2>❔ Não bateram ponto ${hoje?'hoje':'neste dia'}</h2><p class="small muted" style="margin-top:-4px">${R.temEsc?'Pela escala da semana: <b>falta</b> = era dia de trabalho e não bateu.':'Trabalharam nos últimos 7 dias. Folga ou falta? <b>Ligue os nomes da escala</b> para o app separar folga de falta.'}</p>${mais(R.faltou,10,itF,'ptFl')||''}${R.faltou.length?'':'<div class="small muted" style="padding:6px 0">todo mundo bateu ✔</div>'}${R.folgaEsc.length?`<details style="margin-top:8px"><summary class="small muted">De folga pela escala: ${R.folgaEsc.length}</summary><div class="small" style="margin-top:4px">${R.folgaEsc.map(f=>`${esc(f.n)} <span class="muted">(${esc(ESC_ST[f.st]||f.st)})</span>`).join(' · ')}</div></details>`:''}</div>
-    </div>
+    <div class="card" style="margin-top:12px"><h2>🕒 Parecer: quem sai a que horas</h2><p class="small muted" style="margin-top:-4px">Pela jornada de ${ptH(ptJornada(R.dia))}${ptEh5x2(R.dia)?' da escala 5x2':''} (aprendiz 4h), com as batidas do dia. ${fTab.ord==='saida'?'Quem está trabalhando aparece primeiro, na ordem em que deve sair.':'Na ordem do pior problema de cada pessoa.'}<span class="so-pc"> Clique no título de uma coluna para ordenar (nome, entrada, almoço, saída…).</span></p>${ordem.length?ptBarra('tab',contaTab,ordem.length,'saida'):''}${tabelaParecer(tabVer)}</div>
+    ${cartoes}
     <div class="card" style="margin-top:12px" id="ptRep">${cartaoRepete(S._ptRep?.k===chaveRepete()?S._ptRep.r:null)}</div>
     <p class="small muted" style="margin-top:12px">Último arquivo: ${esc(A.arquivo||'')} · as batidas ficam guardadas na sua conta. ✏️ corrige batida que faltou ou está errada e justifica o dia.</p>`;
   ligarPonto();
@@ -457,6 +459,7 @@ async function renderPonto(app){
   $('#ptAgora')?.addEventListener('change',e=>{ const [h,m]=(e.target.value||'').split(':').map(Number); if(isFinite(h)&&isFinite(m)){ S.ptAgora=h*60+m; renderPonto(app); } });
   if(S._ptRep?.k!==chaveRepete()) setTimeout(()=>{ const el=$('#ptRep'), k=chaveRepete(); if(!el || S.ptModo==='mes') return; if(S._ptRep?.k!==k) S._ptRep={k, r:quemRepete(k)}; el.innerHTML=cartaoRepete(S._ptRep.r); aplicaBusca(); },60);
   ligarEstouro(app, A, S.ptDia);
+  app.querySelectorAll('details[data-ptdob]').forEach(d=>d.querySelector('summary').addEventListener('click',()=>{ dobras[d.dataset.ptdob]=!d.open; }));
   const ligaF=(at,campo)=>app.querySelectorAll(`[data-${at}]`).forEach(b=>b.onclick=()=>{ const [onde,v]=b.dataset[at].split(':'); ptFiltro(onde)[campo]=v; renderPonto(app);
     app.querySelector(`[data-${at}="${onde}:${v}"]`)?.focus({preventScroll:true}); });
   ligaF('ptord','ord'); ligaF('pttipo','tipo');
@@ -465,6 +468,7 @@ async function renderPonto(app){
   const normB=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const aplicaBusca=()=>{ const t=normB(S.ptBusca).trim(); let n=0;
     if(t) app.querySelectorAll('[data-ptmais]').forEach(b=>b.click());
+    app.querySelectorAll('details[data-ptdob]').forEach(d=>{ d.open = t ? true : (dobras[d.dataset.ptdob]??!cel); });
     app.querySelectorAll('tr[data-ptnome]').forEach(tr=>{ const ok=!t || t.split(/\s+/).every(p=>normB(tr.dataset.ptnome).includes(p)); tr.style.display=ok?'':'none'; if(ok&&t) n++; });
     app.querySelectorAll('.pp-l .pp-i').forEach(el=>{ const nome=normB(el.querySelector('.pp-p b')?.textContent); const ok=!t || t.split(/\s+/).every(p=>nome.includes(p)); el.style.display=ok?'':'none'; if(ok&&t) n++; });
     const lab=$('#ptBuscaN'); if(lab) lab.textContent = t ? (n? `${n} resultado(s)` : 'ninguém com esse nome neste dia') : ''; };
