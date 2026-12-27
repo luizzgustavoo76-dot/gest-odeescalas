@@ -248,7 +248,7 @@ function askEscolha(msg, opcoes, testeOk) {
 /* build 337: hora e data digitadas. O navegador avisa "mudou" a cada tecla (digitar 08:15 virava 00:00 no primeiro 0,
    a tela era refeita e o campo perdia o foco). Aqui a mudança só segue quando a pessoa sai do campo ou aperta Enter;
    sem teclado (relógio do navegador, celular), segue depois de uma pausa curta. */
-(function () {
+function seguraDataHora(raiz, doc) {
   const DATA_HORA = 'input[type="time"],input[type="date"]';
   let campo = null,
     teclado = false,
@@ -259,11 +259,11 @@ function askEscolha(msg, opcoes, testeOk) {
     clearTimeout(relogio);
     if (t && t.isConnected) t.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const soltaSeSaiu = () => campo && document.activeElement !== campo && solta();
+  const soltaSeSaiu = () => campo && doc.activeElement !== campo && solta();
   const ehCampo = (t) => t && t.matches && t.matches(DATA_HORA);
-  window.addEventListener('focusin', (e) => e.target !== campo && (teclado = false), true);
-  window.addEventListener('pointerdown', () => (teclado = false), true);
-  window.addEventListener(
+  raiz.addEventListener('focusin', (e) => e.target !== campo && (teclado = false), true);
+  raiz.addEventListener('pointerdown', () => (teclado = false), true);
+  raiz.addEventListener(
     'keydown',
     (e) => {
       if (!ehCampo(e.target)) return;
@@ -273,7 +273,7 @@ function askEscolha(msg, opcoes, testeOk) {
     },
     true,
   );
-  window.addEventListener(
+  raiz.addEventListener(
     'change',
     (e) => {
       if (!e.isTrusted || !ehCampo(e.target)) return;
@@ -286,9 +286,10 @@ function askEscolha(msg, opcoes, testeOk) {
     true,
   );
   /* passar da hora para o minuto também conta como "saiu" para o navegador: confere se o foco foi mesmo embora */
-  window.addEventListener('focusout', (e) => e.target === campo && setTimeout(soltaSeSaiu, 0), true);
+  raiz.addEventListener('focusout', (e) => e.target === campo && setTimeout(soltaSeSaiu, 0), true);
   window.addEventListener('pagehide', solta);
-})();
+}
+seguraDataHora(window, document);
 function confirmaAntes(msg, fn) {
   if (window.TESTE_AUTO_OK) return Promise.resolve(fn()); /* só nos testes automáticos */
   return askConfirm(msg + '\n\nSemana travada não muda. Dá para voltar com Desfazer.').then((ok) => (ok ? fn() : toast('Nada foi alterado.', true)));

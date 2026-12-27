@@ -61,5 +61,13 @@ for(const [n,t,f] of casos){
 }
 await aba('rules');
 T('depois de cancelar, o campo mostra o horário que vale',await (async()=>{const v=await A.inputValue('#weekClose');await muda('weekClose','21:30');await A.waitForTimeout(150);await resp(0);return (await A.inputValue('#weekClose'))===v})());
+/* conferência de ponto: a tela fica num bloco à parte e tem a mesma proteção */
+await A.evaluate(()=>{const d=new Date(Date.now()-3*36e5).toISOString().slice(0,10),n=roster()[0].name;sector().ponto={[d]:{[n]:[420,660]}};sector().pontoInfo={lido:new Date().toISOString(),arquivo:'x.txt',empresa:'LOJA'};pontoPainel.abre()});await A.waitForTimeout(400);
+const ag=A.locator('#ptAgora');
+if(await ag.count()){await ag.focus();for(const c of '0815'){await A.keyboard.press(c);await A.waitForTimeout(60)}
+ T('ponto: enquanto digita, "Conferir como se fossem" espera',await A.evaluate(()=>pontoPainel.estado.ptAgora==null&&document.getElementById('pontoPagina').shadowRoot.activeElement?.id==='ptAgora'));
+ await A.keyboard.press('Enter');await A.waitForTimeout(200);
+ T('ponto: Enter aplica 08:15 (ou 20:15, se o campo estiver em 12h)',[495,1215].includes(await A.evaluate(()=>pontoPainel.estado.ptAgora)))}
+else T('ponto: campo de hora apareceu',false);
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

@@ -847,6 +847,7 @@ function abre(dia){
     if(!document.getElementById('pontoFonte')){ const l=document.createElement('link'); l.id='pontoFonte'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap'; document.head.appendChild(l); }
     casa=document.createElement('div'); casa.id='pontoPagina'; casa.setAttribute('role','dialog'); casa.setAttribute('aria-label','Conferência de ponto');
     const r=casa.attachShadow({mode:'open'});
+    seguraDataHora(r, r); /* build 337: hora digitada vale ao sair do campo */
     r.innerHTML=`<style>${window.PONTO_CSS}</style><div class="janela"><header><div class="hwrap"><div class="brand"><img class="logo" src="logo.png" alt=""><b>${esc(nomeLoja())}</b></div><button class="volta" id="ptVolta">✕ Fechar</button></div></header><main id="app"></main></div><div id="modalRoot"></div>`;
     /* clicar fora da janela fecha (só se o clique também começou fora: selecionar um texto e soltar fora não conta) */
     let fora=false; casa.addEventListener('mousedown', e=>{ fora=e.composedPath()[0]===casa; }); casa.addEventListener('click', e=>{ if(fora && e.composedPath()[0]===casa) fecha(); });
