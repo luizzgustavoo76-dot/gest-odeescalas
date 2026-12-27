@@ -477,7 +477,7 @@ function retornoDaSemana(w, e, wi) {
   for (const x of aus) {
     if (x.tipo === 'saiu' || x.tipo === 'entra') continue; /* build 319: entrar/sair da escala não é férias */
     const v = new Date(new Date(x.ate + 'T12:00:00').getTime() + 864e5);
-    if (ymd(v) >= de && ymd(v) <= ate) return { chave: e.name + '|' + x.ate, ate: x.ate, tipo: x.tipo || 'férias', dia: v, umDia: x.de === x.ate };
+    if (ymd(v) >= de && ymd(v) <= ate) return { chave: e.name + '|' + x.ate, ate: x.ate, tipo: x.tipo || 'férias', dia: v, umDia: x.de === x.ate, mesmaSemana: x.de >= de };
   }
   return null;
 }
@@ -485,7 +485,7 @@ function retornoDaSemana(w, e, wi) {
 const turnoDaVolta = (w, e, wi) => {
   const r = retornoDaSemana(w, e, wi),
     t = r && sector().retornoTurno && sector().retornoTurno[r.chave];
-  return typeof t === 'number' && t < w.shifts.length ? t : 1;
+  return typeof t === 'number' && t < w.shifts.length ? t : r && r.mesmaSemana ? e.shift : 1; /* build 347: faltou e voltou na mesma semana: fica no turno dela */
 };
 /* pré-ajuste: quem volta de férias/atestado entra no turno escolhido (ou no 2º) nessa semana, trocando de lugar com alguém desse turno */
 function voltaNoTurno(w, wi, lista, get, set) {
@@ -519,7 +519,7 @@ function retornosPendentes() {
   sec.weeks.forEach((w, wi) =>
     !w.travada && !w.realizada && w.employees.forEach((e, i) => {
       const r = retornoDaSemana(w, e, wi);
-      if (r && (r.umDia || saiuDeVez(i))) return;
+      if (r && (r.umDia || r.mesmaSemana || saiuDeVez(i))) return;
       if (!r || (sec.retornoTurno && sec.retornoTurno[r.chave] !== undefined) || retornoPerguntado.has(state.selectedSector + '/' + r.chave)) return;
       out.push({ ...r, e, wi, i: w.employees.indexOf(e) });
     }),

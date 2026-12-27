@@ -1684,3 +1684,12 @@ body.com-ficha .operators.collapsed #operatorsList{display:block!important;heigh
   .vg-escala td{display:block;padding:1px 0!important;border:0!important;white-space:normal!important}
   .vg-escala td.vg-nome,.vg-escala td:last-child{flex:1 0 100%}.vg-escala td.vg-nome{font-weight:700;color:var(--navy)}.vg-escala td:last-child::before{content:'Folgas ';color:var(--muted)}
 }
+
+/* build 347: falta e atestado pela tela Hoje */
+.hj-p[data-hj-p]{cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px}.hj-p[data-hj-p]:hover,.hj-p[data-hj-p]:focus-visible{background:#eef3fb}
+.falta-box{width:min(480px,94vw);max-width:none!important;max-height:88vh;overflow:auto}.falta-topo{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.falta-topo h3{margin:0;color:var(--navy)}.falta-topo p{margin:2px 0 0!important;font-size:13px;color:var(--muted)}
+.falta-bts{display:flex;gap:8px;margin:14px 0}.falta-bts .button{flex:1}.falta-rot{margin:0 0 6px!important;font-size:13px;font-weight:700}
+.falta-dias{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.falta-dias .chip{min-height:44px;border-radius:10px;justify-content:center;text-align:center}.falta-dias small{display:block;color:var(--muted);font-weight:400;font-size:11.5px}
+.falta-box h4{margin:18px 0 6px;color:var(--navy)}.falta-cobre{list-style:none;margin:0;padding:0}.falta-cobre li{padding:7px 0 7px 18px;border-bottom:1px solid var(--line);position:relative}.falta-cobre li::before{content:'';position:absolute;left:2px;top:14px;width:9px;height:9px;border-radius:50%;background:#16a34a}.falta-cobre li.nao::before{background:#cbd5e1}.falta-cobre li.nao b{color:var(--muted);font-weight:600}.falta-cobre small{display:block;color:var(--muted);font-size:12.5px}.falta-cobre li.sim small{color:#14673f}
+.falta-nota{font-size:12.5px!important;color:var(--muted);margin:8px 0 0!important}
+@media(max-width:760px){.hj-p[data-hj-p]{padding:6px 4px}}
