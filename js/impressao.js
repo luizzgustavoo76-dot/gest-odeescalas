@@ -231,14 +231,16 @@ function folhaFolgasHtml(logo) {
     esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   /* setor com um posto só: repetir o posto em cada nome não diz nada */
   const comPosto = hasPosts() && new Set(sector().weeks[wi].employees.map((e) => e.station)).size > 1;
+  /* build 355: a coluna de férias/atestado só entra quando tem alguém */
+  const comAus = DAYS.some((d) => (pessoasDoDia(wi, d[0]).aus || []).length);
   const linhas = DAYS.map((d) => {
     const p = pessoasDoDia(wi, d[0]),
       dt = date(d[0], wi),
       nomes = (l) => l.map((x) => esc(x.e.name) + (x.fixa ? ' 🔒' : '') + (comPosto && POST_NAMES[x.e.station] ? ' <small>(' + esc(POST_NAMES[x.e.station]) + ')</small>' : '')).join(', ') || '—';
-    if (p.fechado) return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">—</td><td colspan="2">Loja fechada: ${esc(p.fechado)}</td></tr>`;
-    return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">${p.ferAberto ? '—' : p.trab.length}</td><td>${p.ferAberto ? 'Feriado: veja a escala do feriado' : nomes(p.folga)}</td><td>${nomes(p.aus)}</td></tr>`;
+    if (p.fechado) return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">—</td><td${comAus ? ' colspan="2"' : ''}>Loja fechada: ${esc(p.fechado)}</td></tr>`;
+    return `<tr><td>${d[1].replace('.', '')} ${short(dt).slice(0, 5)}</td><td class="xf-n">${p.ferAberto ? '—' : p.trab.length}</td><td>${p.ferAberto ? 'Feriado: veja a escala do feriado' : nomes(p.folga)}</td>${comAus ? `<td>${nomes(p.aus)}</td>` : ''}</tr>`;
   }).join('');
-  return `${xfTopo(logo, 'Folgas da semana', esc(SECTORS[state.selectedSector] || '') + ' · ' + short(date('domingo', wi)) + ' a ' + short(date('sábado', wi)))}<table class="xf-folgas"><thead><tr><th>Dia</th><th class="xf-n">Trabalham</th><th>De folga</th><th>Férias / atestado</th></tr></thead><tbody>${linhas}</tbody></table><p class="rod">🔒 = folga fixa · Impresso em ${new Date().toLocaleString('pt-BR')}</p>`;
+  return `${xfTopo(logo, 'Folgas da semana', esc(SECTORS[state.selectedSector] || '') + ' · ' + short(date('domingo', wi)) + ' a ' + short(date('sábado', wi)))}<table class="xf-folgas"><thead><tr><th>Dia</th><th class="xf-n">Trabalham</th><th>De folga</th>${comAus ? '<th>Férias / atestado</th>' : ''}</tr></thead><tbody>${linhas}</tbody></table><p class="rod">🔒 = folga fixa · Impresso em ${new Date().toLocaleString('pt-BR')}</p>`;
 }
 function folhaCoberturaHtml(logo) {
   const wi = state.selectedWeek;
@@ -262,8 +264,8 @@ async function imprimeFolhas(op) {
   let extra = '';
   /* build 262: cada folha numa página só (dia: A4 em pé; folgas e cobertura: A4 deitado) */
   if (op.dias) extra += DAYS.map((d) => `<section class="xf pg-dia fit" data-w="186" data-h="273">${folhaDiaHtml(d[0], logo)}</section>`).join('');
-  if (op.folgas) extra += `<section class="xf fit" data-w="281" data-h="194">${folhaFolgasHtml(logo)}</section>`;
-  if (op.cob) extra += `<section class="xf fit" data-w="281" data-h="194">${folhaCoberturaHtml(logo)}</section>`;
+  if (op.folgas) extra += `<section class="xf fit" data-w="281" data-h="194" data-max="1.8">${folhaFolgasHtml(logo)}</section>`;
+  if (op.cob) extra += `<section class="xf fit" data-w="281" data-h="194" data-max="1.8">${folhaCoberturaHtml(logo)}</section>`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escape(titulo)}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0}${XF_CSS()}</style></head><body>${extra}${ENCAIXA_JS}</body></html>`;
   window.__ultimaImpressao = html;
   const f = document.createElement('iframe');
