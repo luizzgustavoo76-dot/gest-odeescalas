@@ -25,6 +25,6 @@ await A.evaluate(()=>{const c=document.querySelector('[data-max-seg="6"]');c.che
 T('desmarcar as duas volta para o padrão (5)',await A.evaluate(()=>maxSeguidos()===5&&document.querySelector('[data-max-seg="5"]').checked));
 /* build 297: semanas vindas do 6x1 viram 5x2 e o quadro continua */
 await A.evaluate(()=>{sector().weeks.forEach(w=>w.model='6x1');normalize();render()});await A.waitForTimeout(200);
-T('semanas vindas do 6x1 viram 5x2: limite 5 e o quadro continua',await A.evaluate(()=>maxSeguidos()===5&&sector().weeks.every(w=>w.model==='5x2')&&/Dias seguidos de trabalho/.test(document.getElementById('seguidosPanel').innerHTML)));
+T('semanas vindas do 6x1 viram 5x2: limite 5 e o quadro continua',await A.evaluate(()=>maxSeguidos()===5&&sector().weeks.every(w=>w.model==='5x2')&&/Dias seguidos de trabalho/.test(document.querySelector('.regra[data-regra=seguidos]').textContent)));
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

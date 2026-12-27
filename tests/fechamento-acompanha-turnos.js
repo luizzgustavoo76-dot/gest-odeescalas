@@ -11,7 +11,7 @@ await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';s
  sector().weeks[3].travada={em:'x',foto:fotoSemana(sector().weeks[3])};render();state.sectors['padaria'].weeks.forEach(w=>w.shifts.forEach(s=>{delete s.end;delete s.lunchEnd}));window.__t=[];const o=window.toast;window.toast=(m,...a)=>{__t.push(m);return o(m,...a)}});
 const turnos=(sk,wi)=>A.evaluate(([sk,wi])=>state.sectors[sk].weeks[wi].shifts.map(s=>s.start+'-'+s.lunchStart+'/'+s.lunchEnd+'-'+s.end).join(' | '),[sk,wi]);
 const antes0=await turnos('frente-caixa',0),antes3=await turnos('frente-caixa',3);
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 await A.fill('#weekClose','20:10');await A.dispatchEvent('#weekClose','change');await A.waitForTimeout(500);
 const d0=await turnos('frente-caixa',0),p0=await turnos('padaria',1);
 T('fechamento 20:10: turnos que fechavam a loja passam a sair 20:10',/09:46-[0-9:]+\/[0-9:]+-20:10/.test(d0)&&!/19:30/.test(d0),antes0+' → '+d0);

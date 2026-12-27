@@ -124,6 +124,7 @@ afterRender.push(() => {
 });
 afterRender.push(renderSeguidos);
 afterRender.push(renderPeriodos);
+afterRender.push(renderResumoRegras);
 {
   let ag = false;
   const roda = () => {
@@ -140,8 +141,6 @@ afterRender.push(renderPeriodos);
 {
   let agendado = false;
   const roda = () => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; resumeAjudas(); }); };
-  const painelRegras = document.querySelector('[data-panel="rules"]');
-  if (painelRegras && typeof MutationObserver === 'function') new MutationObserver(roda).observe(painelRegras, { childList: true, subtree: true });
   afterRender.push(roda);
   window.addEventListener('resize', roda);
   document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('[data-tab]')) roda(); });
@@ -181,7 +180,6 @@ try {
     ['[data-suggest-off-all]', 'Folgas sugeridas nas 4 semanas.'],
     ['[data-suggest-off]', 'Folgas sugeridas para esta semana.'],
     ['[data-suggest-sundays]', 'Domingos alternados sugeridos nas 4 semanas.'],
-    ['#applyPdvActive', 'PDVs em uso aplicados nas 4 semanas.'],
   ];
   let t0 = 0;
   document.addEventListener('click', () => (t0 = Date.now()), true); /* antes dos tratadores: se algum mostrar erro, não entra a confirmação verde */

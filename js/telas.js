@@ -314,14 +314,12 @@ function renderShifts() {
 }
 function renderRotation() {
   document.getElementById('rotationPanel').innerHTML = continuaRodizioBtn() + periodoPanel() + postsPanel();
-  const ap = document.getElementById('pdvActivePanel');
-  if (ap) ap.innerHTML = pdvActivePanel();
   const pp = document.getElementById('pdvPlanPanel');
-  if (pp) pp.innerHTML = (ehCaixa() ? usaPdvToggle() : '') + pdvPlanPanel();
+  if (pp) pp.innerHTML = pdvPlanPanel();
+  const up = document.getElementById('pdvUsoPanel');
+  if (up) up.innerHTML = ehCaixa() ? usaPdvToggle() : '';
   const sp = document.getElementById('pdvSundayPanel');
   if (sp) sp.innerHTML = pdvSundayPanel();
-  const mp = document.getElementById('sundayMinPanel');
-  if (mp) mp.innerHTML = sundayMinPanel();
   const dv = document.getElementById('domVariosPanel');
   if (dv) dv.innerHTML = domVariosPanel();
   /* build 260: os mesmos botões de levar para outras semanas + aviso de semana diferente */
@@ -974,8 +972,10 @@ afterRender.push(poeAjudas);
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('.ajuda-btn');
   if (!b) return;
-  const h = b.closest('.section-heading, .hero');
+  const h = b.closest('.section-heading, .hero, .tem-ajuda');
   const on = h.classList.toggle('mostra-ajuda');
+  /* aba Regras: pedir a explicação de uma regra recolhida abre a regra junto */
+  if (on && h.dataset.regra) abreRegra(h.dataset.regra, true);
   b.setAttribute('aria-expanded', on);
 });
 document.addEventListener('click', (e) => {

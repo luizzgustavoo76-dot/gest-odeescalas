@@ -24,7 +24,7 @@ const sh2=await A.evaluate(()=>({b:state.baseMonday,s:sector().weeks.map(w=>w.em
 T('sem rodízio: ciclo novo mantém os mesmos turnos',sh2.b==='2027-01-03'&&sh2.s.every(x=>x===sh[3]),JSON.stringify(sh2));
 await A.click('#cicloPrev');await A.waitForTimeout(500);
 // ===== sem PDV
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 T('Regras tem "Usar números de PDV na escala" marcado',await A.evaluate(()=>{const c=document.getElementById('usaPdv');return !!c&&c.checked}));
 T('com PDV: a tabela mostra PDV',await A.evaluate(()=>document.querySelectorAll('#scheduleTable .tbl-pdv').length>0));
 await A.click('#usaPdv');await A.waitForTimeout(400);

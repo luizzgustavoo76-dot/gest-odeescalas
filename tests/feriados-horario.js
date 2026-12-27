@@ -10,7 +10,7 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.settings.extraText='20/12/26\n25/12/26';delete state.settings.feriadosMigrados;state.settings.feriados={};state.baseMonday='2026-12-20';setActive(6);
  const w=week();w.shifts=[{name:'1º turno',start:'07:40',lunchStart:'11:00',lunchEnd:'13:00',end:'18:04',color:'#d12d32'},{name:'2º turno',start:'09:06',lunchStart:'13:00',lunchEnd:'15:00',end:'19:30',color:'#245da8'}];
  w.employees.forEach((e,k)=>{e.shift=k<3?0:1;e.fixo=e.shift;e.offDays=['sábado'];e.sundayWork=false});w.autoSaida=false;w.autoAlmoco=false;render()});
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 const lista=await A.evaluate(()=>[...document.querySelectorAll('.fer-row')].map(r=>r.innerText.replace(/\s+/g,' ')));
 T('lista mostra os feriados do período (Natal fechado)',lista.some(t=>/25\/12\/26.*Natal/.test(t)),lista.join(' | '));
 T('feriado antigo do campo de texto foi para a lista (e pode ser removido)',lista.some(t=>/20\/12\/26 Feriado cadastrado.*Excluir/.test(t)),lista.join(' | '));

@@ -9,7 +9,7 @@ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
 await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.selectedSector='frente-caixa';setActive(6);replicate('team');const k=criaPosto('frente-caixa','Crediarista');registraPostos();
  const st=['caixa','caixa','caixa','fiscal',k,k];sector().weeks.forEach(w=>w.employees.forEach((e,i)=>{e.station=st[i];roster()[i].station=st[i]}));render()});
-await A.click('.tab[data-tab="rules"]');await A.waitForTimeout(300);
+await A.click('.tab[data-tab="rules"]');await A.evaluate(()=>document.querySelectorAll('[data-panel=rules] .fechado>.regra-head').forEach(h=>h.click()));await A.waitForTimeout(300);
 const kCred=await A.evaluate(()=>Object.keys(POST_NAMES).find(k=>POST_NAMES[k]==='Crediarista'));
 T('cada posto tem botão Excluir',await A.evaluate(()=>document.querySelectorAll('[data-rule-del]').length>=4));
 await A.click(`[data-rule-del="${kCred}"]`);await A.waitForTimeout(300);
