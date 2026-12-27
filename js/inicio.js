@@ -22,7 +22,7 @@ render();
   if (!bt || !bar) return;
   const poe = (on) => { bar.classList.toggle('aberta', on); bt.setAttribute('aria-expanded', on ? 'true' : 'false'); bt.textContent = on ? '✕' : '⋯'; };
   bt.addEventListener('click', () => poe(!bar.classList.contains('aberta')));
-  bar.addEventListener('click', (ev) => { const b = ev.target.closest('#undoTopBtn,.import-label,#histPontoBtn,#pontoBtn,.print4-action'); if (b && bar.classList.contains('aberta')) setTimeout(() => poe(false), 300); });
+  bar.addEventListener('click', (ev) => { const b = ev.target.closest('#undoTopBtn,.import-label,#histPontoBtn,#pontoBtn'); if (b && bar.classList.contains('aberta')) setTimeout(() => poe(false), 300); });
   document.addEventListener('click', (ev) => { if (bar.classList.contains('aberta') && !bar.contains(ev.target)) poe(false); });
 })();
 (function () {
@@ -196,24 +196,20 @@ try {
   });
 })();
 
-/* um botão Imprimir só, com a lista do que dá para imprimir */
+/* build 338: um botão Imprimir só, com a lista do que dá para imprimir */
 (function () {
-  const sem = document.getElementById('printFileButton'), q4 = document.getElementById('print4Button'), ind = document.getElementById('fichasButton');
-  if (!sem) return;
-  const w = document.createElement('div');
-  w.className = 'imp-menu-w';
-  w.innerHTML = '<button type="button" class="button outline print-action" id="impAbre" aria-expanded="false">🖨 Imprimir ▾</button><div class="imp-menu" id="impMenu" hidden></div>';
-  sem.before(w);
-  const m = w.querySelector('#impMenu');
-  const item = (b, t, d) => { b.className = 'imp-item'; b.innerHTML = '<b>' + t + '</b><small>' + d + '</small>'; m.appendChild(b); };
-  const novo = (k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.imprime = k; return b; };
-  item(sem, 'Esta semana', 'A semana aberta e o domingo dela');
-  item(q4, 'As 4 semanas', 'O ciclo inteiro num arquivo só');
-  item(ind, 'Uma ficha por pessoa', 'Para entregar, e a lista para assinar');
-  item(novo('dias'), 'Uma folha por dia', 'Quem trabalha, horários e PDV');
-  item(novo('folgas'), 'Folgas da semana', 'Quem folga em cada dia');
-  item(novo('cob'), 'Cobertura por horário', 'Quantas pessoas em cada hora');
-  const bt = w.querySelector('#impAbre'), poe = (on) => { m.hidden = !on; bt.setAttribute('aria-expanded', on); };
+  const bt = document.getElementById('impAbre'),
+    m = document.getElementById('impMenu');
+  if (!bt || !m) return;
+  const poe = (on) => {
+    m.hidden = !on;
+    bt.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
   bt.addEventListener('click', () => poe(m.hidden));
-  document.addEventListener('click', (ev) => { if (!m.hidden && !bt.contains(ev.target)) setTimeout(() => poe(false)); });
+  document.addEventListener('click', (ev) => !m.hidden && !bt.contains(ev.target) && poe(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || m.hidden) return;
+    poe(false);
+    bt.focus();
+  });
 })();

@@ -1,0 +1,51 @@
+/* build 338: ficha da pessoa por cima da escala, menu Imprimir e abertura na semana de hoje */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const abre=async(vp,hoje)=>{const A=await (await b.newContext({viewport:vp})).newPage();A.errs=[];A.on('pageerror',e=>A.errs.push(e.message));
+ await A.clock.setFixedTime(new Date('2026-12-16T10:00:00-03:00'));
+ await A.addInitScript((h)=>{if(!sessionStorage.getItem('mdb'))sessionStorage.setItem('mdb',JSON.stringify({escalas:[],perfis:[{id:'u1',email:'a@a',papel:'admin'},{id:'u2',email:'g@g',papel:'gerente',nome:'Gerente'}]}));window.__user='u2';window.SEM_POPUP_RETORNO=1;if(h)window.TESTA_SEMANA_HOJE=1},hoje);
+ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+ await A.goto(BASE+'/index.html');await A.waitForTimeout(500);
+ await A.fill('#loginEmail','g@g');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1200);return A};
+for(const [nome,vp] of [['computador',{width:1366,height:768}],['celular',{width:390,height:844}]]){const A=await abre(vp);
+ await A.evaluate(()=>{state.baseMonday='2026-12-06';sector().weeks.forEach((w,k)=>{state.selectedWeek=k;setActive(8)});
+  sector().weeks.forEach(w=>w.employees.forEach((e,i)=>{e.sundayWork=false;e.offDays=[['segunda','terça','quarta','quinta','sexta'][i%5]]}));state.selectedWeek=1;render();
+  const n=document.querySelectorAll('#scheduleTable .employee-link')[4];n.scrollIntoView({block:'center'})});await A.waitForTimeout(150);
+ /* espera salvar: a faixa "Conta nova" some ao salvar e sobe a página */
+ await A.waitForTimeout(1600);
+ const y=await A.evaluate(()=>scrollY),pg=()=>A.evaluate(()=>scrollY);
+ const antes=await A.evaluate(()=>JSON.stringify(sector().weeks));
+ const id=await A.evaluate(()=>{const n=document.querySelectorAll('#scheduleTable .employee-link')[4];n.click();return n.dataset.jump});await A.waitForTimeout(700);
+ T(nome+': a ficha abre por cima e a página não sai do lugar',Math.abs(await pg()-y)<=1&&await A.isVisible('.operator-card.flutua .operator-fields'));
+ T(nome+': a ficha cabe na tela',await A.evaluate(()=>{const r=document.querySelector('.operator-card.flutua').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1}));
+ T(nome+': abrir não muda a escala',await A.evaluate(()=>JSON.stringify(sector().weeks))===antes);
+ const rol=await A.evaluate(()=>{const c=document.querySelector('.operator-card.flutua');c.scrollTop=120;return c.scrollTop});await A.waitForTimeout(80);
+ await A.evaluate(()=>{const c=document.querySelector('.operator-card.flutua [data-field="shift"]');c.value='1';c.dispatchEvent(new Event('change',{bubbles:true}))});await A.waitForTimeout(200);
+ T(nome+': mudar o turno mantém a ficha aberta, no mesmo ponto, e vale na escala',await A.evaluate(([id,r])=>{const c=document.querySelector('.operator-card.flutua');return !!c&&c.id==='operator-'+id&&Math.abs(c.scrollTop-r)<=2&&week().employees.find(e=>String(e.id)===id).shift===1},[id,rol])&&Math.abs(await pg()-y)<=2);
+ T(nome+': aviso aparece por cima da ficha',await A.evaluate(()=>{toast('x');const z=e=>+getComputedStyle(e).zIndex;return z(document.getElementById('toast'))>z(document.querySelector('.flutua'))}));
+ await A.click('[data-ficha-troca]');await A.waitForTimeout(150);
+ T(nome+': trocar folga já vem com a pessoa',await A.evaluate(id=>{const s=document.getElementById('trA');return !!s&&String(week().employees[+s.value].id)===id&&!document.querySelector('.flutua')},id));
+ await A.keyboard.press('Escape');await A.waitForTimeout(100);
+ await A.evaluate(()=>document.querySelectorAll('#scheduleTable .employee-link')[4].click());await A.waitForTimeout(100);await A.keyboard.press('Escape');await A.waitForTimeout(100);
+ T(nome+': Esc fecha a ficha',await A.evaluate(()=>!document.querySelector('.flutua')&&!document.body.classList.contains('com-ficha')));
+ await A.evaluate(()=>{const s=document.querySelector('.operators');if(!s.classList.contains('collapsed'))document.getElementById('toggleOperators').click();document.querySelectorAll('#scheduleTable .employee-link')[4].click()});await A.waitForTimeout(150);
+ T(nome+': abre mesmo com o Cadastro recolhido',await A.isVisible('.flutua .operator-fields'));
+ await A.click('[data-ficha-fecha]');
+ await A.evaluate(()=>scrollTo(0,0));await A.click('#impAbre');
+ T(nome+': menu Imprimir com as seis opções, dentro da tela',await A.evaluate(()=>{const m=document.getElementById('impMenu').getBoundingClientRect(),l=[...document.querySelectorAll('#impMenu .imp-item')];return l.length===6&&l.every(x=>x.offsetHeight>=36)&&m.left>=0&&m.right<=innerWidth}));
+ await A.keyboard.press('Escape');T(nome+': Esc fecha o menu',await A.isHidden('#impMenu'));
+ T(nome+': sem erros de página',A.errs.length===0,A.errs.join(';'));await A.close()}
+/* semana de hoje */
+const H=await abre({width:1366,height:768},true);
+await H.evaluate(()=>{state.baseMonday='2026-12-06';setActive(6)});await H.waitForTimeout(1500);
+const sem=()=>H.evaluate(()=>state.selectedWeek);
+await H.evaluate(()=>{state.selectedWeek=0;render();localStorage.setItem('bom-dia-ui',JSON.stringify({sector:'padaria',week:0,dia:'2026-12-15'}));__persist()});
+await H.evaluate(()=>{window.addEventListener('pagehide',()=>localStorage.setItem('bom-dia-ui',JSON.stringify({sector:'padaria',week:0,dia:'2026-12-15'})))});
+await H.reload();await H.waitForTimeout(1500);
+T('primeira abertura do dia vai para a semana de hoje, no mesmo setor',await sem()===1&&await H.evaluate(()=>state.selectedSector==='padaria'),String(await sem()));
+await H.evaluate(()=>{state.selectedWeek=3;render()});await H.waitForTimeout(200);await H.reload();await H.waitForTimeout(1500);
+T('no mesmo dia volta para a semana em que estava',await sem()===3,String(await sem()));
+await b.close()})();

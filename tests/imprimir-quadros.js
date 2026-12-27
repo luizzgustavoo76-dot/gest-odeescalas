@@ -12,14 +12,14 @@ await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click(
 await A.evaluate(()=>{state.baseMonday='2026-12-06';state.selectedSector='frente-caixa';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(12)}
  sector().weeks.forEach((w,wi)=>{w.model='5x2';w.employees.forEach((e,k)=>{const st=k<8?'caixa':k<10?'pacote':k===10?'fiscal':'recepcao';e.station=st;roster()[k].station=st;e.name='Pessoa '+(k+1);roster()[k].name=e.name;e.sundayWork=(k+wi)%2===0;e.offDays=[];e.folgaFixa=[];e.shift=k%3;e.pdv=k<8?k+1:0})});
  sector().weeks.forEach((w,wi)=>{state.selectedWeek=wi;balanceOffs(w,true)});state.selectedWeek=0;render()});
-const imp=async(sel)=>{await A.evaluate(()=>{window.__ultimaImpressao=''});await A.click(sel);await A.waitForTimeout(700);return A.evaluate(()=>window.__ultimaImpressao)};
+const imp=async(sel)=>{await A.evaluate(()=>{window.__ultimaImpressao=''});await A.click('#impAbre');await A.click(sel);await A.waitForTimeout(700);return A.evaluate(()=>window.__ultimaImpressao)};
 T('Baixar para imprimir continua sem janela de escolha',await A.evaluate(()=>{document.getElementById('printFileButton');return !document.getElementById('printMenu')}));
-T('botões no quadro de cobertura',await A.evaluate(()=>!!document.querySelector('.coverage-board [data-imprime="cob"]')&&!!document.querySelector('.coverage-board [data-imprime="dias"]')));
-T('botão no quadro de folgas',await A.evaluate(()=>!!document.querySelector('[data-imprime="folgas"]')));
-let h=await imp('.coverage-board [data-imprime="cob"]');
+T('cobertura e folhas por dia no menu Imprimir',await A.evaluate(()=>!!document.querySelector('#impMenu [data-imprime="cob"]')&&!!document.querySelector('#impMenu [data-imprime="dias"]')));
+T('folgas no menu Imprimir',await A.evaluate(()=>!!document.querySelector('[data-imprime="folgas"]')));
+let h=await imp('#impMenu [data-imprime="cob"]');
 T('Imprimir cobertura: quadro com PDVs, sem botões + e −',/Cobertura por horário/.test(h)&&/class="cov-pdv"/.test(h)&&!/oa-b/.test(h));
 T('só o setor selecionado',/Frente de Caixa/.test(h)&&!/Padaria|Açougue/.test(h));
-h=await imp('.coverage-board [data-imprime="dias"]');
+h=await imp('#impMenu [data-imprime="dias"]');
 T('Folhas por dia: 7 folhas',(h.match(/class="xf pg-dia[^"]*"/g)||[]).length===7);
 T('folha do dia mostra quem está de folga e o PDV',/De folga \(\d+\)/.test(h)&&/Operadora Caixa · PDV \d/.test(h));
 h=await imp('[data-imprime="folgas"]');

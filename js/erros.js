@@ -227,7 +227,7 @@ function errosUnicos(ps) {
 let errPainelAberto = false;
 function renderErrChip() {
   const bar = document.querySelector('.top-actions'),
-    pb = document.getElementById('printFileButton');
+    pb = document.querySelector('.imp-menu-w');
   if (!bar || !pb) return;
   let chip = document.getElementById('errChip');
   if (!chip) {

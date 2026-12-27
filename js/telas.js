@@ -561,8 +561,10 @@ function abreCartao(id, abrir) {
   const a = card.querySelector('.oc-abrir');
   if (a) a.textContent = vai ? '▴ fechar' : '▾ editar';
 }
-/* tocar no nome abre a ficha por cima da escala: a página não sai do lugar */
-let fichaId = null;
+/* build 338: tocar no nome abre a ficha por cima da escala: a página não sai do lugar */
+let fichaId = null,
+  fichaRolagem = 0;
+document.addEventListener('scroll', (ev) => { if (ev.target.classList && ev.target.classList.contains('flutua')) fichaRolagem = ev.target.scrollTop; }, true);
 function poeFicha() {
   document.querySelectorAll('.operator-card.flutua').forEach((c) => c.classList.remove('flutua'));
   const c = fichaId && document.getElementById('operator-' + fichaId);
@@ -586,9 +588,12 @@ function poeFicha() {
     p.innerHTML = '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span><button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button><button type="button" class="button" data-ficha-fecha>Pronto</button>';
     c.appendChild(p);
   }
+  /* cada mudança redesenha a ficha: continua no ponto em que estava */
+  c.scrollTop = fichaRolagem;
 }
 function abreFicha(id) {
   fichaId = String(id);
+  fichaRolagem = 0;
   poeFicha();
 }
 function fechaFicha() {
@@ -1150,7 +1155,7 @@ document.addEventListener(
   'change',
   (ev) => {
     const t = ev.target;
-    if (t.closest && t.closest('.settings,.operator-card') && (t.id || Object.keys(t.dataset).length)) seguraNoLugar(t);
+    if (t.closest && t.closest('.settings,.operator-card:not(.flutua)') && (t.id || Object.keys(t.dataset).length)) seguraNoLugar(t);
   },
   true,
 );
