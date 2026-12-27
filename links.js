@@ -4,7 +4,6 @@
 (function () {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const hhmm = (m) => (m == null || isNaN(m) ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
-  const nome2 = (n) => String(n || '').split(' ').slice(0, 2).join(' ');
   const limpa = (t) => String(t || '').replace(/<[^>]*>/g, '').trim();
   function como(k, fn) {
     const o = state.selectedSector;
@@ -16,12 +15,28 @@
     }
   }
 
-  window.snapshotPublico = function (k) {
-    return como(k, () => {
-      const sem = [];
+  /* build 337: dois primeiros nomes; se outra pessoa do setor tem os mesmos dois, vai o nome com mais partes até ficar diferente
+     (senão, no link, uma via a escala da outra) */
+  function nomesCurtos(nomes) {
+    const m = new Map(),
+      partes = (n) => String(n || '').split(' ');
+    nomes.forEach((n) => {
+      let q = 2;
+      const corta = (x) => partes(x).slice(0, q).join(' ');
+      while (q < partes(n).length && nomes.some((o) => o !== n && corta(o) === corta(n))) q++;
+      m.set(n, corta(n));
+    });
+    return m;
+  }
+  /* as 4 semanas que estão em sector() agora */
+  function semanasDoLink() {
+      const sem = [],
+        curto = nomesCurtos([...new Set(sector().weeks.flatMap((w) => w.employees.map((e) => e.name)))]),
+        nome2 = (n) => curto.get(n) || n;
       for (let wi = 0; wi < 4; wi++) {
         const dias = DAYS.map(([key]) => {
           const p = pessoasDoDia(wi, key);
+          if (p.ferAberto) comEscalaDoFeriado(p, wi, key);
           return {
             key,
             iso: iso(date(key, wi)),
@@ -38,8 +53,45 @@
             }),
           };
         });
-        sem.push({ dias, travada: !!(sector().weeks[wi] || {}).travada });
+        sem.push({ n: wi + 1, dias, travada: !!(sector().weeks[wi] || {}).travada });
       }
+      return sem;
+  }
+  /* feriado com escala própria: quem trabalha vem dela (o link mostrava só um traço nesse dia) */
+  function comEscalaDoFeriado(p, wi, key) {
+    const ef = escFeriado(iso(date(key, wi)));
+    if (!ef || !ef.ok) return;
+    sector().weeks[wi].employees.forEach((e, i) => {
+      if (!e || !e.name || ausente(e, key, wi)) return;
+      const t = (ef.turnos || [])[ef.pessoas[e.name]];
+      if (t) p.trab.push({ e, i, grupo: t.nome || 'Feriado', ini: mins(t.ini), fim: mins(t.fim), alm: t.alm ? [mins(t.alm), mins(t.alm) + ALM_FER] : null, posto: hasPosts() ? POST_NAMES[e.station] || '' : '' });
+      else p.folga.push({ e, i });
+    });
+  }
+  /* o ciclo de hoje, quando está guardado e a tela mostra outro (ex.: já montando janeiro): entra no link também,
+     senão a equipe deixava de ver a escala da semana em que está */
+  function semanasDeHoje() {
+    const hj = iso(new Date()),
+      dentro = (ini) => ini <= hj && hj < addDias(ini, 28);
+    if (dentro(state.baseMonday)) return [];
+    const c = (sector().ciclos || []).find((x) => dentro(x.inicio));
+    if (!c) return [];
+    const sec = sector(),
+      weeks = sec.weeks,
+      base = state.baseMonday;
+    try {
+      sec.weeks = JSON.parse(JSON.stringify(c.semanas));
+      state.baseMonday = c.inicio;
+      return semanasDoLink();
+    } finally {
+      sec.weeks = weeks;
+      state.baseMonday = base;
+    }
+  }
+
+  window.snapshotPublico = function (k) {
+    return como(k, () => {
+      const sem = [...semanasDoLink(), ...semanasDeHoje()].sort((a, b) => (a.dias[0].iso < b.dias[0].iso ? -1 : 1));
       return { v: 1, setor: SECTORS[k], cidade: typeof cidadeNome === 'function' ? cidadeNome() : '', gerado: new Date().toISOString(), semanas: sem };
     });
   };

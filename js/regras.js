@@ -103,6 +103,13 @@ document.addEventListener(
     else if (t.dataset.rulePost) {
       const r = regraDoSetor(),
         atual = new Set(postKeys());
+      /* build 337: tirar de uso um posto com gente jogava essas pessoas em outro posto sem avisar */
+      if (!t.checked && sector().weeks.some((w, wi) => w.employees.some((e) => e.station === t.dataset.rulePost && !foraSemana(e, wi)))) {
+        const nome = POST_NAMES[t.dataset.rulePost] || t.dataset.rulePost;
+        render();
+        avisaBalao('Ainda há gente no posto "' + nome + '". Passe essas pessoas para outro posto antes, ou use "Excluir" no posto, que pergunta para onde elas vão. Nada mudou.');
+        return;
+      }
       t.checked ? atual.add(t.dataset.rulePost) : atual.delete(t.dataset.rulePost);
       if (!atual.size) {
         toast('O setor precisa ter pelo menos um posto em uso.');
@@ -178,7 +185,9 @@ async function excluiPosto(k) {
     n0 = Math.max(...weeks.map((w) => w.employees.length)),
     quem = ro.slice(0, n0).map((x, i) => (x && x.station === k) || weeks.some((w) => w.employees[i] && w.employees[i].station === k)),
     nomes = ro.slice(0, n0).filter((_, i) => quem[i]).map((x) => formataNome(x.name)),
-    outros = postKeys().filter((x) => x !== k);
+    outros = postKeys().filter((x) => x !== k),
+    presas = weeks.map((w, wi) => (w.travada && w.employees.some((e, i) => e.station === k && !foraSemana(e, wi)) ? wi + 1 : 0)).filter(Boolean);
+  if (presas.length) return alertaTravada(presas, 'excluir o posto "' + nome + '"');
   if (!outros.length && !nomes.length && todosPostos().filter((x) => x !== k && !(r.ocultos || []).includes(x)).length === 0) return toast('O setor precisa ter pelo menos um posto.');
   let destino = null;
   if (nomes.length) {
@@ -194,6 +203,13 @@ async function excluiPosto(k) {
   if (destino) {
     ro.forEach((x, i) => x && quem[i] && (x.station = destino));
     weeks.forEach((w) => w.employees.forEach((e, i) => quem[i] && e.station === k && (e.station = destino)));
+    /* ciclos guardados: o posto deixa de existir, então lá ele também passa a ser o de destino */
+    (sector().ciclos || []).forEach((c) =>
+      (c.semanas || []).forEach((w) => {
+        w.employees.forEach((e) => e.station === k && (e.station = destino));
+        ((w.travada && w.travada.foto && w.travada.foto.emp) || []).forEach((e) => e.station === k && (e.station = destino));
+      }),
+    );
   }
   const r2 = regraDoSetor();
   if (criado) r2.custom = (r2.custom || []).filter((c) => c.k !== k);
