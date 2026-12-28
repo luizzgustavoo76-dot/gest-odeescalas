@@ -13,9 +13,9 @@ await A.evaluate(N=>{window.SEM_POPUP_RETORNO=true;document.querySelectorAll('.a
  for(let i=0;i<4;i++){state.selectedWeek=i;setActive(N.length)}N.forEach((n,i)=>roster()[i].name=n);
  sector().weeks.forEach(w=>{w.employees.forEach((e,i)=>{e.name=N[i];e.offDays=['sábado'];e.sundayWork=false;e.shift=0});Object.assign(w.shifts[0],{start:'07:00',lunchStart:'12:00',lunchEnd:'14:00',end:'17:24'})});
  /* guardado por uma versão antiga: chave e rótulo com o número */
- const f0=state.sectors[setoresConta()[0]];f0.pontoFora={nomes:{'000000000077':'PIS 000000000077','000000000088':'PIS 000000000088'},ponto:{'2026-12-18':{'000000000077':[420,720],'000000000088':[420]}}};
+ const f0=state.sectors[afdConferir.setoresConta()[0]];f0.pontoFora={nomes:{'000000000077':'PIS 000000000077','000000000088':'PIS 000000000088'},ponto:{'2026-12-18':{'000000000077':[420,720],'000000000088':[420]}}};
  state.selectedWeek=2;render()},N);
-const fn=()=>A.evaluate(()=>{const f=state.sectors[setoresConta()[0]].pontoFora||{};return JSON.stringify(f)});
+const fn=()=>A.evaluate(()=>{const f=state.sectors[afdConferir.setoresConta()[0]].pontoFora||{};return JSON.stringify(f)});
 /* arquivo novo, também sem os nomes de quem não está na escala */
 await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null})});
 const pad=(s,n)=>String(s).padEnd(n,' '),P=i=>String(i).padStart(12,'0');
