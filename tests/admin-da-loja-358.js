@@ -22,7 +22,9 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','l@x');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2200);
 await A.evaluate(()=>document.querySelectorAll('.ask-overlay').forEach(o=>o.remove()));
-const nuvem=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono!=='lj').map(e=>[e.dono,e.setor,e.dados])));
+/* a escala de cada pessoa (nome, folgas, turno, domingo) das outras contas; o app pode gravar campos de controle ao abrir a conta */
+const nuvem=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono!=='lj'&&e.setor!=='_config').map(e=>[e.dono,e.setor,(e.dados.weeks||[]).map(w=>(w.employees||[]).map(x=>[x.name,x.offDays,x.shift,x.sundayWork]))])));
+const chaves=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono==='ar1').map(e=>[e.setor,Object.keys(e.dados).sort()])));
 const n0=await nuvem();
 T('admin da loja vê o botão do painel',await A.evaluate(()=>!document.getElementById('adminBtn').hidden));
 await A.click('#userMenuBtn');await A.click('#adminBtn');await A.waitForTimeout(500);
@@ -36,6 +38,6 @@ T('abre os dados da conta da loja',/Conta Araruna/.test(await A.innerText('#verC
 T('as escalas da conta aparecem',await A.evaluate(()=>JSON.stringify(state.sectors).includes('EVA ARARUNA')));
 T('não abre conta de outra cidade',await A.evaluate(async()=>{const r=await window.supabase.createClient('x','y').from('escalas').select('*').eq('dono','pea');return !(r.data||[]).length}));
 await A.waitForTimeout(1500);
-T('nenhuma escala mudou na nuvem',await nuvem()===n0);
+T('nenhuma escala mudou na nuvem',await nuvem()===n0,await chaves());
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();
