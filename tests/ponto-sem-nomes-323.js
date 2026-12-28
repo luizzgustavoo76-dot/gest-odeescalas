@@ -51,10 +51,17 @@ await A.setInputFiles('#afdFile','/tmp/afd-323-com.txt');await A.waitForTimeout(
 T('arquivo com os nomes abre direto, sem o aviso',await A.evaluate(()=>!document.getElementById('afdSemNomes')&&!pontoPagina.shadowRoot.getElementById('ptSemNomes')&&!afdConferir.semNomes()));
 f=await faltas();T('a falta de verdade continua aparecendo',f.Ana==='17'&&Object.keys(f).length===1,JSON.stringify(f));
 /* depois do completo, um arquivo curto sem nomes não cria falta para quem já era conhecido */
-await A.evaluate(()=>{const s=state.sectors['loja-deposito'];['2026-12-21','2026-12-22'].forEach(d=>{delete s.ponto[d]['Bruno Costa']});delete s.confDia['2026-12-21']});
+await A.evaluate(()=>{const s=state.sectors['loja-deposito'];['2026-12-21','2026-12-22'].forEach(d=>{delete s.ponto[d]['Bruno Costa']});delete s.confDia['2026-12-21'];
+ /* build 358: o app agora lembra das pessoas pelo código; aqui é uma conta que ainda não tem essa lembrança */
+ Object.values(state.sectors).forEach(x=>{delete x.pontoNomes;delete x.pontoFora});Object.values(state.roster).forEach(l=>l.forEach(r=>r&&delete r.afdCod))});
 await A.setInputFiles('#afdFile','/tmp/afd-323-sem.txt');await A.waitForSelector('#afdSemNomes');await A.click('#afdSemNomes [data-e="abre"]');await A.waitForTimeout(900);
 f=await faltas();T('quem já era conhecido não vira falta nos dias novos',!f.Bruno,JSON.stringify(f));
 T('nem na conferência do dia',!(await painel('2026-12-21')).some(n=>/Bruno/.test(n)));
+/* build 358: com a lembrança do arquivo completo, o mesmo arquivo curto abre direto, sem aviso */
+await A.setInputFiles('#afdFile','/tmp/afd-323-com.txt');await A.waitForTimeout(1200);
+await A.setInputFiles('#afdFile','/tmp/afd-323-sem.txt');await A.waitForTimeout(1200);
+T('depois do arquivo completo, o curto abre sem o aviso',await A.evaluate(()=>!document.getElementById('afdSemNomes')&&!afdConferir.semNomes()));
+f=await faltas();T('e só a falta de verdade aparece',JSON.stringify(f)==='{"Ana":"17"}',JSON.stringify(f));
 T('a escala não mudou em nada',await foto()===e0);
 T('sem erros de página',errs.length===0,errs.join(';'));
 await b.close()})();

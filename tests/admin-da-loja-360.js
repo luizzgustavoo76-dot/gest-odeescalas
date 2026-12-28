@@ -1,4 +1,4 @@
-/* build 358: nível "admin da loja" — vê as contas da própria cidade e abre as escalas delas; não vê outras lojas nem muda contas */
+/* build 360: nível "admin da loja" — vê as contas da própria cidade e abre as escalas delas; não vê outras lojas nem muda contas */
 const BASE=process.env.BASE||'http://localhost:8765';
 const {chromium}=require('playwright');const fs=require('fs');
 const turno=(nome,ini,alm)=>({name:nome,start:ini,lunchStart:alm,color:'#ccc'});

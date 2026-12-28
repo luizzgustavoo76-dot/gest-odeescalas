@@ -54,7 +54,7 @@
   let offline=false,blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   window.nomeDaConta=()=>(perfil&&perfil.nome)||''; /* build 339: quem imprimiu, no aviso "mudou depois de impressa" */
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
-  /* build 358: admin da loja abre as contas da própria cidade (o banco só deixa ver essas) */
+  /* build 360: admin da loja abre as contas da própria cidade (o banco só deixa ver essas) */
   const veOutras=()=>!!perfil&&(perfil.papel==='admin'||(perfil.papel==='admin_loja'&&!!perfil.cidade));
   window.souAdmin=ehAdmin;
   /* build 323: o banco troca o PIS/CPF do relógio por um código (a chave fica no cofre do banco). Devolve {número: código} ou null. */

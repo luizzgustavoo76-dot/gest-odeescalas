@@ -27,7 +27,7 @@ export async function tratar(req: Request, admin: any): Promise<Response> {
   if (eAuth || !quem?.user) return falha("Sessão inválida. Entre novamente.", 401);
   const eu = quem.user.id;
   const { data: meu } = await admin.from("perfis").select("papel,cidade").eq("id", eu).maybeSingle();
-  /* build 358: "admin da loja" só lista as contas da própria cidade (para abrir as escalas delas); o resto é do admin geral */
+  /* build 360: "admin da loja" só lista as contas da própria cidade (para abrir as escalas delas); o resto é do admin geral */
   const lojaSo: string | null = meu?.papel === "admin_loja" && meu.cidade ? String(meu.cidade) : null;
   if (!meu || (meu.papel !== "admin" && !lojaSo)) return falha("Só administradores podem fazer isso.", 403);
 

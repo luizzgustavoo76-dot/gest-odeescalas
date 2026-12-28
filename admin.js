@@ -4,7 +4,7 @@
 (function(){
   const SETORES=[['frente-caixa','Frente de Caixa'],['acougue-frios','Açougue e Frios'],['loja-deposito','Loja e Depósito'],['padaria','Padaria'],['horti-fruit','Horti Fruit']];
   const NIVEIS=[['admin','Administrador'],['admin_loja','Admin da loja'],['usuario','Usuário']];
-  /* build 358: admin da loja só vê as contas da própria cidade e abre os dados delas; não cria nem muda contas */
+  /* build 360: admin da loja só vê as contas da própria cidade e abre os dados delas; não cria nem muda contas */
   const soLoja=()=>!!ctx&&ctx.papel==='admin_loja';
   const nomeNivel=id=>(NIVEIS.find(n=>n[0]===id)||[0,id])[1];
   const nomeSetor=id=>(SETORES.find(n=>n[0]===id)||[0,id])[1];

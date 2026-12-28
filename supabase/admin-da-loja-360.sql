@@ -1,4 +1,4 @@
--- Build 358: nível "admin da loja" (papel = 'admin_loja').
+-- Build 360: nível "admin da loja" (papel = 'admin_loja').
 -- Vê e edita as escalas e os links das contas da MESMA cidade, e lê o perfil delas. Não cria nem muda contas.
 -- Ninguém fica com esse nível sozinho: só quem o administrador geral escolher no Painel ADM.
 create or replace function public.admin_loja_de(d uuid) returns boolean
