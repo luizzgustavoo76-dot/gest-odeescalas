@@ -103,18 +103,18 @@
           if (!novo && /^\d{12}$/.test(g)) gerado = { dia: g.slice(4, 8) + '-' + g.slice(2, 4) + '-' + g.slice(0, 2), min: num2(g, 8) * 60 + num2(g, 10) };
         }
       } else if (t === '5') {
-        if (novo) names[l.slice(35, 47)] = l.slice(47, 99).trim();
-        else names[l.slice(23, 35)] = l.slice(35, 87).trim();
+        if (novo) names[l.slice(35, 47).trim()] = l.slice(47, 99).trim();
+        else names[l.slice(23, 35).trim()] = l.slice(35, 87).trim();
       } else {
         let hr, pis, r;
         if (novo) {
           r = l.slice(10, 20);
           hr = num2(l, 21) * 60 + num2(l, 24);
-          pis = l.slice(34, 46);
+          pis = l.slice(34, 46).trim(); /* build 358: há relógio que grava o CPF com 11 números e um espaço */
         } else {
           r = l.slice(10, 18);
           hr = num2(l, 18) * 60 + num2(l, 20);
-          pis = l.slice(22, 34);
+          pis = l.slice(22, 34).trim();
         }
         if (r !== rawD) {
           rawD = r;
@@ -138,7 +138,7 @@
   /* build 323: troca o PIS/CPF de cada pessoa do arquivo pelo código do relógio, antes de qualquer coisa ser guardada.
      Também troca o que já estava guardado em "fora da escala" com o número (versões antes do 322).
      Sem internet ou sem resposta do banco, a pessoa fica identificada pelo nome do relógio ("N:" + nome), nunca pelo número. */
-  const EH_NUM = /^\d{11,14}$/;
+  const EH_NUM = /^\s*\d{11,14}\s*$/; /* com espaço: guardado assim por versões antes do 358 */
   /* build 358: o arquivo só do dia vem sem os nomes. Quem já apareceu com nome num arquivo anterior é reconhecido pelo código do relógio:
      1) nome do relógio guardado no setor (pontoNomes); 2) guardado em "fora da escala"; 3) nome da ficha que já tem esse código. */
   function completaNomes(afd, foras) {

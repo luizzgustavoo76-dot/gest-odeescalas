@@ -9,7 +9,7 @@ await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript
 await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
 /* o banco simulado: código = "cfff" + número de trás para frente (no banco de verdade é HMAC com a chave do cofre) */
-await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null})});
+await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+('0'+p.trim()).slice(-12).split('').reverse().join('').slice(0,12)})),error:null})});
 await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';
  const N=['Ana Ribeiro','Bruno Costa','Carla Souza','Dora Lima','Elian'];
  state.selectedSector='loja-deposito';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(5)}
@@ -55,6 +55,16 @@ await A.click('#afdSemNomes [data-e="nao"]');await A.waitForTimeout(400);x=await
 T('"Vou gerar de novo" não guarda nada',!x.p['2026-12-24']);
 const j=await A.evaluate(()=>JSON.stringify([state.sectors,state.roster]));
 T('nenhum PIS/CPF fica salvo',[...Q,18,31,32,33].every(p=>!j.includes(P(p))));
+/* Portaria 671 com o CPF de 11 números e um espaço no fim (relógio de São Pedro do Ivaí): vira código, nunca fica o número */
+const P6=i=>'9'+String(i).padStart(10,'0')+' ';let m=0;const n9=()=>String(++m).padStart(9,'0');
+const arq6=(nome,cad,ds)=>fs.writeFileSync(nome,[pad(('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('MERCADO TESTE LTDA',150),298),...cad.map(([p,x])=>n9()+'5'+'2026-12-20T08:00:00-0300'+'I'+P6(p)+pad(x,52)+pad('',15)),...ds.flatMap(d=>Q.flatMap(p=>['07:00','12:00','14:00','17:24'].map(h=>n9()+'3'+d+'T'+h+':00-0300'+P6(p))))].join('\r\n'));
+arq6('/tmp/afd-358-671.txt',cad,['2026-12-21','2026-12-22']);arq6('/tmp/afd-358-671-dia.txt',[],['2026-12-23']);
+await A.evaluate(c=>{Object.values(state.sectors).forEach(s=>{delete s.ponto;delete s.pontoNomes;delete s.pontoFora});Object.values(state.roster).forEach(l=>l.forEach(r=>r&&delete r.afdCod));
+ state.sectors[afdConferir.setoresConta()[0]].pontoFora={nomes:{[c]:'PIS '+c},ponto:{'2026-12-18':{[c]:[421,721]}}}},P6(17));
+await abre('/tmp/afd-358-671.txt');await abre('/tmp/afd-358-671-dia.txt');x=await ponto();
+T('671 com espaço: arquivo do dia sem aviso e com os cinco',await aviso()===0&&Object.keys(x.p['2026-12-23']||{}).length===5,JSON.stringify(Object.keys(x.p['2026-12-23']||{})));
+const j6=await A.evaluate(()=>JSON.stringify([state.sectors,state.roster]));
+T('671 com espaço: nenhum CPF fica salvo, nem o que já estava guardado',Q.every(p=>!j6.includes(P6(p).trim()))&&/\[421,721\]/.test(j6),JSON.stringify(x.f.nomes));
 T('a escala não muda',w0===await semanas());
 T('sem erros na página',!errs.length,errs.join(' | '));
 await b.close();})();
