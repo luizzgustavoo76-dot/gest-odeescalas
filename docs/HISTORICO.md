@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 357 (dez/2026)
+## Builds 296 a 358 (dez/2026)
 
+- **Build 358:** nível novo "Admin da loja" no Painel ADM. Quem tem esse nível vê só as contas da própria cidade, abre e edita as escalas delas (e o "Todos os turnos" só da cidade), mas não cria, muda, bloqueia nem apaga contas. O administrador geral continua vendo todas as lojas. Ninguém passa para o nível novo sozinho: o administrador escolhe no Painel ADM. No banco: função `admin_loja_de` e as regras de escalas, links, histórico e perfis (arquivo `supabase/admin-da-loja-358.sql`). A escala não muda.
 - **Build 357:** quem bateu ponto sem nome numa versão antiga ficou guardado em "fora da escala" com o rótulo "PIS" e o número. O ponto por código trocava a chave, mas o rótulo continuava com o número. Agora, ao abrir o arquivo do relógio, esse rótulo vira "SEM NOME" com o fim do código, e o número não fica mais guardado em lugar nenhum. A escala não muda.
 - **Build 356:** no celular e no tablet, "Esta semana" e "As 4 semanas" abrem a impressão direto, como as outras folhas (aviso do Luiz: no iPhone o arquivo só baixava, e o iPhone não imprime esse arquivo). No computador continua baixando o arquivo. Junto, a tela Hoje espera a folha ficar pronta no celular antes de voltar ao normal, e as folhas do feriado e de todos os setores são montadas em tamanho de página. Teste `imprimir-celular-356.js`.
 - **Build 355:** as folhas "Folgas da semana" e "Cobertura por horário" crescem até encher a página, para ler de longe na parede (antes a letra ficava pequena e meia folha sobrava). A coluna de férias/atestado só aparece quando tem alguém. Continua tudo numa página só. **Tablet:** a tabela da escala cabe inteira na tela; as folgas ficavam escondidas à direita (com o tablet em pé, sai a coluna "Saída máx."). Na folha do feriado, a coluna Posto fica alinhada de um setor para o outro. Em "Todos os setores", as férias compridas quebram a linha em vez de sumir na borda. Teste `visual-355.js`.

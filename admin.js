@@ -3,7 +3,9 @@
    que confere no servidor se quem chamou é administrador. */
 (function(){
   const SETORES=[['frente-caixa','Frente de Caixa'],['acougue-frios','Açougue e Frios'],['loja-deposito','Loja e Depósito'],['padaria','Padaria'],['horti-fruit','Horti Fruit']];
-  const NIVEIS=[['admin','Administrador'],['usuario','Usuário']];
+  const NIVEIS=[['admin','Administrador'],['admin_loja','Admin da loja'],['usuario','Usuário']];
+  /* build 358: admin da loja só vê as contas da própria cidade e abre os dados delas; não cria nem muda contas */
+  const soLoja=()=>!!ctx&&ctx.papel==='admin_loja';
   const nomeNivel=id=>(NIVEIS.find(n=>n[0]===id)||[0,id])[1];
   const nomeSetor=id=>(SETORES.find(n=>n[0]===id)||[0,id])[1];
   const ACOES={erro_app:'Erro no app',backup_baixado:'Baixou o backup completo',backup_restaurado:'Restaurou um backup',escala_salva:'Salvou a escala',escala_restaurada:'Restaurou uma versão da escala',usuario_criado:'Criou o usuário',usuario_editado:'Editou a conta de',usuario_nivel:'Mudou o nível de',usuario_senha:'Trocou a senha de',usuario_bloquear:'Bloqueou',usuario_desbloquear:'Desbloqueou',usuario_excluido:'Excluiu o usuário'};
@@ -90,7 +92,7 @@
         <div class="adm-campo"><label>E-mail (usado para entrar)</label><input data-f="email" type="email" autocomplete="off" value="${esc(u.email)}" placeholder="email@exemplo.com"></div>
         <div class="adm-linha"><div class="adm-campo"><label>Nome</label><input data-f="nome" value="${esc(u.nome)}" placeholder="Nome"></div>
         <div class="adm-campo"><label>Nível</label><select data-f="papel">${niveisHtml(u.papel)}</select></div>
-        <div class="adm-campo" data-setorbox ${u.papel==='admin'?'hidden':''}><label>Setor que ele vai usar</label><select data-f="setor">${setorHtml(u.setor)}</select></div>
+        <div class="adm-campo" data-setorbox ${/^admin/.test(u.papel)?'hidden':''}><label>Setor que ele vai usar</label><select data-f="setor">${setorHtml(u.setor)}</select></div>
         <div class="adm-campo"><label>Cidade (define a convenção coletiva)</label><select data-f="cidade">${window.cidadeOpcoes(u.cidade)}</select></div></div>
           <div class="adm-rodape"><small>Criada em ${fmt(u.criado_em)} · Último acesso: ${fmt(u.ultimo_login)} (${rel(u.ultimo_login)}) · ${u.setores_salvos} de ${SETORES.length} setores com dados</small>
         <div class="adm-btns"><button type="button" class="button" data-a="salvar">Salvar</button><button type="button" class="button outline" data-a="dados">Abrir dados</button>
@@ -254,6 +256,7 @@
     ov.querySelectorAll('.adm-abas button').forEach(b=>b.classList.toggle('on',b.dataset.aba===aba));
     const box=ov.querySelector('#admConteudo');aviso('');ov.querySelector('#admNiveis').hidden=aba!=='usuarios'; /* build 341 */
     if(aba==='resumo'){box.innerHTML=resumo();ligaResumo()}
+    else if(aba==='usuarios'&&soLoja()){box.innerHTML=lista.length?`<div class="adm-lista">${lista.filter(u=>u.id!==ctx.eu.id).map(u=>`<article class="adm-user"><div class="adm-topo"><b>${esc(u.nome||'(sem nome)')}</b><span>${esc(u.email)}</span><span class="adm-tag">${nomeNivel(u.papel)}${u.setor?' · '+esc(nomeSetor(u.setor)):''}</span><button type="button" class="button outline" data-abrir="${esc(u.id)}">Abrir dados</button></div></article>`).join('')||'<p class="adm-vazio">Nenhuma outra conta na sua loja.</p>'}</div>`:'<p class="adm-vazio">Nenhuma conta na sua loja.</p>'}
     else if(aba==='usuarios'){box.innerHTML=usuarios();ligaUsuarios();desenhaLista()}
     else if(aba==='turnos'){const o=ov;window.turnosLojas.mostra(box,ctx.sb,lista,()=>ov===o&&aba==='turnos')} /* build 312: turnos-lojas.js */
     else if(aba==='atividade')atividade();
@@ -263,7 +266,7 @@
 
   function ligaUsuarios(){
     const box=ov.querySelector('#admConteudo');
-    box.querySelector('#nvPapel').onchange=e=>{box.querySelector('#nvSetorBox').hidden=e.target.value==='admin'};
+    box.querySelector('#nvPapel').onchange=e=>{box.querySelector('#nvSetorBox').hidden=/^admin/.test(e.target.value)};
     box.querySelector('#nvGerar').onclick=()=>{box.querySelector('#nvSenha').value=gerarSenha()};
     let ultimo=null;
     box.querySelector('#nvCriar').onclick=async ev=>{
@@ -287,7 +290,7 @@
     const L=box.querySelector('#admLista');
     L.addEventListener('change',e=>{
       const c=e.target.closest('.adm-user');if(!c)return;
-      if(e.target.matches('[data-f=papel]')){const sb=c.querySelector('[data-setorbox]');if(sb)sb.hidden=e.target.value==='admin'}
+      if(e.target.matches('[data-f=papel]')){const sb=c.querySelector('[data-setorbox]');if(sb)sb.hidden=/^admin/.test(e.target.value)}
       if(e.target.matches('[data-mark]')){e.target.checked?marcados.add(c.dataset.id):marcados.delete(c.dataset.id);desenhaLote();return}
     });
     L.addEventListener('click',async e=>{
@@ -332,7 +335,7 @@
       <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="turnos">Todos os turnos</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
       <p id="admMsg" class="adm-msg" hidden></p>
       <div id="admConteudo"><p class="adm-vazio">Carregando…</p></div>
-      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
+      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Admin da loja</b>: abre e edita as escalas das contas da mesma cidade, sem mudar contas. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
     document.body.appendChild(ov);
     ov.querySelector('#admFechar').addEventListener('click',fechaPainel);
     ov.querySelector('.adm-abas').addEventListener('click',e=>{const b=e.target.closest('button[data-aba]');if(!b)return;aba=b.dataset.aba;mostra()});
@@ -354,5 +357,5 @@
     });
     document.body.classList.add('adm-aberto');
   }
-  window.abrirAdmin=c=>{if(ov)return;ctx=c;aba='usuarios';monta();carrega()};
+  window.abrirAdmin=c=>{if(ov)return;ctx=c;aba='usuarios';monta();if(soLoja()){ov.querySelectorAll('.adm-abas button').forEach(b=>{if(!['usuarios','turnos'].includes(b.dataset.aba))b.remove()});ov.querySelector('.adm-head h2').textContent='Contas da loja';ov.querySelector('#admNiveis').innerHTML='Você é <b>admin da loja</b>: vê e edita as escalas das contas da sua cidade. Para criar ou mudar contas, fale com o administrador geral.'}carrega()};
 })();

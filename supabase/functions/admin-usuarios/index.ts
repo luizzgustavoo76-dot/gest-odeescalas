@@ -7,7 +7,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const NIVEIS = ["admin", "usuario"];
+const NIVEIS = ["admin", "admin_loja", "usuario"];
 const SETORES = ["frente-caixa", "acougue-frios", "loja-deposito", "padaria", "horti-fruit"];
 /* cidade em que a pessoa trabalha (define a convenção coletiva aplicada); vazio = não informada */
 const CIDADES = ["araruna", "sao-pedro-do-ivai", "peabiru", "campo-mourao", "engenheiro-beltrao", "terra-boa"];
@@ -26,16 +26,19 @@ export async function tratar(req: Request, admin: any): Promise<Response> {
   const { data: quem, error: eAuth } = await admin.auth.getUser(token);
   if (eAuth || !quem?.user) return falha("Sessão inválida. Entre novamente.", 401);
   const eu = quem.user.id;
-  const { data: meu } = await admin.from("perfis").select("papel").eq("id", eu).maybeSingle();
-  if (!meu || meu.papel !== "admin") return falha("Só administradores podem fazer isso.", 403);
+  const { data: meu } = await admin.from("perfis").select("papel,cidade").eq("id", eu).maybeSingle();
+  /* build 358: "admin da loja" só lista as contas da própria cidade (para abrir as escalas delas); o resto é do admin geral */
+  const lojaSo: string | null = meu?.papel === "admin_loja" && meu.cidade ? String(meu.cidade) : null;
+  if (!meu || (meu.papel !== "admin" && !lojaSo)) return falha("Só administradores podem fazer isso.", 403);
 
   let b: any;
   try { b = await req.json(); } catch { return falha("Pedido inválido."); }
   const acao = String(b.acao || "");
+  if (lojaSo && acao !== "listar") return falha("O admin da loja só vê as contas da própria loja. Peça ao administrador geral.", 403);
 
   const nivelOk = (n: unknown) => NIVEIS.includes(String(n));
   /* setor de trabalho: só vale para "usuario"; vazio = todos os setores */
-  const setorDe = (papel: unknown, s: unknown) => (String(papel) === "admin" || !s ? null : String(s));
+  const setorDe = (papel: unknown, s: unknown) => (String(papel) === "admin" || String(papel) === "admin_loja" || !s ? null : String(s));
   const setorOk = (s: unknown) => !s || SETORES.includes(String(s));
   const cidadeOk = (c: unknown) => !c || CIDADES.includes(String(c));
   const totalAdmins = async () => {
@@ -154,7 +157,7 @@ export async function tratar(req: Request, admin: any): Promise<Response> {
         ultimo_login: u.last_sign_in_at || null, criado_em: u.created_at, confirmado: !!u.email_confirmed_at,
         bloqueado: !!(u.banned_until && new Date(u.banned_until) > new Date()),
       };
-    }).sort((a: any, b: any) => (a.nome || a.email).localeCompare(b.nome || b.email));
+    }).filter((u: any) => !lojaSo || u.cidade === lojaSo).sort((a: any, b: any) => (a.nome || a.email).localeCompare(b.nome || b.email));
     const { data: ub } = await admin.from("auditoria").select("quando").eq("acao", "backup_baixado").order("id", { ascending: false }).limit(1);
     const { count: erros } = await admin.from("auditoria").select("id", { count: "exact", head: true })
       .eq("acao", "erro_app").gt("quando", new Date(Date.now() - 864e5).toISOString());
