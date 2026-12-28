@@ -1,0 +1,60 @@
+/* build 358: arquivo só do dia, sem os nomes: reconhece quem já veio com nome num arquivo anterior, sem guardar o PIS/CPF */
+const BASE=process.env.BASE||'http://localhost:8765';
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch();
+const T=(n,ok,x='')=>{console.log((ok?'OK   ':'FALHA')+' '+n+(x?' → '+x:''));if(!ok)process.exitCode=1};
+const A=await (await b.newContext({viewport:{width:1366,height:900},timezoneId:'America/Sao_Paulo',locale:'pt-BR'})).newPage();const errs=[];A.on('pageerror',e=>errs.push(e.message));
+await A.clock.setFixedTime(new Date('2026-12-24T17:20:00-03:00'));
+await A.route('**/supabase.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(__dirname+'/supabase-simulado.js','utf8')}));
+await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.SUPABASE_CONFIG={url:'http://x',anonKey:'y'}"}));
+await A.goto(BASE+'/index.html');await A.fill('#loginEmail','a@a');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(1500);
+/* o banco simulado: código = "cfff" + número de trás para frente (no banco de verdade é HMAC com a chave do cofre) */
+await A.evaluate(()=>{window.__rpc=window.__rpc||{};window.__rpc.codigos_ponto=a=>({data:(a.p_pis||[]).map(p=>({pis:p,codigo:'cfff'+p.split('').reverse().join('').slice(0,12)})),error:null})});
+await A.evaluate(()=>{window.SEM_POPUP_RETORNO=1;state.baseMonday='2026-12-06';
+ const N=['Ana Ribeiro','Bruno Costa','Carla Souza','Dora Lima','Elian'];
+ state.selectedSector='loja-deposito';for(let i=0;i<4;i++){state.selectedWeek=i;setActive(5)}
+ N.forEach((n,i)=>roster()[i].name=n);
+ sector().weeks.forEach(w=>{w.employees.forEach((e,i)=>{e.name=N[i];e.offDays=['sábado'];e.sundayWork=false;e.shift=0});
+  Object.assign(w.shifts[0],{start:'07:00',lunchStart:'12:00',lunchEnd:'14:00',end:'17:24'})});
+ state.selectedWeek=2;render()});
+const pad=(s,n)=>String(s).padEnd(n,' '),P=i=>String(i).padStart(12,'0');
+const arq=(nome,cad,bats)=>{let n=0;const L=[pad(('000000000'+'1'+'1'+pad('12345678000199',14)+pad('',12)).padEnd(37)+pad('MERCADO TESTE LTDA',150),220)+'241220261703'];
+ cad.forEach(([p,x])=>L.push(String(++n).padStart(9,'0')+'5'+'22122026'+'0800'+'I'+P(p)+pad(x,52)));
+ bats.forEach(([d,p,hs])=>hs.forEach(h=>L.push(String(++n).padStart(9,'0')+'3'+d+h+P(p))));fs.writeFileSync(nome,L.join('\r\n')+'\r\n')};
+/* 15 e 18: a mesma pessoa com dois cadastros no relógio; "Elian" está com o nome curto na escala; 17 é de fora */
+const cad=[[11,'ANA RIBEIRO'],[12,'BRUNO COSTA'],[13,'CARLA SOUZA'],[14,'DORA LIMA'],[18,'DORA LIMA'],[15,'ELIAN MARCOS DA SILVA'],[17,'RITA MELO']],Q=[11,12,13,14,15,17];
+const cheio=['0700','1200','1400','1724'];
+arq('/tmp/afd-358-tudo.txt',cad,['21122026','22122026'].flatMap(d=>Q.map(p=>[d,p,cheio])));
+arq('/tmp/afd-358-dia.txt',[],Q.map(p=>['23122026',p,p===13?['0710','1200','1400','1724']:cheio]));
+arq('/tmp/afd-358-novo.txt',[],[...Q,31,32,33].map(p=>['24122026',p,['0700']]));
+const semanas=()=>A.evaluate(()=>JSON.stringify(Object.values(state.sectors).map(s=>s.weeks))),w0=await semanas();
+const abre=async f=>{await A.setInputFiles('#afdFile',f);await A.waitForTimeout(1200)};
+const ponto=()=>A.evaluate(()=>({p:state.sectors['loja-deposito'].ponto||{},f:state.sectors[afdConferir.setoresConta()[0]].pontoFora||{}}));
+const aviso=()=>A.locator('#afdSemNomes').count();
+await abre('/tmp/afd-358-dia.txt');
+T('primeira vez, sem conhecer ninguém: avisa',await aviso()===1);
+await A.click('#afdSemNomes [data-e="abre"]');await A.waitForTimeout(800);
+let x=await ponto();
+T('aberto assim mesmo: ninguém recebe batida errada',!Object.keys(x.p).length&&Object.keys(x.f.nomes||{}).length===6);
+await abre('/tmp/afd-358-tudo.txt');x=await ponto();
+T('arquivo completo: não avisa e liga os cinco',await aviso()===0&&Object.keys(x.p['2026-12-22']||{}).length===5,JSON.stringify(Object.keys(x.p['2026-12-22']||{})));
+await abre('/tmp/afd-358-dia.txt');x=await ponto();
+T('arquivo só do dia: não avisa',await aviso()===0);
+T('arquivo só do dia: reconhece os cinco (nome repetido no relógio e nome curto também)',Object.keys(x.p['2026-12-23']||{}).sort().join()==='Ana Ribeiro,Bruno Costa,Carla Souza,Dora Lima,Elian',JSON.stringify(x.p['2026-12-23']));
+T('as batidas vão para a pessoa certa',JSON.stringify(x.p['2026-12-23']['Carla Souza'])==='[430,720,840,1044]');
+T('os dias anteriores continuam guardados',Object.keys(x.p['2026-12-21']).length===5&&Object.keys(x.p['2026-12-22']).length===5);
+T('quem é de fora da escala mantém o nome',Object.values(x.f.nomes).join()==='RITA MELO'&&Object.keys(x.f.ponto['2026-12-23']).length===1,JSON.stringify(x.f.nomes));
+/* só o código da ficha (guardado antes deste build) */
+await A.evaluate(()=>{Object.values(state.sectors).forEach(s=>{delete s.pontoNomes;if(s.ponto)delete s.ponto['2026-12-23']})});
+await abre('/tmp/afd-358-dia.txt');x=await ponto();
+T('sem o nome guardado, vale o código que já está na ficha',['Ana Ribeiro','Bruno Costa','Carla Souza'].every(n=>(x.p['2026-12-23']||{})[n]),JSON.stringify(Object.keys(x.p['2026-12-23']||{})));
+await A.evaluate(()=>document.querySelectorAll('#afdSemNomes [data-e="nao"]').forEach(b=>b.click()));
+await abre('/tmp/afd-358-tudo.txt');await abre('/tmp/afd-358-novo.txt');
+T('gente que o app não conhece: volta a avisar',await aviso()===1);
+await A.click('#afdSemNomes [data-e="nao"]');await A.waitForTimeout(400);x=await ponto();
+T('"Vou gerar de novo" não guarda nada',!x.p['2026-12-24']);
+const j=await A.evaluate(()=>JSON.stringify([state.sectors,state.roster]));
+T('nenhum PIS/CPF fica salvo',[...Q,18,31,32,33].every(p=>!j.includes(P(p))));
+T('a escala não muda',w0===await semanas());
+T('sem erros na página',!errs.length,errs.join(' | '));
+await b.close();})();

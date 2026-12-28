@@ -139,6 +139,21 @@
      Também troca o que já estava guardado em "fora da escala" com o número (versões antes do 322).
      Sem internet ou sem resposta do banco, a pessoa fica identificada pelo nome do relógio ("N:" + nome), nunca pelo número. */
   const EH_NUM = /^\d{11,14}$/;
+  /* build 358: o arquivo só do dia vem sem os nomes. Quem já apareceu com nome num arquivo anterior é reconhecido pelo código do relógio:
+     1) nome do relógio guardado no setor (pontoNomes); 2) guardado em "fora da escala"; 3) nome da ficha que já tem esse código. */
+  function completaNomes(afd, foras) {
+    const sabe = new Map(),
+      poe = (c, n) => EH_COD.test(c) && !semNomePonto(nomeLimpo(n)) && !sabe.has(c) && sabe.set(c, n),
+      ks = typeof setoresConta === 'function' ? setoresConta() : [];
+    ks.forEach((k) => Object.entries((state.sectors[k] && state.sectors[k].pontoNomes) || {}).forEach(([c, n]) => poe(c, n)));
+    foras.forEach((f) => Object.entries(f.nomes || {}).forEach(([c, n]) => poe(c, n)));
+    ks.forEach((k) => ((state.roster && state.roster[k]) || []).forEach((r) => r && r.name && !SEM_NOME.test(r.name) && (r.afdCod || []).forEach((c) => poe(c, r.name))));
+    Object.values(afd.punches).forEach((o) =>
+      Object.keys(o).forEach((c) => {
+        if (semNomePonto(afd.names[c]) && sabe.has(c)) afd.names[c] = sabe.get(c);
+      }),
+    );
+  }
   const FORA_CAMPOS = ['nomes', 'ponto', 'pontoAj', 'pontoJust', 'apr'];
   async function trocaPis(afd) {
     const foras = (typeof setoresConta === 'function' ? setoresConta() : [])
@@ -189,6 +204,7 @@
       });
       afd.punches[d] = o;
     });
+    completaNomes(afd, foras);
     lembraNomes(afd.names);
     /* o que já estava guardado com o número, ou pelo nome quando o banco não respondeu, passa para o código */
     foras.forEach((f) =>
@@ -251,8 +267,9 @@
       ov.id = 'afdSemNomes';
       ov.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true" aria-label="Arquivo sem os nomes"><h3 style="margin:0 0 8px">⚠️ Este arquivo veio sem os nomes</h3>
         <p><b>${x.n} de ${x.total} pessoas</b> que bateram ponto aparecem só com o número. Assim o app não sabe quem é quem.</p>
-        <p>Isso acontece quando o arquivo é gerado só de um período curto. <b>Gere de novo no programa do relógio</b> com:</p>
+        <p>Isso acontece quando o arquivo é gerado só de um período curto e o app ainda não conhece as pessoas. <b>Gere uma vez no programa do relógio</b> com:</p>
         <ul><li>data inicial: <b>${DATA_ANTIGA}</b></li><li>data final: <b>hoje</b></li></ul>
+        <p>Depois disso, o arquivo pode ser <b>só do dia</b>.</p>
         <p><small>Se abrir assim mesmo, dá para ver os horários, mas sem os nomes. Quem não foi reconhecido não conta como falta.</small></p>
         <div class="ask-actions"><button type="button" class="button outline" data-e="abre">Abrir assim mesmo</button><button type="button" class="button" data-e="nao">Vou gerar de novo</button></div></div>`;
       const fim = (v) => {
@@ -1557,6 +1574,8 @@
         e = acha(nm, emps);
       porPis.set(pis, e);
       if (e) ds.forEach((d) => comBatida.add(d));
+      /* build 358: guarda o nome que veio do relógio junto do código (nunca o PIS/CPF), para o próximo arquivo poder ser só do dia */
+      if (e && EH_COD.test(pis) && !semNomePonto(nm)) (sec.pontoNomes = sec.pontoNomes || {})[pis] = nm;
       /* build 323: nome igual ou já confirmado: a ficha passa a guardar o código do relógio dessa pessoa */
       if (e && nm && (norm(e.name) === norm(nm) || aliasDe(e).includes(norm(nm)))) guardaCod(registroDe(e), nm);
     });
