@@ -827,7 +827,7 @@ function renderCompliance() {
         : 'EC 141/2026 na fase final: limite de 40h semanais e 2 dias de descanso.';
   const sorted = [...list].sort((a, b) => order[a.level] - order[b.level]),
     errors = list.filter((x) => x.level === 'erro').length;
-  const abertos = [...document.querySelectorAll('#compliancePanel .findings details[open]')].map((d) => d.dataset.nivel),
+  const abertos = [...document.querySelectorAll('#compliancePanel .findings details[open], #pontosAtencao details[open]')].map((d) => d.dataset.nivel),
     dobra = (nivel, rot, html) => (html ? `<details class="erros-dobra ${nivel}" data-nivel="${nivel}"${abertos.includes(nivel) ? ' open' : ''}><summary>${rot}</summary>${html}</details>` : ''),
     conta = (n, um, varios) => n + ' ' + (n === 1 ? um : varios),
     cartoes = (l) =>
@@ -838,11 +838,15 @@ function renderCompliance() {
         )
         .join('');
   const deNivel = (n) => sorted.filter((x) => x.level === n);
-  const items = sorted.length
+  /* os pontos de atenção ficam entre a Configuração da semana e a Prévia; aqui embaixo seguem os erros de lei e as informações */
+  const atencao = deNivel('atenção'),
+    pa = document.getElementById('pontosAtencao');
+  pa.hidden = !atencao.length;
+  pa.innerHTML = dobra('atencao', conta(atencao.length, 'ponto de atenção', 'pontos de atenção') + ' nas 4 semanas', atencao.length ? `<div class="pa-lista">${cartoes(atencao)}</div>` : '');
+  const items = sorted.length > atencao.length
     ? dobra('erro', conta(errors, 'erro de lei', 'erros de lei'), cartoes(deNivel('erro'))) +
-      dobra('atencao', conta(deNivel('atenção').length, 'ponto de atenção', 'pontos de atenção'), cartoes(deNivel('atenção'))) +
       dobra('info', conta(deNivel('info').length, 'informação', 'informações') + ' sobre feriados e CCT', cartoes(deNivel('info')))
-    : '<p class="empty-alert">Nenhuma pendência encontrada nas quatro semanas deste setor.</p>';
+    : `<p class="empty-alert">${atencao.length ? 'Nenhum erro de lei. Os pontos de atenção estão em cima da prévia da escala.' : 'Nenhuma pendência encontrada nas quatro semanas deste setor.'}</p>`;
   document.getElementById('compliancePanel').innerHTML =
     `<div class="section-heading"><div><p class="eyebrow">CONFORMIDADE TRABALHISTA</p><h2>CLT, EC 141/2026 e ${cctIvai() ? 'CCT de Ivaiporã e Região (São Pedro do Ivaí)' : cctCia() ? 'CCT de Cianorte e Região (Terra Boa)' : 'CCT de Campo Mourão'}</h2><p>${phase}</p></div><span class="tag ${errors ? 'tag-error' : 'tag-ok'}">${errors ? errors + ' erro' + (errors === 1 ? '' : 's') + ' de lei' : 'Sem erros de lei'}</span></div>
   <div class="legal-cards"><div><strong>${hm(dur * days)}</strong><span>Jornada semanal do modelo ${w.model} (limite ${limit}h)</span></div><div><strong>${hm(dur)}</strong><span>Jornada diária${dur > 480 ? ' — acima de 8h, exige compensação em norma coletiva (art. 59 da CLT)' : ''}</span></div><div><strong>${neededOff()}</strong><span>Dia${neededOff() === 1 ? '' : 's'} de folga por semana neste modelo</span></div><div><strong>${hm(dur + EXTRA_MAX)}</strong><span>Jornada máxima por dia com até 1h30 de hora extra (limite legal: 10h)</span></div></div>
