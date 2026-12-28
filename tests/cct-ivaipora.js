@@ -22,11 +22,11 @@ T('São Pedro: regras citam cláusulas da CCT de Ivaiporã',/cl\. 25/.test(sp.tx
 T('São Pedro: texto do fechamento sem limite 22h/18h',/não limita/.test(sp.fh),sp.fh);
 T('São Pedro: etiqueta sem "a confirmar"',!/confirmar/.test(sp.tag),sp.tag);
 // fechamento após 18h domingo não gera aviso em SPI
-const av=await A.evaluate(()=>{state.settings.sundayClose='19:00';render();const a=document.querySelector('#compliancePanel .findings').textContent;window.defineCidade('campo-mourao');const b=document.querySelector('#compliancePanel .findings').textContent;state.settings.sundayClose='18:00';window.defineCidade('sao-pedro-do-ivai');return {a:/domingos após 18h/.test(a),b:/domingos após 18h/.test(b)}});
+const av=await A.evaluate(()=>{state.settings.sundayClose='19:00';render();const a=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);window.defineCidade('campo-mourao');const b=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);state.settings.sundayClose='18:00';window.defineCidade('sao-pedro-do-ivai');return {a:/domingos após 18h/.test(a),b:/domingos após 18h/.test(b)}});
 T('aviso de domingo após 18h só em Campo Mourão',!av.a&&av.b,JSON.stringify(av));
 // folga pelo domingo em feriado aberto (com acordo) → erro em SPI
 const fe=await A.evaluate(()=>{state.settings.feriados={'2026-12-19':{tipo:'normal'}};state.selectedWeek=1;const w=sector().weeks[1];const e=w.employees[0];e.sundayWork=true;e.offDays=['sábado'];render();
- const t=document.querySelector('#compliancePanel .findings').textContent;return /folga pelo domingo trabalhado caindo em feriado/.test(t)});
+ const t=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);return /folga pelo domingo trabalhado caindo em feriado/.test(t)});
 T('São Pedro: folga do domingo em feriado aberto é erro (cl. 25 §1º)',fe);
 const rs=await A.evaluate(()=>{const w=sector().weeks[0];roster()[1].restricted=true;w.employees[1].restricted=true;w.employees[1].fixo=w.shifts.length-1;w.employees[1].shift=w.shifts.length-1;render();return document.getElementById('compliancePanel').textContent});
 T('São Pedro: restrição 18h explica que é da ficha, não da CCT',/A CCT de Ivaiporã não tem essa regra/.test(rs));

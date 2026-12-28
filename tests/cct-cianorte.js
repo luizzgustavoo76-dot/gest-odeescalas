@@ -21,13 +21,13 @@ T('regras citam cláusulas 29 e 34',/cl\. 29/.test(tb.txt)&&/cl\. 34/.test(tb.tx
 T('sem compensação natalina de Campo Mourão',!/compensação natalina/.test(tb.txt));
 T('texto do horário de feriado 8h–18h',/8h às 18h/.test(tb.fh),tb.fh);
 T('etiqueta sem "a confirmar"',!/confirmar/.test(tb.tag),tb.tag);
-const av=await A.evaluate(()=>{state.settings.weekClose='22:30';state.settings.sundayClose='19:00';render();const t=document.querySelector('#compliancePanel .findings').textContent;state.settings.weekClose='19:30';state.settings.sundayClose='13:00';render();return {seg:/após 22h/.test(t),dom:/domingos após 18h/.test(t)}});
+const av=await A.evaluate(()=>{state.settings.weekClose='22:30';state.settings.sundayClose='19:00';render();const t=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);state.settings.weekClose='19:30';state.settings.sundayClose='13:00';render();return {seg:/após 22h/.test(t),dom:/domingos após 18h/.test(t)}});
 T('sem limite de 22h de seg a sáb, mas domingo até 18h',!av.seg&&av.dom,JSON.stringify(av));
-const fh=await A.evaluate(()=>{state.selectedWeek=1;state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'08:00',fecha:'21:00'}};render();const t=document.querySelector('#compliancePanel .findings').textContent;
- state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'08:00',fecha:'20:00'}};render();const t2=document.querySelector('#compliancePanel .findings').textContent;return {a:/cl\. 29\) o trabalho em feriado vai das 8h às 20h/.test(t),b:/cl\. 29\) o trabalho em feriado vai/.test(t2)}});
+const fh=await A.evaluate(()=>{state.selectedWeek=1;state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'08:00',fecha:'21:00'}};render();const t=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);
+ state.settings.feriados={'2026-12-19':{tipo:'especial',abre:'08:00',fecha:'20:00'}};render();const t2=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);return {a:/cl\. 29\) o trabalho em feriado vai das 8h às 20h/.test(t),b:/cl\. 29\) o trabalho em feriado vai/.test(t2)}});
 T('feriado em sábado até 21h dá aviso; até 20h não',fh.a&&!fh.b,JSON.stringify(fh));
 const fe=await A.evaluate(()=>{state.settings.feriados={'2026-12-19':{tipo:'normal'}};state.settings.betaFeriado=false;const w=sector().weeks[1];const e=w.employees[0];e.sundayWork=true;e.offDays=['sábado'];render();
- const t=document.querySelector('#compliancePanel .findings').textContent;state.settings.betaFeriado=true;return /proíbe compensar o domingo trabalhado em feriado \(cl\. 34/.test(t)});
+ const t=(document.querySelector('#compliancePanel .findings').textContent+document.getElementById('pontosAtencao').textContent);state.settings.betaFeriado=true;return /proíbe compensar o domingo trabalhado em feriado \(cl\. 34/.test(t)});
 T('folga do domingo em feriado é erro (cl. 34, b)',fe);
 const cm=await A.evaluate(()=>{window.defineCidade('campo-mourao');const h=holiday(new Date('2027-03-28T12:00:00'));return h&&h.closed&&/CCT de Campo Mourão/.test(document.getElementById('compliancePanel').textContent)});
 T('Campo Mourão continua igual (Páscoa fechada)',cm);
