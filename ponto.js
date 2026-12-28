@@ -82,7 +82,7 @@ function carregarPonto(dia, ini0){
     junta(o, n=>chave(k,n), (n,p)=>p.slice(p.indexOf('|')+1)); }
   const f=foraDaEscala(); if(f){ const eDe=n=>dono[ptNorm(f.nomes?.[n]||'')]; // build 325: já tem linha com o nome dela: soma ali, não abre outra
     for(const d in (f.ponto||{})) for(const n in f.ponto[d]){ const p=eDe(n); if(p && f.ponto[d][n].length){ comPonto.add(p); if(!(A.visto[p]>=d)) A.visto[p]=d; } }
-    junta(f, n=>eDe(n)||'fora|'+n, (n,p)=>p.startsWith('fora|')? f.nomes?.[n]||`PIS ${n}` : p.slice(p.indexOf('|')+1)); for(const p in (f.apr||{})) A.apr['fora|'+p]=true; }
+    junta(f, n=>eDe(n)||'fora|'+n, (n,p)=>p.startsWith('fora|')? f.nomes?.[n]||`SEM NOME ${String(n).slice(-4)}` : p.slice(p.indexOf('|')+1)); for(const p in (f.apr||{})) A.apr['fora|'+p]=true; }
   for(const p in soma) for(const d in soma[p]){ const {bat,mais,menos}=soma[p][d];
     const v=[...new Set([...bat.filter(h=>!(h in menos)), ...Object.keys(mais).map(Number)])].sort((a,b)=>a-b);
     if(v.length){ poe(A.bat,p,d,v); if(d>A.maxDia) A.maxDia=d; }

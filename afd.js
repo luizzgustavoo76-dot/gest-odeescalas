@@ -132,6 +132,9 @@
   }
 
   const semNome = (k) => 'SEM NOME ' + String(k).slice(-4);
+  /* build 357: rótulo antigo "PIS 0123…" (versões antes do 323) carrega o número: não serve como nome */
+  const ROT_PIS = /PIS\s*\d{6,}/;
+  const nomeLimpo = (n) => (n && !ROT_PIS.test(n) ? n : '');
   /* build 323: troca o PIS/CPF de cada pessoa do arquivo pelo código do relógio, antes de qualquer coisa ser guardada.
      Também troca o que já estava guardado em "fora da escala" com o número (versões antes do 322).
      Sem internet ou sem resposta do banco, a pessoa fica identificada pelo nome do relógio ("N:" + nome), nunca pelo número. */
@@ -158,7 +161,7 @@
         cod = null;
       }
     }
-    const nomeDe = (k) => afd.names[k] || foras.map((f) => f.nomes && f.nomes[k]).find(Boolean) || '';
+    const nomeDe = (k) => nomeLimpo(afd.names[k]) || foras.map((f) => nomeLimpo(f.nomes && f.nomes[k])).find(Boolean) || '';
     const usadas = new Map(); /* chave nova por nome, para não juntar duas pessoas com o mesmo nome */
     const novaDe = new Map();
     const nova = (k) => {
@@ -205,6 +208,8 @@
         else Object.values(o).forEach((x) => x && troca(x));
       }),
     );
+    /* build 357: tira o número do rótulo de quem veio sem nome ("PIS 0123…" vira "SEM NOME" e o fim do código) */
+    foras.forEach((f) => f.nomes && Object.keys(f.nomes).forEach((k) => ROT_PIS.test(f.nomes[k] || '') && (f.nomes[k] = semNome(k))));
     afd.comCodigo = !!cod;
     return afd;
   }
@@ -937,7 +942,7 @@
       Object.entries(afd.punches[d]).forEach(([p, v]) => {
         if (daEscala[p]) return;
         (f.ponto[d] = f.ponto[d] || {})[p] = v;
-        f.nomes[p] = afd.names[p] || f.nomes[p] || semNome(p);
+        f.nomes[p] = nomeLimpo(afd.names[p]) || nomeLimpo(f.nomes[p]) || semNome(p);
       });
     });
     /* build 317: quem passou a ser reconhecido leva junto o que foi corrigido à mão (batida lançada, justificativa, aprendiz) */
