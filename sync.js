@@ -54,6 +54,8 @@
   let offline=false,blank=false,me=null,alvo=null,alvoNome='',perfil=null,timer=null,pushing=false,again=false,applying=false,channel=null,pronto=false,uiOk=false;
   window.nomeDaConta=()=>(perfil&&perfil.nome)||''; /* build 339: quem imprimiu, no aviso "mudou depois de impressa" */
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
+  /* build 360: admin da loja abre as contas da própria cidade (o banco só deixa ver essas) */
+  const veOutras=()=>!!perfil&&(perfil.papel==='admin'||(perfil.papel==='admin_loja'&&!!perfil.cidade));
   window.souAdmin=ehAdmin;
   /* build 323: o banco troca o PIS/CPF do relógio por um código (a chave fica no cofre do banco). Devolve {número: código} ou null. */
   window.codigosPonto=async lista=>{if(!me||!lista||!lista.length)return null;try{const {data,error}=await sb.rpc('codigos_ponto',{p_pis:lista});if(error||!Array.isArray(data))return null;const o={};data.forEach(r=>{if(r&&r.pis&&/^c[0-9a-f]{15}$/.test(r.codigo||''))o[r.pis]=r.codigo});return Object.keys(o).length?o:null}catch(e){return null}};
@@ -167,7 +169,7 @@
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('undoMenu')&&!$('undoMenu').hidden)fechaUndo()});
   $('histBtn').addEventListener('click',()=>abreHistorico());
   $('linkEqBtn').addEventListener('click',()=>{try{$('userMenu').hidden=true}catch(e){}if(typeof window.abreLinkEscala==='function')window.abreLinkEscala()});
-  $('adminBtn').addEventListener('click',()=>{if(window.abrirAdmin)window.abrirAdmin({sb,eu:me,abrirComo:trocarAlvo,alvo:()=>alvo})});
+  $('adminBtn').addEventListener('click',()=>{if(window.abrirAdmin)window.abrirAdmin({sb,eu:me,abrirComo:trocarAlvo,alvo:()=>alvo,papel:perfil&&perfil.papel})});
 
   /* ---------- erros do app ---------- */
   // os erros também vão para a aba Atividade do administrador (função registrar_erro, no máx. 20 por hora por conta)
@@ -710,7 +712,7 @@
   vc.innerHTML='<span id="verComoTxt"></span><button type="button" class="button" id="verComoVolta">Voltar aos meus dados</button>';
   if(mainEl)mainEl.insertBefore(vc,mainEl.firstChild);
   async function trocarAlvo(id,nome){
-    if(!ehAdmin()||!me||!id)return false;
+    if(!veOutras()||!me||!id)return false;
     await salvaAgora();
     if(naoSalvo()){warn('Sem internet: espere salvar as alterações desta conta antes de abrir outra.');return false}
     alvo=id;alvoNome=id===me.id?'':(nome||'outra conta');
@@ -777,10 +779,10 @@
     {const u=lsUso();if(u&&Date.now()-u>inatLimite()){try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}saindoInat=true;sair();return}
       ultimoUso=Date.now();try{localStorage.setItem(CH_USO,String(ultimoUso))}catch(e){}}
     /* build 345: no botão do topo aparece só o nome (o nível cortava no meio); nome e nível inteiros ficam no menu da conta */
-    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
+    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':perfil.papel==='admin_loja'?'admin da loja':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
       w.textContent=perfil.nome||user.email;if(nv){const s=document.createElement('span');s.className='who-nivel';s.textContent=' · '+nv;w.append(s)}}
     {const av=$('userAv'),n=(perfil.nome||user.email||'?').trim();if(av)av.textContent=n.charAt(0).toUpperCase();const mw=$('userMenuWho');if(mw)mw.textContent=$('userWho').textContent}
-    $('adminBtn').hidden=!ehAdmin();bar.hidden=false;
+    $('adminBtn').hidden=!veOutras();bar.hidden=false;
     if(await carregar(true)){travaSetor();tempoReal();if(ehAdmin())lembraBackup()}
   }
   let lembrou=false;

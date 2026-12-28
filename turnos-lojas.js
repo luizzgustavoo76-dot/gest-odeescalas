@@ -138,7 +138,7 @@
       if (!state.settings.semanaDom) migraSemanaDomingo();
       const tem = new Set((linhas[u.id] || []).filter((l) => l.dados && l.dados.weeks).map((l) => l.setor));
       const setores = Object.keys(SECTORS)
-        .filter((k) => tem.has(k) && (!u.setor || u.papel === 'admin' || u.setor === k))
+        .filter((k) => tem.has(k) && (!u.setor || u.papel === 'admin' || u.papel === 'admin_loja' || u.setor === k))
         .map((k) => resumoSetor(k, wi));
       const feriados = DAYS.map((d) => ({ d, h: holiday(date(d[0], wi)) }))
         .filter((x) => x.h)
