@@ -23,7 +23,8 @@ await A.route('**/supabase-config.js*',r=>r.fulfill({contentType:'application/ja
 await A.goto(BASE+'/index.html');await A.fill('#loginEmail','l@x');await A.fill('#loginPass','ok');await A.click('#loginBtn');await A.waitForTimeout(2200);
 await A.evaluate(()=>document.querySelectorAll('.ask-overlay').forEach(o=>o.remove()));
 /* a escala de cada pessoa (nome, folgas, turno, domingo) das outras contas; o app pode gravar campos de controle ao abrir a conta */
-const nuvem=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono!=='lj'&&e.setor!=='_config').map(e=>[e.dono,e.setor,(e.dados.weeks||[]).map(w=>(w.employees||[]).map(x=>[x.name,x.offDays,x.shift,x.sundayWork]))])));
+/* só os setores que já tinham escala: abrir a conta grava os setores vazios que faltam, como acontece com o administrador geral */
+const nuvem=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono!=='lj'&&e.setor==='padaria').map(e=>[e.dono,e.setor,(e.dados.weeks||[]).map(w=>(w.employees||[]).map(x=>[x.name,x.offDays,x.shift,x.sundayWork]))])));
 const chaves=()=>A.evaluate(()=>JSON.stringify(__db.escalas.filter(e=>e.dono==='ar1').map(e=>[e.setor,Object.keys(e.dados).sort()])));
 const n0=await nuvem();
 T('admin da loja vê o botão do painel',await A.evaluate(()=>!document.getElementById('adminBtn').hidden));
