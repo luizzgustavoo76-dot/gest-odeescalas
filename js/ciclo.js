@@ -74,6 +74,7 @@ function semPontoPassado() {
   return lista;
 }
 async function pedeAvancarCiclo() {
+  if (window.soVer() && !(sector().ciclos || []).some((c) => c.inicio === addDias(state.baseMonday, 28))) return toast('Esta loja ainda não montou o próximo ciclo.', 'aviso');
   /* o próximo ciclo já foi feito (está guardado): abre ele como está, não gera de novo */
   const prox = addDias(state.baseMonday, 28);
   if ((sector().ciclos || []).some((c) => c.inicio === prox)) return voltaCiclo(prox);
@@ -645,7 +646,7 @@ function voltaCiclo(ini) {
   toast('Ciclo ' + cicloTxt(ini) + ' aberto.', true);
   const mudou = avisoEquipeMudou(ini, atual);
   if (semEle.length) avisaBalao('⚠️ ' + semEle.join(', ') + (semEle.length > 1 ? ' não têm' : ' não tem') + ' o ciclo ' + cicloTxt(ini) + ' guardado.\n\nO que aparece ali é a escala do ciclo ' + cicloTxt(atual) + ', com as datas erradas. Não mude nem imprima esse setor aqui: volte antes ao ciclo ' + cicloTxt(atual) + '.' + (mudou ? '\n\n' + mudou : ''));
-  else if (mudou) avisaBalao(mudou);
+  else if (mudou && !window.soVer()) avisaBalao(mudou);
 }
 document.addEventListener('click', async (e) => {
   const av = e.target.closest && e.target.closest('#cicloAvancar'),

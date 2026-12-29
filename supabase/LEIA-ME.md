@@ -40,6 +40,7 @@ Ids dos setores: `frente-caixa`, `acougue-frios`, `loja-deposito`, `padaria`, `h
 Cada conta tem os **próprios dados** (escalas, colaboradoras, folgas), separados das outras. Uma conta nova começa em branco e importa a própria planilha. Só o administrador cria contas.
 
 - **Usuário**: vê e edita apenas os seus dados.
+- **RH, só visualização** (build 363): vê as escalas e o ponto de todas as lojas e não altera nada; o banco recusa a gravação (`rh-so-ver-363.sql`).
 - **Administrador**: gerencia contas e pode abrir e editar os dados de qualquer conta ("Abrir dados"; uma faixa amarela avisa de quem são os dados, com o botão "Voltar aos meus dados").
 
 O botão **Painel ADM** (só para administradores) tem 4 abas:

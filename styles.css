@@ -1771,3 +1771,10 @@ section.operators.cad-travado .operator-card.flutua .oc-head .remove-btn{display
 .pa-lista{display:grid;gap:8px;max-height:min(300px,45vh);overflow:auto;padding:0 14px 12px}
 .pa-lista .finding{background:#fff}
 @media print{.pontos-atencao{display:none!important}}
+/* build 363: RH, só visualização */
+#barraLojas{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;background:#fff7dc;border:1px solid #e8cf7a;border-radius:12px;padding:10px 16px;margin-bottom:14px;color:#5b4300}
+#barraLojas label{display:flex;align-items:center;gap:8px;font-weight:700}#barraLojas select{font:inherit;font-weight:700;padding:8px 12px;border-radius:10px;border:1px solid #c9c4b8;background:#fff;color:var(--ink);flex:0 1 auto;width:auto;max-width:100%;min-width:0}#barraLojas label{min-width:0;max-width:100%}
+#barraLojas span{margin-left:auto;font-weight:700}@media(max-width:760px){#barraLojas span{margin-left:0}}@media print{#barraLojas{display:none!important}}
+body.so-ver :is(.settings,.top-undo,.import-label,#undoTopBtn,#fecharCicloBtn,#mobView,#lockWeekBtn,#addEmpBar,.cad-trava,[data-sun-rem],[data-ajuste],[data-ir-periodos],[data-volta-escala],[data-imp-ok],[data-ficha-troca],.remove-btn,#addSunBar,[data-fix],.top-sep,.aus-form,.fixa-tbl:not(:has(input:checked))){display:none!important}
+body.so-ver .layout{display:block}
+body.so-ver #scheduleTable select{appearance:none;border-color:transparent!important;background:none!important;padding-left:0;padding-right:0;color:var(--ink);opacity:1;-webkit-text-fill-color:var(--ink)}

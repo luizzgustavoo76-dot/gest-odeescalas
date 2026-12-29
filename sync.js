@@ -55,7 +55,9 @@
   window.nomeDaConta=()=>(perfil&&perfil.nome)||''; /* build 339: quem imprimiu, no aviso "mudou depois de impressa" */
   const ehAdmin=()=>!!perfil&&perfil.papel==='admin';
   /* build 360: admin da loja abre as contas da própria cidade (o banco só deixa ver essas) */
-  const veOutras=()=>!!perfil&&(perfil.papel==='admin'||(perfil.papel==='admin_loja'&&!!perfil.cidade));
+  /* build 363: RH só vê: nada do que acontece na tela vai para a nuvem, e o banco também recusa */
+  const ehRh=()=>!!perfil&&perfil.papel==='rh';
+  const veOutras=()=>ehRh()||(!!perfil&&(perfil.papel==='admin'||(perfil.papel==='admin_loja'&&!!perfil.cidade)));
   window.souAdmin=ehAdmin;
   /* build 323: o banco troca o PIS/CPF do relógio por um código (a chave fica no cofre do banco). Devolve {número: código} ou null. */
   window.codigosPonto=async lista=>{if(!me||!lista||!lista.length)return null;try{const {data,error}=await sb.rpc('codigos_ponto',{p_pis:lista});if(error||!Array.isArray(data))return null;const o={};data.forEach(r=>{if(r&&r.pis&&/^c[0-9a-f]{15}$/.test(r.codigo||''))o[r.pis]=r.codigo});return Object.keys(o).length?o:null}catch(e){return null}};
@@ -209,9 +211,43 @@
       }
       try{render()}catch(e){console.warn(e);status('Erro ao mostrar os dados da nuvem: '+e.message,'err')}
     }finally{applying=false}
-    zeraDesfazer();guardaOffline();
+    zeraDesfazer();guardaOffline();if(ehRh())rhBase=rhRetrato();
+  }
+  /* build 363: RH. Se algo da escala mudar na tela, volta na hora ao que está na nuvem. Trocar de ciclo pelas setas é só para ver.
+     O que o app calcula sozinho ao abrir o ponto e o relatório não conta como mudança. */
+  let rhBase=null,rhVolta=null;
+  const rhRetrato=()=>JSON.stringify([state.baseMonday,Object.keys(state.sectors).map(k=>(state.sectors[k].weeks||[]).map(w=>[w.shifts,(w.employees||[]).map(e=>[e.name,e.shift,e.offDays,!!e.sundayWork,e.station,e.pdv])])),Object.keys(state.roster||{}).map(k=>(state.roster[k]||[]).map(r=>r&&[r.name,r.aus]))]);
+  const rhNuvem=()=>Object.keys(synced).filter(k=>typeof synced[k]==='string').map(k=>({setor:k,dados:JSON.parse(synced[k]),atualizado_em:ver[k]}));
+  const rhCicloDaNuvem=()=>{try{return JSON.parse(synced._config).baseMonday===state.baseMonday}catch(e){return true}};
+  function rhConfere(){
+    if(applying||!pronto||rhBase===null||rhVolta)return;
+    const agora=rhRetrato();if(agora===rhBase)return;
+    if(JSON.parse(agora)[0]!==JSON.parse(rhBase)[0]){rhBase=agora;return}
+    rhVolta=setTimeout(()=>{rhVolta=null;if(!pronto||!ehRh())return;aplicar(rhNuvem());warn('Este acesso é só para visualizar. Nada foi alterado.')},0);
+  }
+  /* a loja salvou enquanto o RH olhava: mostra a versão nova; se ele está vendo outro ciclo, não tira a tela dele */
+  let rhNovo=null;
+  function rhAtualiza(){
+    clearTimeout(rhNovo);
+    rhNovo=setTimeout(()=>{if(!me||!pronto||!ehRh())return;
+      if(!rhCicloDaNuvem()){status('A loja mudou a escala agora. Escolha a loja de novo para ver.','busy');return}
+      carregar(false)},1200);
+  }
+  /* lojas que o RH pode abrir: a conta mexida por último em cada cidade; as outras contas da cidade ficam separadas */
+  let rhLojas=[];
+  async function rhBuscaLojas(){
+    const [p,e]=await Promise.all([sb.from('perfis').select('id,nome,email,cidade,papel'),sb.from('escalas').select('dono,setor,atualizado_em')]);
+    if(p.error||e.error)throw p.error||e.error;
+    const ult={};(e.data||[]).forEach(l=>{if(l.setor!=='_config'&&String(l.atualizado_em)>(ult[l.dono]||''))ult[l.dono]=String(l.atualizado_em)});
+    const cid=x=>{const c=window.cidadeInfo&&window.cidadeInfo(x.cidade);return c?c.nome:''};
+    const l=(p.data||[]).filter(x=>x.papel!=='rh'&&cid(x)&&ult[x.id]).sort((a,b)=>cid(a).localeCompare(cid(b),'pt-BR')||(ult[a.id]<ult[b.id]?1:-1));
+    const vista={};
+    rhLojas=l.map(x=>{const antiga=!!vista[x.cidade];vista[x.cidade]=1;const d=new Date(ult[x.id]);
+      return{id:x.id,antiga,nome:cid(x)+(antiga?' · '+(x.nome||x.email)+(isNaN(d)?'':' (mudou em '+d.toLocaleDateString('pt-BR')+')'):'')}});
+    return rhLojas;
   }
   function pendentes(){
+    if(ehRh())return[];
     const out=[];
     for(const k of SETORES()){const c=carga(k),j=JSON.stringify(c);if(j!==synced[k])out.push({setor:k,dados:c,j})}
     /* build 336: conta nova grava as configurações junto com o primeiro setor. Sem essa linha, ao reabrir, a conta parecia antiga (semana de segunda a domingo) e as folgas e os domingos eram limpos */
@@ -258,6 +294,7 @@
      na hora: confere a versão de cada setor e carrega só os que mudaram. Com alteração ainda por salvar, não mexe. */
   let conferindo=false,sumiu=0;
   async function confereNuvem(){
+    if(ehRh()&&!rhCicloDaNuvem())return;
     const livre=()=>me&&pronto&&!offline&&!timer&&!pushing&&!pendentes().length;
     if(conferindo||!livre())return;conferindo=true;
     try{
@@ -265,6 +302,7 @@
       if(error)return;
       const mud=(data||[]).filter(l=>l.atualizado_em!==ver[l.setor]&&(l.setor==='_config'||state.sectors[l.setor]!==undefined)).map(l=>l.setor);
       if(!mud.length)return;
+      if(ehRh()){rhAtualiza();return}
       const r=await sb.from('escalas').select('*').eq('dono',dono).in('setor',mud);
       if(r.error||alvo!==dono||!livre())return;
       const novas=(r.data||[]).filter(l=>{const igual=canon(l.dados)===canon(l.setor==='_config'?cfgDados():carga(l.setor));if(igual)ver[l.setor]=l.atualizado_em;return!igual});
@@ -310,7 +348,7 @@
     }finally{pushing=false;if(again){again=false;agendar()}}
   }
   let ondeAntes=null;
-  function agendar(){if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);
+  function agendar(){if(ehRh()){rhConfere();return}if(offline&&!applying){desfazOffline();return}if(!me||!pronto||applying)return;clearTimeout(timer);
     /* build 342: só trocar de semana ou de setor não é alteração: não assusta com "Alterações pendentes" (o envio confere do mesmo jeito) */
     const onde=state.selectedSector+'|'+state.selectedWeek,soOlhou=ondeAntes!==null&&onde!==ondeAntes&&!timer;ondeAntes=onde;
     if(soOlhou&&ultStatus)status(...ultStatus);else status('Alterações pendentes…','busy');timer=setTimeout(enviar,800)}
@@ -394,6 +432,7 @@
     channel=sb.channel('escalas-tempo-real').on('postgres_changes',{event:'*',schema:'public',table:'escalas'},p=>{
       const l=p.new;if(!l||!l.setor||!pronto||l.dono!==alvo)return;
       if(l.setor!=='_config'&&state.sectors[l.setor]===undefined)return;
+      if(ehRh()){if(l.atualizado_em!==ver[l.setor])rhAtualiza();return}
       const c=canon(l.dados);
       if(l.atualizado_em===ver[l.setor]||voando[l.setor]===c||sent.includes(c))return; // eco do que eu mesmo salvei (mesmo chegando antes da resposta)
       const local=l.setor==='_config'?cfgDados():carga(l.setor);
@@ -451,7 +490,7 @@
 
   /* ---------- build 292: link da escala para a equipe (só leitura) ---------- */
   let links={};const linkTimers={};
-  async function carregaLinks(){links={};try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token});await linksEmDia()}catch(e){}}
+  async function carregaLinks(){links={};if(ehRh())return;try{const {data}=await sb.from('links_escala').select('token,setor').eq('dono',alvo);(data||[]).forEach(l=>{links[l.setor]=l.token});await linksEmDia()}catch(e){}}
   /* build 343: o link só era refeito depois de salvar; ao virar o ciclo (ou fechando o app logo depois de salvar) a equipe via a escala velha.
      Ao abrir o app, confere cada link e refaz só o que estiver diferente. A escala não muda. */
   async function linksEmDia(){
@@ -481,7 +520,7 @@
   const presInfo=()=>({uid:me.id,nome:(perfil&&perfil.nome)||me.email||'Alguém',setor:presSetor,desde:presDesde});
   function presSai(){if(pres){try{pres.untrack&&pres.untrack()}catch(e){}try{sb.removeChannel(pres)}catch(e){}}pres=null;presAlvo=null;mostraOutros([])}
   function presenca(){
-    if(!me||!alvo||!pronto){if(pres)presSai();return}
+    if(!me||!alvo||!pronto||ehRh()){if(pres)presSai();return}
     const setor=state.selectedSector;
     if(pres&&presAlvo===alvo){
       if(presSetor!==setor){presSetor=setor;presDesde=Date.now();try{pres.track(presInfo())}catch(e){}}
@@ -548,7 +587,7 @@
   function botoesDesfazer(){const d=$('undoBtn'),r=$('redoBtn');if(d)d.disabled=!pilha.length;if(r)r.disabled=!refaz.length}
   function zeraDesfazer(){pilha.length=0;refaz.length=0;try{ultimo=retrato();ultimaTela=tela()}catch(e){ultimo=null}botoesDesfazer()}
   function anotaDesfazer(){
-    if(!me||!pronto||applying||desfazendo)return;
+    if(!me||!pronto||applying||desfazendo||ehRh())return;
     const agora=retrato();
     if(agora===ultimo){ultimaTela=tela();return}
     const deVerdade=mudancaDeVerdade;mudancaDeVerdade=false;
@@ -716,7 +755,7 @@
     await salvaAgora();
     if(naoSalvo()){warn('Sem internet: espere salvar as alterações desta conta antes de abrir outra.');return false}
     alvo=id;alvoNome=id===me.id?'':(nome||'outra conta');
-    vc.hidden=id===me.id;$('verComoTxt').textContent='Você está vendo e editando os dados de '+alvoNome+'.';
+    vc.hidden=id===me.id||ehRh();$('verComoTxt').textContent='Você está vendo e editando os dados de '+alvoNome+'.';
     const ok=await carregar(false);return ok;
   }
   $('verComoVolta').addEventListener('click',()=>{if(me)trocarAlvo(me.id)});
@@ -779,10 +818,17 @@
     {const u=lsUso();if(u&&Date.now()-u>inatLimite()){try{sessionStorage.setItem('escalas-saiu-inativo','1')}catch(e){}saindoInat=true;sair();return}
       ultimoUso=Date.now();try{localStorage.setItem(CH_USO,String(ultimoUso))}catch(e){}}
     /* build 345: no botão do topo aparece só o nome (o nível cortava no meio); nome e nível inteiros ficam no menu da conta */
-    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':perfil.papel==='admin_loja'?'admin da loja':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
+    {const w=$('userWho'),nv=perfil.papel==='admin'?'administrador':perfil.papel==='admin_loja'?'admin da loja':perfil.papel==='rh'?'só visualização':(perfil.setor&&typeof SECTORS!=='undefined'&&SECTORS[perfil.setor])||'';
       w.textContent=perfil.nome||user.email;if(nv){const s=document.createElement('span');s.className='who-nivel';s.textContent=' · '+nv;w.append(s)}}
     {const av=$('userAv'),n=(perfil.nome||user.email||'?').trim();if(av)av.textContent=n.charAt(0).toUpperCase();const mw=$('userMenuWho');if(mw)mw.textContent=$('userWho').textContent}
-    $('adminBtn').hidden=!veOutras();bar.hidden=false;
+    const rh=ehRh();window.ligaSoVer(rh);
+    $('adminBtn').hidden=!veOutras()||rh;['histBtn','linkEqBtn','bkMeuBtn'].forEach(i=>{$(i).hidden=rh});bar.hidden=false;
+    if(rh){
+      try{await rhBuscaLojas()}catch(e){erro('Sem conexão','Não foi possível buscar as lojas. Verifique a internet e tente de novo.',()=>entrou(user));return}
+      if(!rhLojas.length){erro('Nenhuma loja','Ainda não há escala de nenhuma loja para mostrar.',()=>entrou(user));return}
+      if(!rhLojas.some(l=>l.id===alvo))alvo=rhLojas[0].id;
+      window.barraLojas(rhLojas,alvo,async id=>{const antes=alvo;if(!(await trocarAlvo(id))&&alvo!==antes)return;window.barraLojas(rhLojas,alvo)});
+    }
     if(await carregar(true)){travaSetor();tempoReal();if(ehAdmin())lembraBackup()}
   }
   let lembrou=false;
@@ -803,7 +849,7 @@
         try{toast(m,'aviso')}catch(_){warn(m)}}}catch(e){}
   }
   function saiu(){
-    apagaOffline();
+    apagaOffline();window.ligaSoVer(false);clearTimeout(rhNovo);clearTimeout(rhVolta);rhVolta=null;rhBase=null;
     presSai();    me=null;alvo=null;perfil=null;pronto=false;window.dadosProntos=false;bar.hidden=true;if(typeof window.travaSetor==='function')window.travaSetor(null);clearTimeout(timer);timer=null;
     if(channel){sb.removeChannel(channel);channel=null}
     painel('login');status('Entre para ver as escalas','');

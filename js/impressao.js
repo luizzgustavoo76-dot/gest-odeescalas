@@ -166,7 +166,7 @@ async function printFile() {
     const n = issues().length;
     renderWarning();
     mostraErrosSemana();
-    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. ' + (window.soVer() ? 'A loja precisa corrigir antes de imprimir.' : 'Corrija aqui e tente de novo.'));
     return;
   }
   if (imprimeDireto()) return imprimeHtml(await buildPrintHtml(false), [state.selectedWeek]);
@@ -200,7 +200,7 @@ async function printNow() {
     const n = issues().length;
     renderWarning();
     mostraErrosSemana();
-    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. Corrija aqui e tente de novo.');
+    toast('Parei: a Semana ' + (state.selectedWeek + 1) + ' tem ' + n + ' erro' + (n === 1 ? '' : 's') + '. ' + (window.soVer() ? 'A loja precisa corrigir antes de imprimir.' : 'Corrija aqui e tente de novo.'));
     return;
   }
   imprimeHtml(await buildPrintHtml(false), [state.selectedWeek]);
@@ -313,7 +313,7 @@ async function printFile4() {
     render();
     renderWarning();
     mostraErrosSemana();
-    toast('A Semana ' + (ruim + 1) + ' tem erro. Corrija antes de baixar as 4 semanas.');
+    toast('A Semana ' + (ruim + 1) + ' tem erro. ' + (window.soVer() ? 'A loja precisa corrigir antes de imprimir as 4 semanas.' : 'Corrija antes de baixar as 4 semanas.'));
     return;
   }
   let head = '';

@@ -147,7 +147,7 @@ function render() {
 }
 /* semana travada: os campos da escala ficam bloqueados na tela (não dá nem para tentar mudar) */
 function marcaTravada() {
-  const tr = !!(week() && week().travada);
+  const tr = window.soVer() || !!(week() && week().travada); /* build 363: para o RH, toda semana é só para ver */
   document.body.classList.toggle('semana-travada', tr);
   document.querySelectorAll('#scheduleTable,.operator-card,#shiftsEditor,#sundaySchedule').forEach((box) =>
     box.querySelectorAll('select,input,textarea').forEach((el) => {
@@ -563,7 +563,7 @@ function abreCartao(id, abrir) {
   const h = card.querySelector('.oc-head');
   if (h) h.setAttribute('aria-expanded', vai);
   const a = card.querySelector('.oc-abrir');
-  if (a) a.textContent = vai ? '▴ fechar' : '▾ editar';
+  if (a) a.textContent = vai ? '▴ fechar' : window.soVer() ? '▾ ver' : '▾ editar';
 }
 /* build 338: tocar no nome abre a ficha por cima da escala: a página não sai do lugar */
 let fichaId = null,
@@ -600,7 +600,7 @@ function poeFicha() {
             : cad
               ? 'Cadastro travado: aqui é só para ver. Para mudar, desmarque "Travar cadastro" em Colaboradoras ativas.'
               : '';
-    p.innerHTML = (trava ? '<p class="ficha-trava">🔒 ' + trava + '</p>' : '') + '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span>' + (trava ? '' : '<button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button>') + '<button type="button" class="button" data-ficha-fecha>Pronto</button>';
+    p.innerHTML = (trava ? '<p class="ficha-trava">🔒 ' + trava + '</p>' : '') + '<span>Semana ' + (state.selectedWeek + 1) + ' · ' + range() + '</span>' + (trava ? '' : '<button type="button" class="button outline" data-ficha-troca>Trocar folga com outra pessoa</button>') + '<button type="button" class="button" data-ficha-fecha>' + (window.soVer() ? 'Fechar' : 'Pronto') + '</button>';
     c.appendChild(p);
   }
   /* cada mudança redesenha a ficha: continua no ponto em que estava */

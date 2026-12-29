@@ -3,7 +3,7 @@
    que confere no servidor se quem chamou é administrador. */
 (function(){
   const SETORES=[['frente-caixa','Frente de Caixa'],['acougue-frios','Açougue e Frios'],['loja-deposito','Loja e Depósito'],['padaria','Padaria'],['horti-fruit','Horti Fruit']];
-  const NIVEIS=[['admin','Administrador'],['admin_loja','Admin da loja'],['usuario','Usuário']];
+  const NIVEIS=[['admin','Administrador'],['admin_loja','Admin da loja'],['usuario','Usuário'],['rh','RH, só visualização']];
   /* build 360: admin da loja só vê as contas da própria cidade e abre os dados delas; não cria nem muda contas */
   const soLoja=()=>!!ctx&&ctx.papel==='admin_loja';
   const nomeNivel=id=>(NIVEIS.find(n=>n[0]===id)||[0,id])[1];
@@ -62,7 +62,7 @@
   }
   function resumo(){
     const n=lista.length,ad=lista.filter(u=>u.papel==='admin').length,bl=lista.filter(u=>u.bloqueado).length,nunca=lista.filter(u=>!u.ultimo_login).length;
-    const vazios=lista.filter(u=>!u.bloqueado&&!u.setores_salvos).length;
+    const vazios=lista.filter(u=>!u.bloqueado&&u.papel!=='rh'&&!u.setores_salvos).length;
     const alertas=[];
     if(ad<2)alertas.push('Só há '+ad+' administrador. Recomenda-se ter pelo menos 2, para não perder o acesso se uma conta for bloqueada.');
     const dias=ultimoBackup?(Date.now()-new Date(ultimoBackup))/864e5:null;
@@ -70,7 +70,7 @@
     if(erros24)alertas.push(erros24+' erro(s) do app nas últimas 24 horas. Veja na aba Atividade, filtro "Só erros do app".');
     if(nunca)alertas.push(nunca+' usuário(s) nunca entraram.');
     if(vazios)alertas.push(vazios+' conta(s) ainda sem nenhuma escala salva (ainda não importaram os dados).');
-    const tab=`<div class="adm-matriz"><table class="adm-sit"><thead><tr><th>Loja</th><th>Ciclo de hoje</th><th>Próximo ciclo</th><th>Erros</th><th>Última edição</th><th></th></tr></thead><tbody>${lista.map(u=>`<tr data-sit="${esc(u.id)}"><td>${esc(u.nome||u.email)}${nomeCidade(u)?' <small>'+esc(nomeCidade(u))+'</small>':''}${u.bloqueado?' <span class="adm-tag red">bloqueado</span>':''}</td><td>…</td><td>…</td><td>…</td><td>${fmt(u.ultima_edicao)}</td><td><button type="button" class="button outline" data-abrir="${esc(u.id)}">Abrir dados</button></td></tr>`).join('')}</tbody></table></div>`;
+    const tab=`<div class="adm-matriz"><table class="adm-sit"><thead><tr><th>Loja</th><th>Ciclo de hoje</th><th>Próximo ciclo</th><th>Erros</th><th>Última edição</th><th></th></tr></thead><tbody>${lista.filter(u=>u.papel!=='rh').map(u=>`<tr data-sit="${esc(u.id)}"><td>${esc(u.nome||u.email)}${nomeCidade(u)?' <small>'+esc(nomeCidade(u))+'</small>':''}${u.bloqueado?' <span class="adm-tag red">bloqueado</span>':''}</td><td>…</td><td>…</td><td>…</td><td>${fmt(u.ultima_edicao)}</td><td><button type="button" class="button outline" data-abrir="${esc(u.id)}">Abrir dados</button></td></tr>`).join('')}</tbody></table></div>`;
     return `<div class="adm-cards"><div><b>${n}</b><span>contas</span></div><div><b>${ad}</b><span>administradores</span></div><div><b>${n-ad}</b><span>usuários</span></div><div class="${bl?'red':''}"><b>${bl}</b><span>bloqueados</span></div></div>
       ${alertas.length?`<div class="adm-alertas">${alertas.map(a=>`<p>⚠ ${esc(a)}</p>`).join('')}</div>`:'<p class="adm-ok">✓ Nenhum alerta.</p>'}
       <h3>Como está cada loja</h3><p class="adm-ajuda">Erros: das semanas que ainda não acabaram, no ciclo de hoje e no próximo. Esta tela só mostra; para mexer, use "Abrir dados".</p>${tab}`;
@@ -92,7 +92,7 @@
         <div class="adm-campo"><label>E-mail (usado para entrar)</label><input data-f="email" type="email" autocomplete="off" value="${esc(u.email)}" placeholder="email@exemplo.com"></div>
         <div class="adm-linha"><div class="adm-campo"><label>Nome</label><input data-f="nome" value="${esc(u.nome)}" placeholder="Nome"></div>
         <div class="adm-campo"><label>Nível</label><select data-f="papel">${niveisHtml(u.papel)}</select></div>
-        <div class="adm-campo" data-setorbox ${/^admin/.test(u.papel)?'hidden':''}><label>Setor que ele vai usar</label><select data-f="setor">${setorHtml(u.setor)}</select></div>
+        <div class="adm-campo" data-setorbox ${/^(admin|rh)/.test(u.papel)?'hidden':''}><label>Setor que ele vai usar</label><select data-f="setor">${setorHtml(u.setor)}</select></div>
         <div class="adm-campo"><label>Cidade (define a convenção coletiva)</label><select data-f="cidade">${window.cidadeOpcoes(u.cidade)}</select></div></div>
           <div class="adm-rodape"><small>Criada em ${fmt(u.criado_em)} · Último acesso: ${fmt(u.ultimo_login)} (${rel(u.ultimo_login)}) · ${u.setores_salvos} de ${SETORES.length} setores com dados</small>
         <div class="adm-btns"><button type="button" class="button" data-a="salvar">Salvar</button><button type="button" class="button outline" data-a="dados">Abrir dados</button>
@@ -266,7 +266,7 @@
 
   function ligaUsuarios(){
     const box=ov.querySelector('#admConteudo');
-    box.querySelector('#nvPapel').onchange=e=>{box.querySelector('#nvSetorBox').hidden=/^admin/.test(e.target.value)};
+    box.querySelector('#nvPapel').onchange=e=>{box.querySelector('#nvSetorBox').hidden=/^(admin|rh)/.test(e.target.value)};
     box.querySelector('#nvGerar').onclick=()=>{box.querySelector('#nvSenha').value=gerarSenha()};
     let ultimo=null;
     box.querySelector('#nvCriar').onclick=async ev=>{
@@ -274,12 +274,12 @@
       const emL=limpaEmail(box.querySelector('#nvEmail').value),pe=problemaEmail(emL);
       if(pe)return aviso(pe);
       box.querySelector('#nvEmail').value=emL;
-      const corpo={acao:'criar',nome:box.querySelector('#nvNome').value,email:emL,senha:box.querySelector('#nvSenha').value,papel:box.querySelector('#nvPapel').value,setor:box.querySelector('#nvPapel').value==='admin'?'':box.querySelector('#nvSetor').value,cidade:box.querySelector('#nvCidade').value};
+      const corpo={acao:'criar',nome:box.querySelector('#nvNome').value,email:emL,senha:box.querySelector('#nvSenha').value,papel:box.querySelector('#nvPapel').value,setor:/^(admin|rh)$/.test(box.querySelector('#nvPapel').value)?'':box.querySelector('#nvSetor').value,cidade:box.querySelector('#nvCidade').value};
       b.disabled=true;b.textContent='Criando…';
       try{await chama(corpo);ultimo={e:corpo.email,s:corpo.senha};
         ['#nvNome','#nvEmail','#nvSenha'].forEach(s=>box.querySelector(s).value='');
         await carrega();
-        aviso('Conta criada. Passe o e-mail e a senha para a pessoa: ela começa com os dados em branco e importa a própria planilha.',true);
+        aviso('Conta criada. Passe o e-mail e a senha para a pessoa: '+(corpo.papel==='rh'?'ela entra e escolhe a loja no alto da tela.':'ela começa com os dados em branco e importa a própria planilha.'),true);
         const c=ov.querySelector('#nvCopiar');if(c){c.hidden=false;c.onclick=async()=>{try{await navigator.clipboard.writeText('E-mail: '+ultimo.e+'\nSenha: '+ultimo.s);c.textContent='Copiado ✓'}catch(e){c.textContent='Não deu para copiar'}}}
       }catch(e){aviso(e.message)}
       const bb=ov.querySelector('#nvCriar');if(bb){bb.disabled=false;bb.textContent='Criar usuário'}
@@ -290,7 +290,7 @@
     const L=box.querySelector('#admLista');
     L.addEventListener('change',e=>{
       const c=e.target.closest('.adm-user');if(!c)return;
-      if(e.target.matches('[data-f=papel]')){const sb=c.querySelector('[data-setorbox]');if(sb)sb.hidden=/^admin/.test(e.target.value)}
+      if(e.target.matches('[data-f=papel]')){const sb=c.querySelector('[data-setorbox]');if(sb)sb.hidden=/^(admin|rh)/.test(e.target.value)}
       if(e.target.matches('[data-mark]')){e.target.checked?marcados.add(c.dataset.id):marcados.delete(c.dataset.id);desenhaLote();return}
     });
     L.addEventListener('click',async e=>{
@@ -300,7 +300,7 @@
       if(acao==='dados'){const nome=(c.querySelector('[data-f=nome]').value||'').trim()||c.querySelector('.adm-topo span').textContent.trim();fechaPainel();ctx.abrirComo(id,nome);return}
       if(acao==='abrir'){const d=c.querySelector('.adm-det');d.hidden=!d.hidden;d.hidden?abertos.delete(id):abertos.add(id);btn.textContent=d.hidden?'Editar ▾':'Fechar ▴';return}
       if(acao==='salvar'){const emL=limpaEmail(c.querySelector('[data-f=email]').value),pe=emL?problemaEmail(emL):'';if(pe)return aviso(pe);c.querySelector('[data-f=email]').value=emL}
-      if(acao==='salvar')return rodar({acao:'atualizar',id,email:(c.querySelector('[data-f=email]').value||'').trim(),nome:c.querySelector('[data-f=nome]').value,papel:c.querySelector('[data-f=papel]').value,setor:c.querySelector('[data-f=papel]').value==='admin'?'':c.querySelector('[data-f=setor]').value,cidade:c.querySelector('[data-f=cidade]').value},'Alterações salvas.'+((c.querySelector('[data-f=email]').value||'').trim().toLowerCase()!==String(c.dataset.email||'').toLowerCase()?' O e-mail mudou: a pessoa passa a entrar com o novo e-mail (a senha continua a mesma).':''));
+      if(acao==='salvar')return rodar({acao:'atualizar',id,email:(c.querySelector('[data-f=email]').value||'').trim(),nome:c.querySelector('[data-f=nome]').value,papel:c.querySelector('[data-f=papel]').value,setor:/^(admin|rh)$/.test(c.querySelector('[data-f=papel]').value)?'':c.querySelector('[data-f=setor]').value,cidade:c.querySelector('[data-f=cidade]').value},'Alterações salvas.'+((c.querySelector('[data-f=email]').value||'').trim().toLowerCase()!==String(c.dataset.email||'').toLowerCase()?' O e-mail mudou: a pessoa passa a entrar com o novo e-mail (a senha continua a mesma).':''));
       if(acao==='senha'){extra.hidden=false;extra.innerHTML='<div class="adm-campo"><label>Nova senha (mín. 6)</label><div class="adm-inl"><input class="adm-ns" type="text" autocomplete="off"><button type="button" class="button outline" data-a="gerar">Gerar</button></div></div><div class="adm-btns"><button type="button" class="button" data-a="senha-ok">Definir senha</button><button type="button" class="button outline" data-a="cancela">Cancelar</button></div>';extra.querySelector('input').focus();return}
       if(acao==='gerar'){extra.querySelector('.adm-ns').value=gerarSenha();return}
       if(acao==='senha-ok')return rodar({acao:'senha',id,senha:extra.querySelector('.adm-ns').value},'Senha alterada. Passe a nova senha para a pessoa.');
@@ -335,7 +335,7 @@
       <nav class="adm-abas"><button type="button" data-aba="resumo">Resumo</button><button type="button" data-aba="usuarios">Usuários</button><button type="button" data-aba="turnos">Todos os turnos</button><button type="button" data-aba="atividade">Atividade</button><button type="button" data-aba="historico">Histórico de escalas</button><button type="button" data-aba="backup">Backup</button></nav>
       <p id="admMsg" class="adm-msg" hidden></p>
       <div id="admConteudo"><p class="adm-vazio">Carregando…</p></div>
-      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Admin da loja</b>: abre e edita as escalas das contas da mesma cidade, sem mudar contas. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
+      <p class="adm-ajuda" id="admNiveis">Cada conta tem os próprios dados. <b>Usuário</b>: vê e edita só os seus. <b>Admin da loja</b>: abre e edita as escalas das contas da mesma cidade, sem mudar contas. <b>RH, só visualização</b>: vê as escalas e o ponto de todas as lojas e não altera nada. <b>Administrador</b>: além disso, gerencia contas e pode abrir e editar os dados de qualquer uma. </p></div>`;
     document.body.appendChild(ov);
     ov.querySelector('#admFechar').addEventListener('click',fechaPainel);
     ov.querySelector('.adm-abas').addEventListener('click',e=>{const b=e.target.closest('button[data-aba]');if(!b)return;aba=b.dataset.aba;mostra()});
