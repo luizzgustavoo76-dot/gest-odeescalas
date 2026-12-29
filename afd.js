@@ -16,7 +16,7 @@
   const hh = (n) => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
   const dur = (n) => (n < 0 ? '-' : '') + Math.floor(Math.abs(n) / 60) + 'h' + pad(Math.abs(n) % 60);
   const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const TOL = 10; /* tolerância CLT de 10 min por dia */
+  const TOL = 10; /* tolerância de 10 min por dia: só para atraso e horas a menos (build 362: hora extra conta desde 1 min, a empresa paga cada minuto) */
 
   let nomesPonto = []; /* nomes (normalizados) do último arquivo lido */
   /* build 323: no lugar do PIS/CPF do relógio, o app usa um código embaralhado (feito pelo banco com uma chave guardada no cofre).
@@ -604,7 +604,7 @@
             if (trab > 360 && !ints.length) out.alertas.push(['erro', 'Trabalhou ' + dur(trab) + ' sem intervalo']);
             if (aprendiz && out.saldo > 0) out.alertas.push(['erro', 'Aprendiz passou das 4h em ' + dur(out.saldo) + ' (não pode fazer hora extra)']);
             else if (out.saldo > 90) out.alertas.push(['erro', 'Hora extra de ' + dur(out.saldo) + ' (máx. 1h30)']);
-            else if (out.saldo > TOL) out.alertas.push(['info', 'Hora extra de ' + dur(out.saldo)]);
+            else if (out.saldo > 0) out.alertas.push(['info', 'Hora extra de ' + dur(out.saldo)]);
             else if (out.saldo < -TOL) out.alertas.push(['atenção', 'Ficou ' + dur(-out.saldo) + ' abaixo da jornada']);
             if (!aprendiz && v[v.length - 1] < en - TOL - 15 && out.saldo < -TOL) out.alertas.push(['atenção', 'Saiu ' + hh(v[v.length - 1]) + ', antes das ' + hh(en)]);
           }
@@ -1130,10 +1130,10 @@
             });
             if (typeof x.s === 'number') {
               p.saldo += x.s;
-              if (x.s > TOL) p.extra += x.s;
+              if (x.s > 0) p.extra += x.s;
               if (x.s < -TOL) p.menos += -x.s;
             }
-            if (al2.length || (typeof x.s === 'number' && Math.abs(x.s) > TOL)) {
+            if (al2.length || (typeof x.s === 'number' && (x.s > 0 || x.s < -TOL))) {
               const o = D(p, d);
               o.prev = x.p || '';
               o.bat = v && v.length ? v : null;
@@ -1218,7 +1218,7 @@
       { k: 'menos', t: 'Horas a menos', v: (p) => p.menos },
     ].filter(Boolean);
   }
-  const saldoHtml = (x) => (x > TOL ? '<b class="afd-mais">+' + dur(x) + '</b>' : x < -TOL ? '<b class="afd-menos">' + dur(x) + '</b>' : '<span class="rel-zero">0h00</span>');
+  const saldoHtml = (x) => (x > 0 ? '<b class="afd-mais">+' + dur(x) + '</b>' : x < -TOL ? '<b class="afd-menos">' + dur(x) + '</b>' : '<span class="rel-zero">0h00</span>');
   function totaisRel(ls) {
     const t = { faltas: 0, atestado: 0, ferias: 0, atrasos: 0, atrasoMin: 0, extra: 0, menos: 0, saldo: 0 };
     ls.forEach((p) => {
@@ -1265,7 +1265,7 @@
         t += '\n';
         if (x.aus) t += '• ' + x.aus + ' (lançado na escala)\n';
         x.alertas.forEach((a) => (t += '• ' + a[1] + (a[2] === 'esquecido' ? ' ⚠ provável ponto esquecido, confira' : '') + '\n'));
-        if (!x.alertas.length && x.saldo > TOL) t += '• Hora extra de ' + dur(x.saldo) + '\n';
+        if (!x.alertas.length && x.saldo > 0) t += '• Hora extra de ' + dur(x.saldo) + '\n';
       });
     return t.trim();
   }
@@ -1283,7 +1283,7 @@
           const itens = [];
           if (x.aus) itens.push('<li><b>' + esc(x.aus) + '</b> (lançado na escala)</li>');
           x.alertas.forEach((a) => itens.push('<li>' + esc(a[1]) + (a[2] === 'esquecido' ? ' <b class="rel-esq">⚠ provável ponto esquecido, confira</b>' : '') + '</li>'));
-          if (!x.alertas.length && x.saldo > TOL) itens.push('<li>Hora extra de ' + dur(x.saldo) + '</li>');
+          if (!x.alertas.length && x.saldo > 0) itens.push('<li>Hora extra de ' + dur(x.saldo) + '</li>');
           return `<div class="rel-dia rel-${nivel}"><div class="rel-dia-top"><b>${DSEM[new Date(x.d + 'T12:00:00').getDay()]} ${brD(x.d)}</b>${x.prev ? '<span>Escala: ' + esc(x.prev) + '</span>' : ''}${x.bat ? '<span>Batidas: ' + x.bat.map(hh).join(' · ') + '</span>' : ''}${typeof x.saldo === 'number' ? '<span>Saldo do dia: ' + saldoHtml(x.saldo) + '</span>' : ''}</div><ul>${itens.join('')}</ul></div>`;
         })
         .join('') +
