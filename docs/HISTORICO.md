@@ -2,8 +2,9 @@
 
 Diário das mudanças do app, versão por versão (até o build 295 estava no README). As versões novas ficam no topo da seção "Builds".
 
-## Builds 296 a 361 (dez/2026)
+## Builds 296 a 362 (dez/2026)
 
+- **Build 362:** a hora extra conta desde o primeiro minuto (pedido do Luiz: a empresa paga cada minuto). Antes, extra de até 10 min no dia ficava fora do resumo do mês, do banco de horas, do Relatório do mês, da conferência do dia e do PDF. Os meses já guardados também são recontados, porque o saldo do dia já estava salvo em minutos. Atraso e horas a menos continuam com os 10 min de tolerância. A escala não muda. Teste `extra-desde-1-min-362.js`.
 - **Build 361:** na Conferência de ponto, os alertas de hoje param na hora em que o arquivo saiu do relógio (ou na última batida, quando o arquivo não diz a hora). Antes contavam até a hora do computador: com um arquivo das 15:24 aberto às 15:55, quem saiu para o almoço às 13:30 aparecia como atrasado sem o app ter como saber se já tinha voltado. O quadro "Alertas agora" diz até que hora foi contado. "Conferir como se fossem" continua aceitando qualquer hora. Teste `ponto-hora-do-arquivo-361.js`.
 - **Build 360:** nível novo "Admin da loja" no Painel ADM. Quem tem esse nível vê só as contas da própria cidade, abre e edita as escalas delas (e o "Todos os turnos" só da cidade), mas não cria, muda, bloqueia nem apaga contas. O administrador geral continua vendo todas as lojas. Ninguém passa para o nível novo sozinho: o administrador escolhe no Painel ADM. No banco: função `admin_loja_de` e as regras de escalas, links, histórico e perfis (arquivo `supabase/admin-da-loja-360.sql`). A escala não muda. Teste `admin-da-loja-360.js`.
 - **Build 359:** os pontos de atenção saíram do fim da tela e ficam entre a Configuração da semana e a Prévia da escala (pedido do Luiz). É uma linha só, com a contagem das 4 semanas, que abre ao tocar; a lista grande rola por dentro. Sem ponto de atenção, a linha some. Não sai na impressão. Erros de lei e informações de feriado continuam no quadro da CLT.
