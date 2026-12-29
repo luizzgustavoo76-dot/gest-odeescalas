@@ -104,7 +104,7 @@ function carregarPonto(dia, ini0){
   for(const k of setores()) for(const [n,d0] of Object.entries(state.sectors[k].pontoSaiu||{})){ const p=chave(k,n);
     if(Object.keys(A.bat[p]||{}).some(d=>d>=d0)) continue;
     A.saiu[p]=d0; for(const d in (A.esc[p]||{})) if(d>=d0) delete A.esc[p][d]; }
-  const i=infoPonto(); if(i){ A.arquivo=i.arquivo||''; A.empresa=i.empresa; if(i.gerado) A.gerado=i.gerado; else if(i.lido && A.maxDia){ const u=ultimaBatida(A); A.gerado={dia:A.maxDia, min:u}; } }
+  const i=infoPonto(); if(i){ A.arquivo=i.arquivo||''; A.empresa=i.empresa; if(i.gerado) A.gerado=i.gerado; else if(i.lido && A.maxDia){ const u=ultimaBatida(A); A.gerado={dia:A.maxDia, min:u, ult:true}; } }
   return A;
 }
 const setorEmUso = k => (state.roster?.[k]||[]).some(r=>r&&r.name&&!/^colaboradora \d+$/i.test(r.name));
@@ -194,7 +194,7 @@ function conferirDia(A, dia, NOW, passado){
     const tarde = v.length===2 && v[0]>=12*60 && trab>=3*60;      // turno só da tarde: 2 batidas = turno fechado
     if(!aberto){
       if(!apr && !tarde && v.length===2 && trab<J-60 && NOW-v[1]<4*60 && NOW<1440){
-        const fora=NOW-v[1]; P.st='intervalo'; P.volta=v[1]+PT.almMax;
+        const fora=Math.max(0,NOW-v[1]); P.st='intervalo'; P.volta=v[1]+PT.almMax;
         P.txt=`no intervalo desde ${ptHm(v[1])} (${ptH(fora)})`;
         if(fora>PT.almMax) add('ATRASO NA VOLTA DO ALMOÇO',n,`saiu ${ptHm(v[1])}, já são ${ptH(fora)} fora (devia voltar até ${ptHm(v[1]+PT.almMax)})`,{m:fora});
         else if(fora>PT.almMax-15) add('PERTO DE 2h DE ALMOÇO',n,`saiu ${ptHm(v[1])}, precisa voltar até ${ptHm(v[1]+PT.almMax)}`,{m:fora});
@@ -359,7 +359,10 @@ async function renderPonto(app){
   const agora=ptAgoraBR();
   const dias=diasDb;
   const hoje = S.ptDia===agora.dia;
-  const NOW = S.ptAgora!=null && hoje? S.ptAgora : (hoje? agora.min : 1440);
+  /* build 361: os alertas de hoje param na hora do arquivo do relógio. Contar até a hora real acusava quem já tinha
+     voltado do almoço ou saído depois do arquivo. Hora digitada em "Conferir como se fossem" continua valendo. */
+  const ateArq = hoje && S.ptAgora==null && A.gerado?.dia===agora.dia && A.gerado.min<=agora.min;
+  const NOW = S.ptAgora!=null && hoje? S.ptAgora : (hoje? (ateArq? A.gerado.min : agora.min) : 1440);
   const R=conferirDia(A, S.ptDia, NOW, !hoje); R.al=R.al.filter(a=>!a.troca);
   const geradoTxt = A.gerado? `${fD(A.gerado.dia)} ${ptHm(A.gerado.min)}` : '—';
   const velho = hoje && (!A.gerado || A.gerado.dia!==agora.dia || agora.min-A.gerado.min>90);
@@ -448,7 +451,7 @@ async function renderPonto(app){
       <div class="kpi"><div class="l">Horas extras de quem já saiu</div><div class="v">${ptH(totEx)}</div><div class="d">${ptH(totExTol)} tirando a tolerância de ${PT.tol} min · ${ptPes(R.extras.length)}</div></div>
       <div class="kpi"><div class="l">Perdas de horas</div><div class="v" style="color:${perdas.length?'var(--bad)':'var(--good)'}">${perdas.length}</div><div class="d">atraso, saída antes da hora ou batida faltando</div></div>
     </div>
-    <div class="card" style="margin-top:12px"><h2>🚨 Alertas agora</h2>${agoraAl.length?ptBarra('al',ptConta(agoraAl.map(a=>[ptTipoDe(a)])),agoraAl.length):''}<div id="ptAlertas">${lista(alVer,agoraAl.length?'ninguém com esse problema agora ✔':'nenhum alerta neste momento ✔')}</div></div>
+    <div class="card" style="margin-top:12px"><h2>🚨 Alertas agora</h2>${ateArq?`<p class="small muted" id="ptAte" style="margin-top:-4px">Contados até <b>${ptHm(A.gerado.min)}</b>, ${A.gerado.ult?'a última batida do arquivo':'a hora em que o arquivo saiu do relógio'}. Quem bateu depois só aparece com um arquivo novo.</p>`:''}${agoraAl.length?ptBarra('al',ptConta(agoraAl.map(a=>[ptTipoDe(a)])),agoraAl.length):''}<div id="ptAlertas">${lista(alVer,agoraAl.length?'ninguém com esse problema agora ✔':'nenhum alerta neste momento ✔')}</div></div>
     <div class="card" style="margin-top:12px"><h2>🕒 Parecer: quem sai a que horas</h2><p class="small muted" style="margin-top:-4px">Pela jornada de ${ptH(ptJornada(R.dia))}${ptEh5x2(R.dia)?' da escala 5x2':''} (aprendiz 4h), com as batidas do dia. ${fTab.ord==='saida'?'Quem está trabalhando aparece primeiro, na ordem em que deve sair.':'Na ordem do pior problema de cada pessoa.'}<span class="so-pc"> Clique no título de uma coluna para ordenar (nome, entrada, almoço, saída…).</span></p>${ordem.length?ptBarra('tab',contaTab,ordem.length,'saida'):''}${tabelaParecer(tabVer)}</div>
     ${cartoes}
     <div class="card" style="margin-top:12px" id="ptRep">${cartaoRepete(S._ptRep?.k===chaveRepete()?S._ptRep.r:null)}</div>

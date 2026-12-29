@@ -56,7 +56,7 @@ T('no prazo não alerta (Julia, Elisa)',!g.Julia&&!g.Elisa,JSON.stringify(g));
 T('11h entre um dia e outro (Bruno)',/INTERJORNADA < 11h/.test(g.Bruno));
 T('7 dias seguidos (Helena)',/7\+ DIAS/.test(g.Helena)||/6º DIA/.test(g.Helena),g.Helena);
 let t=await tela();
-T('empresa, arquivo e jornada no topo',/MERCADO TESTE LTDA · arquivo gerado 22\/12\/26 12:35 · última batida do dia 12:35 · conferindo às 12:40 · jornada 8h24 \(5x2\) · fechamento 19:30/.test(t),t.slice(0,600));
+T('empresa, arquivo e jornada no topo',/MERCADO TESTE LTDA · arquivo gerado 22\/12\/26 12:35 · última batida do dia 12:35 · conferindo às 12:35 · jornada 8h24 \(5x2\) · fechamento 19:30/.test(t),t.slice(0,600));
 T('quem sai a que horas: Elisa 09:06 + 8h24 + 2h = 19:30',(await R()).pessoas.find(p=>/Elisa/.test(p.n)).prev===1170);
 T('quem o relógio não conhece (Fabio e Gilda) não vira falta: pede para ligar os nomes',/Ligar nomes da escala \(2\)/.test(t)&&!/Fabio Prado/.test(t));
 if(FOTO){await A.setViewportSize({width:1366,height:2150});await A.waitForTimeout(600);await A.screenshot({path:FOTO+'-pc.png'});await A.setViewportSize({width:1366,height:900})}
