@@ -22,6 +22,7 @@ function resumoPapel(wi) {
 }
 /* chamada pelos botões de impressão, com as semanas que saíram no papel */
 function marcaImpressa(semanas) {
+  if (window.soVer()) return; /* build 363: o RH imprime sem deixar marca na loja */
   const sec = sector(),
     imp = (sec.impressoes = sec.impressoes || {}),
     hoje = iso(new Date());

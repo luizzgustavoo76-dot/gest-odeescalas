@@ -109,7 +109,7 @@ function abreDia(key) {
     idx = DAYS.findIndex((d) => d[0] === key),
     nomeDia = key.charAt(0).toUpperCase() + key.slice(1),
     hm = (m) => (m == null ? '—' : time(m)),
-    trav = !!(sector().weeks[wi] && sector().weeks[wi].travada),
+    trav = window.soVer() || !!(sector().weeks[wi] && sector().weeks[wi].travada),
     pdvOpcoesDia = (x) => {
       const auto = x.manual ? x.auto : x.pdv;
       return `<option value="">Automático (PDV ${pdvN(auto)})</option>` + activePdvs(sector().weeks[wi]).map((n) => `<option value="${n}" ${x.manual && x.pdv === n ? 'selected' : ''}>PDV ${pdvN(n)}</option>`).join('');

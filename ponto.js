@@ -114,6 +114,7 @@ const ultimaBatida = A => Math.max(0, ...Object.values(A.bat).flatMap(o=>o[A.max
 
 /* corrigir o ponto de uma pessoa num dia: tirar batida errada, lançar batida que faltou, justificar o dia */
 function corrigirPonto(pis, dia, A, depois){
+  if(window.soVer()) return;
   const nome=ptNome(A.nomes[pis]||pis);
   const afd=new Set(); const man=A.man[pis]?.[dia]||{}; const rem=A.rem[pis]?.[dia]||{};
   (A.bat[pis]?.[dia]||[]).forEach(h=>{ if(!man[h]) afd.add(h); });
@@ -353,7 +354,7 @@ async function renderPonto(app){
     A=S._ptCache.A; }
   const topo=ptAbas()+`<div class="row" style="align-items:flex-end;margin-bottom:12px;gap:8px;flex-wrap:wrap"><div><h1>🕒 Conferência de ponto</h1>${A?'':`<p class="sub" style="margin:0">Abra o arquivo AFD do relógio: o app confere todo mundo e diz quem sai a que horas, quem passou, almoço, extras e regras da CLT.</p>`}</div><div class="sp"></div><button class="btn p" id="ptAbrir">📥 Abrir arquivo do ponto (AFD)</button>${A&&A.semPar.length?`<button class="btn" id="ptNomes" title="Liga o nome da escala ao nome do relógio">🔗 Ligar nomes da escala (${A.semPar.length})</button>`:''}</div>`;
   if(!A){
-    app.innerHTML=topo+`<div class="card empty"><h2>Nenhum arquivo aberto ainda</h2><p>No Gerenciador Inner Rep, gere o <b>AFD</b> (arquivo <code>AFD…txt</code>, fica em Downloads) e abra aqui.<br>As batidas ficam guardadas na sua conta e cada arquivo novo completa os dias.</p></div>`;
+    app.innerHTML=topo+`<div class="card empty"><h2>Nenhum arquivo aberto ainda</h2>${window.soVer()?'<p>Esta loja ainda não importou o ponto. Quando ela importar, as batidas aparecem aqui.</p>':`<p>No Gerenciador Inner Rep, gere o <b>AFD</b> (arquivo <code>AFD…txt</code>, fica em Downloads) e abra aqui.<br>As batidas ficam guardadas na sua conta e cada arquivo novo completa os dias.</p>`}</div>`;
     ligarPonto(); return;
   }
   const agora=ptAgoraBR();
@@ -372,7 +373,7 @@ async function renderPonto(app){
       ${hoje?`<label class="f" style="margin:0">Conferir como se fossem<input type="time" id="ptAgora" value="${ptHm(Math.min(NOW,1439))}"></label>${S.ptAgora!=null?'<button class="btn" id="ptAgoraJa">agora</button>':''}${campoEstouro()}`:''}
     </div>`;
   const buscaHtml=`<div class="row" style="gap:8px;align-items:center;margin:-2px 0 10px"><input id="ptBusca" type="search" placeholder="🔍 Pesquisar funcionário pelo nome…" value="${esc(S.ptBusca||'')}" style="flex:1;min-width:0;max-width:420px;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd9d0;border-radius:10px;background:#fff;font:inherit"><span class="small muted" id="ptBuscaN"></span></div>`;
-  const aviso = velho? `<div class="note warn" style="margin-bottom:10px">⚠️ O arquivo foi gerado em <b>${geradoTxt}</b>${A.gerado&&A.gerado.dia===agora.dia?` (há ${ptH(agora.min-A.gerado.min)})`:''}. Batidas depois disso não aparecem: saídas e voltas do almoço podem estar faltando. Gere o AFD de novo no Gerenciador Inner Rep e abra aqui.</div>` : '';
+  const aviso = velho? `<div class="note warn" style="margin-bottom:10px">⚠️ O arquivo foi gerado em <b>${geradoTxt}</b>${A.gerado&&A.gerado.dia===agora.dia?` (há ${ptH(agora.min-A.gerado.min)})`:''}. Batidas depois disso não aparecem: saídas e voltas do almoço podem estar faltando.${window.soVer()?' Para ver mais, a loja precisa importar o arquivo de novo.':' Gere o AFD de novo no Gerenciador Inner Rep e abra aqui.'}</div>` : '';
   /* build 323: o arquivo veio sem os nomes: ligar nomes não resolve, tem que gerar de novo */
   const semN=A.semNomes;
   const avisoNomes = semN? `<div class="note warn" id="ptSemNomes" style="margin-bottom:10px">⚠️ O arquivo do relógio veio <b>sem os nomes de ${semN.n} de ${semN.total} pessoas</b>. Gere de novo no programa do relógio com data inicial <b>${window.afdConferir.DATA_ANTIGA}</b> e data final de hoje, e abra aqui. Até lá, o app não acusa falta de quem não foi reconhecido.</div>` : A.semPar.length && A.semPar.length>=A.naEscala/2? `<div class="note warn" style="margin-bottom:10px">⚠️ <b>${A.semPar.length} de ${A.naEscala}</b> pessoas da escala não foram achadas no relógio. Confira se o arquivo é desta loja${A.empresa?` (este é de ${esc(A.empresa)})`:''}. Se for, use <b>🔗 Ligar nomes da escala</b>: sem isso o app não sabe quem está de folga ou faltou.</div>` : '';
@@ -856,7 +857,7 @@ function abre(dia){
     casa=document.createElement('div'); casa.id='pontoPagina'; casa.setAttribute('role','dialog'); casa.setAttribute('aria-label','Conferência de ponto');
     const r=casa.attachShadow({mode:'open'});
     seguraDataHora(r, r); /* build 337: hora digitada vale ao sair do campo */
-    r.innerHTML=`<style>${window.PONTO_CSS}</style><div class="janela"><header><div class="hwrap"><div class="brand"><img class="logo" src="logo.png" alt=""><b>${esc(nomeLoja())}</b></div><button class="volta" id="ptVolta">✕ Fechar</button></div></header><main id="app"></main></div><div id="modalRoot"></div>`;
+    r.innerHTML=`<style>${window.PONTO_CSS}${window.soVer()?'#ptAbrir,#ptNomes,[data-ptcor],[data-ptvolta],[data-lk]{display:none!important}':''}</style><div class="janela"><header><div class="hwrap"><div class="brand"><img class="logo" src="logo.png" alt=""><b>${esc(nomeLoja())}</b></div><button class="volta" id="ptVolta">✕ Fechar</button></div></header><main id="app"></main></div><div id="modalRoot"></div>`;
     /* clicar fora da janela fecha (só se o clique também começou fora: selecionar um texto e soltar fora não conta) */
     let fora=false; casa.addEventListener('mousedown', e=>{ fora=e.composedPath()[0]===casa; }); casa.addEventListener('click', e=>{ if(fora && e.composedPath()[0]===casa) fecha(); });
     r.addEventListener('click', ordenaTabela);

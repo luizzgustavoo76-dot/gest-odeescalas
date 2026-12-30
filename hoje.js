@@ -109,7 +109,7 @@
         <div class="hj-turnos">${grupos
           .map(
             (g) =>
-              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><ul class="hj-ps">${g.ps.map((t) => pessoa(t, soVer ? '' : k)).join('')}</ul></div>`,
+              `<div class="hj-t"><span class="hj-tn" ${g.cor ? `style="border-color:${esc(g.cor)}"` : ''}>${esc(g.nome || '')} <small>${g.ini != null ? hhmm(g.ini) + '–' + hhmm(g.fim) : ''}</small></span><ul class="hj-ps">${g.ps.map((t) => pessoa(t, soVer || window.soVer() ? '' : k)).join('')}</ul></div>`,
           )
           .join('')}</div>
         ${p.folga.length ? `<p class="hj-l"><b>Folga:</b> ${p.folga.map((x) => esc(x.e.name.split(' ').slice(0, 2).join(' '))).join(', ')}</p>` : ''}

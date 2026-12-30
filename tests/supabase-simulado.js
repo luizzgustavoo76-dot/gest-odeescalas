@@ -11,7 +11,7 @@ window.supabase={createClient(){let cb=null,sess=null;try{sess=JSON.parse(sessio
    if(__offline)return{data:null,error:{message:'Failed to fetch'}};
    setTimeout(__persist,0);const T=__db[t]||(__db[t]=[]);const match=r=>q.f.every(([c,v])=>r[c]===v)&&(!q.inn||q.inn[1].includes(r[q.inn[0]]));
    const p=__db.perfis.find(x=>x.id===__user);
-   const loja=r=>p&&p.papel==='admin_loja'&&p.cidade&&(__db.perfis.find(x=>x.id===r.dono)||{}).cidade===p.cidade;const can=r=>p&&(p.papel==='admin'||loja(r)||(r.dono===__user&&(!p.setor||r.setor==='_config'||r.setor===p.setor)));const ver=can;
+   const loja=r=>p&&p.papel==='admin_loja'&&p.cidade&&(__db.perfis.find(x=>x.id===r.dono)||{}).cidade===p.cidade;const can=r=>p&&p.papel!=='rh'&&(p.papel==='admin'||loja(r)||(r.dono===__user&&(!p.setor||r.setor==='_config'||r.setor===p.setor)));const ver=r=>can(r)||(p&&p.papel==='rh'&&(t==='escalas'||t==='perfis'));
    if(q.op==='select'){let rows=T.filter(match);if(t==='escalas'||t==='escalas_historico')rows=rows.filter(r=>ver(r)).slice().reverse();if(t==='escalas')rows.reverse();return{data:rows.map(r=>({...r})),error:null}}
    if(q.op==='insert'){if(T.some(r=>r.setor===q.row.setor&&r.dono===q.row.dono))return{data:null,error:{code:'23505',message:'duplicate key'}};
      if(!can(q.row))return{data:null,error:{message:'new row violates row-level security policy'}};

@@ -7,7 +7,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const NIVEIS = ["admin", "admin_loja", "usuario"];
+const NIVEIS = ["admin", "admin_loja", "usuario", "rh"];
 const SETORES = ["frente-caixa", "acougue-frios", "loja-deposito", "padaria", "horti-fruit"];
 /* cidade em que a pessoa trabalha (define a convenção coletiva aplicada); vazio = não informada */
 const CIDADES = ["araruna", "sao-pedro-do-ivai", "peabiru", "campo-mourao", "engenheiro-beltrao", "terra-boa"];
@@ -38,7 +38,7 @@ export async function tratar(req: Request, admin: any): Promise<Response> {
 
   const nivelOk = (n: unknown) => NIVEIS.includes(String(n));
   /* setor de trabalho: só vale para "usuario"; vazio = todos os setores */
-  const setorDe = (papel: unknown, s: unknown) => (String(papel) === "admin" || String(papel) === "admin_loja" || !s ? null : String(s));
+  const setorDe = (papel: unknown, s: unknown) => (["admin", "admin_loja", "rh"].includes(String(papel)) || !s ? null : String(s));
   const setorOk = (s: unknown) => !s || SETORES.includes(String(s));
   const cidadeOk = (c: unknown) => !c || CIDADES.includes(String(c));
   const totalAdmins = async () => {
@@ -96,7 +96,7 @@ export async function tratar(req: Request, admin: any): Promise<Response> {
         if (alvoId === eu && b.papel !== "admin") { pulados.push(em + " (você mesmo)"); continue; }
         const { data: atual } = await admin.from("perfis").select("papel").eq("id", alvoId).maybeSingle();
         if (atual?.papel === "admin" && b.papel !== "admin" && (await totalAdmins()) <= 1) { pulados.push(em + " (único admin)"); continue; }
-        await admin.from("perfis").update({ papel: String(b.papel), ...(String(b.papel) === "admin" ? { setor: null } : {}) }).eq("id", alvoId);
+        await admin.from("perfis").update({ papel: String(b.papel), ...(["admin", "rh"].includes(String(b.papel)) ? { setor: null } : {}) }).eq("id", alvoId);
         await log("usuario_nivel", em, { papel: b.papel });
       } else if (op === "bloquear" || op === "desbloquear") {
         if (op === "bloquear" && alvoId === eu) { pulados.push(em + " (você mesmo)"); continue; }
