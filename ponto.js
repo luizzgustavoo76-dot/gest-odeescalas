@@ -256,10 +256,10 @@ function conferirDia(A, dia, NOW, passado){
     if(bo && bo.length){ const fim=Math.max(...bo), desc=(1440-fim)+v[0]; if(desc<11*60) add('INTERJORNADA < 11h',n,`saiu ontem ${ptHm(fim)} e entrou hoje ${ptHm(v[0])} — descanso de ${ptH(desc)}`,{tipo:'clt'}); }
     /* build 322: 11h de descanso até a entrada de amanhã, antes de dar problema */
     const am11=A.esc?.[pis]?.[ptAddDia(dia,1)]?.entrada;
-    if(!passado && am11!=null && (P.st==='saiu'||P.st==='trab')){
+    if(!passado && am11!=null && P.st!=='aberto'){ // build 365: quem está no almoço também conta, pela saída prevista
       const lim=am11+1440-660, sai=P.st==='saiu'? P.saida : Math.max(NOW,P.prev);
       if(sai>lim) add('DESCANSO ATÉ AMANHÃ',n, P.st==='saiu'? `saiu ${ptHm(sai)}: amanhã só pode entrar a partir das ${ptHm(sai+660-1440)}, e a escala é ${ptHm(am11)}`
-        : `amanhã entra às ${ptHm(am11)}: para ter 11h de descanso tinha que sair até ${ptHm(lim)}. Se sair às ${ptHm(sai)}, só pode entrar a partir das ${ptHm(sai+660-1440)}`,{tipo:'clt',m:sai-lim});
+        : `amanhã entra às ${ptHm(am11)}: para ter 11h de descanso ${NOW>lim?'tinha':'tem'} que sair até ${ptHm(lim)}. Se sair às ${ptHm(sai)}, só pode entrar a partir das ${ptHm(sai+660-1440)}`,{tipo:'clt',m:sai-lim});
     }
     let seq=1, d=ontem; while(A.bat[pis][d]?.length){ seq++; d=ptAddDia(d,-1); }
     P.seq=seq; if(seq>=7 && dia>=PT.inicio5x2) add('7+ DIAS SEGUIDOS SEM FOLGA',n,`${seq}º dia seguido trabalhando`,{tipo:'clt'});
@@ -654,7 +654,7 @@ function preverEstouro(A, dia, H, agora){
   const corte = A.gerado && A.gerado.dia===dia ? A.gerado.min : null;
   const R = conferirDia(A, dia, corte!=null? Math.min(agora, corte) : agora, false);
   const ref = Math.min(agora, R.CORTE);
-  const out = { H, R, ref, extra2h:[], estoura:[], almoco:[], perto:[], semBatida:R.faltou.filter(f=>f.esc && !f.just) };
+  const out = { H, R, ref, amanha:[], semAmanha:0, extra2h:[], estoura:[], almoco:[], perto:[], semBatida:R.faltou.filter(f=>f.esc && !f.just) };
   for(const p of R.pessoas){
     if(p.st!=='trab' && p.st!=='intervalo') continue;
     const ult=p.v[p.v.length-1], x={ n:p.n, apr:p.apr, setor:p.esc?.setor||'', v:p.v };
@@ -683,7 +683,15 @@ function preverEstouro(A, dia, H, agora){
       else out.estoura.push(x);
     } else if(-x.passa<=PT_EST_PERTO){ if(p.st==='intervalo') x.motivo+=' (no almoço)'; out.perto.push(x); }
   }
-  for(const k of ['extra2h','estoura','almoco','perto']) out[k].sort((a,b)=>a.t-b.t || a.n.localeCompare(b.n));
+  /* build 365: quem ficaria com menos de 11h até a entrada de amanhã se saísse às H. Entra quem ainda não encerrou o dia e quem
+     ainda não tem batida porque não deu o horário dele (ou porque não há batida nenhuma de hoje). Quem já saiu está nos alertas, com a saída de verdade. */
+  const dAm=ptAddDia(dia,1), ver=(pis,n,apr,setor,v)=>{ const e=A.esc?.[pis]?.[dAm];
+    if(!e || (e.status==='trabalho' && e.entrada==null)){ out.semAmanha++; return; }
+    if(e.entrada==null) return;
+    const lim=e.entrada+1440-660; if(H>lim) out.amanha.push({ n, apr, setor, v, t:lim, passa:H-lim, desc:e.entrada+1440-H, entra:e.entrada, minimo:H+660-1440, motivo:`amanhã entra às ${ptHm(e.entrada)}` }); };
+  for(const p of R.pessoas) if(p.st==='trab' || p.st==='intervalo') ver(p.pis,p.n,p.apr,p.esc?.setor||'',p.v);
+  for(const f of out.semBatida) if(f.aguarda || R.ultima<0) ver(f.pis,f.n,f.apr,f.esc.setor||'',[]);
+  for(const k of ['amanha','extra2h','estoura','almoco','perto']) out[k].sort((a,b)=>a.t-b.t || a.n.localeCompare(b.n));
   return out;
 }
 
@@ -694,6 +702,9 @@ function secoesEstouro(E){
   const cols=ult=>[['Funcionário',150,'l'],['Sair até',44,'r'],[ult,36,'r'],['Motivo',106,'l'],['Setor',82,'l'],['Batidas',0,'l']];
   const linha=x=>[x.n, ptHm(x.t), ptH(Math.abs(x.passa)), junto(x.motivo), setor(x), bat(x)];
   const s=[];
+  s.push({ titulo:`Amanhã: menos de 11h de descanso se sair às ${h} — ${E.amanha.length}`,
+    cols:[['Funcionário',150,'l'],['Sair até',44,'r'],['Descanso',44,'r'],['Entra amanhã',50,'r'],['Só pode entrar',50,'r'],['Setor',82,'l'],['Batidas',0,'l']],
+    rows:E.amanha.map(x=>[x.n, ptHm(x.t), ptH(x.desc), ptHm(x.entra), ptHm(x.minimo), setor(x), x.v.length?bat(x):'ainda sem batida']), vazio:'Ninguém: todos teriam as 11h.' });
   if(E.extra2h.length) s.push({ titulo:`ATENÇÃO: passa de 2h extras até ${h} — ${E.extra2h.length}`, cols:cols('Passa'), rows:E.extra2h.map(linha) });
   s.push({ titulo:`Estoura até ${h} — ${E.estoura.length}`, cols:cols('Passa'), rows:E.estoura.map(linha), vazio:E.extra2h.length?'Mais ninguém.':'Ninguém que está trabalhando estoura até esse horário.' });
   s.push({ titulo:`No almoço: estoura até ${h} depois de voltar — ${E.almoco.length}`,
@@ -706,7 +717,7 @@ function secoesEstouro(E){
 function velhoEstouro(A, agora){ return !A.gerado || A.gerado.dia!==agora.dia || agora.min-A.gerado.min>30; }
 /* folha para entregar: uma por setor, com "Sair até" em letra grande, quadradinho de avisado e espaço para visto */
 function partesEstouro(E){
-  const h=ptHm(E.H), G=['extra2h','estoura','almoco','perto'], sem='Sem setor na escala';
+  const h=ptHm(E.H), G=['extra2h','estoura','almoco','perto','amanha'], sem='Sem setor na escala';
   const nomes=[...new Set(G.flatMap(k=>E[k].map(x=>x.setor||'')))].sort((a,b)=>(!a)-(!b) || a.localeCompare(b)); // sem setor vai por último
   const cols=ult=>[['Sair até',52,'l','g'],['Funcionário',158,'l'],[ult,36,'r'],['Motivo',128,'l'],['Avisado',40,'l','cx'],['Visto',0,'l','lin']];
   const linha=x=>[ptHm(x.t), x.n, ptH(Math.abs(x.passa)), x.motivo, '', ''];
@@ -717,6 +728,7 @@ function partesEstouro(E){
     pos('estoura',`Estoura até ${h}`,'Passa',linha);
     pos('almoco',`No almoço: estoura até ${h} depois de voltar`,'Passa',alm);
     pos('perto',`Perto: estouraria até ${ptHm(E.H+PT_EST_PERTO)}`,'Faltam',linha);
+    pos('amanha',`Amanhã: menos de 11h de descanso se sair às ${h}`,'Desc.',x=>[ptHm(x.t), x.n, ptH(x.desc), x.motivo, '', '']);
     return { setor:st?ptNome(st):sem, secoes:s }; });
 }
 function relEstouro(A, E, agora){
@@ -724,7 +736,7 @@ function relEstouro(A, E, agora){
   const titulo=`Quem estoura o ponto até ${h}`;
   const sub=`${fD(agora.dia)} · impresso às ${ptHm(agora.min)} · batidas até ${ger}${velho?' — ARQUIVO VELHO, abra um novo':''}`;
   const partes=partesEstouro(E).map(p=>({ titulo:`${p.setor}: sair até que horas`, sub:`Até ${h} · ${sub}`, secoes:p.secoes }));
-  if(!partes.length) partes.push({ titulo, sub, secoes:[{ titulo:'Ninguém', cols:[], rows:[], vazio:'Ninguém que está trabalhando estoura até esse horário, nem nos 30 minutos seguintes.' }] });
+  if(!partes.length) partes.push({ titulo, sub, secoes:[{ titulo:'Ninguém', cols:[], rows:[], vazio:'Ninguém que está trabalhando estoura até esse horário, nem nos 30 minutos seguintes, e todos teriam 11h de descanso até amanhã.' }] });
   return { arquivo:`estoura-ponto-${agora.dia}-${h.replace(':','h')}`, titulo, partes };
 }
 
@@ -736,17 +748,18 @@ function cartaoEstouro(A, dia){
   if(!S.ptEstAberto) return '';
   const agora=ptAgoraBR(), E=preverEstouro(A, dia, S.ptEst??18*60, agora.min);
   /* build 320: ordem e filtro só na tela; a folha impressa sai sempre completa */
-  const G=['extra2h','estoura','almoco','perto'], tiposE=x=>[/6h sem pausa/.test(x.motivo)?'6h':'', /jornada|aprendiz/.test(x.motivo)?'extra':''];
+  const G=['amanha','extra2h','estoura','almoco','perto'], tiposE=x=>x.entra!=null?['amanha']:[/6h sem pausa/.test(x.motivo)?'6h':'', /jornada|aprendiz/.test(x.motivo)?'extra':''];
   const todosE=G.flatMap(k=>E[k]), fE=ptFiltro('est'), V={...E};
   G.forEach(k=>{ V[k]=E[k].filter(x=>!fE.tipo || tiposE(x).includes(fE.tipo)); if(fE.ord==='menos') V[k].reverse(); });
   const secs=secoesEstouro(V); if(fE.ord==='menos') secs.reverse();
   const tab=s=>`<h3 style="margin:14px 0 4px;font-size:15px">${esc(s.titulo)}</h3>${s.rows.length?`<div class="fc-wrap"><table class="fc-t"><thead><tr>${s.cols.map(c=>`<th class="${c[2]==='r'?'n':''}">${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${s.cols[i][2]==='r'?'n':''}"${i===0?' style="white-space:normal;min-width:120px"':''}>${i===0||s.cols[i][0]==='Sair até'?`<b>${esc(v)}</b>`:esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<div class="small muted">${esc(s.vazio||'')}</div>`}`;
   return `<div class="card" id="ptEstCard" style="margin-bottom:12px"><h2>⏰ Quem estoura o ponto até ${ptHm(E.H)}</h2>
-    <p class="small muted" style="margin-top:-4px">Se não bater a saída antes. Conta a jornada do dia sem tolerância e 6h seguidas sem pausa. ${A.gerado?.dia===agora.dia?`Batidas até o arquivo das <b>${ptHm(A.gerado.min)}</b>.`:'Nenhum arquivo do relógio de hoje.'}</p>
+    <p class="small muted" style="margin-top:-4px">Se não bater a saída antes. Conta a jornada do dia sem tolerância, 6h seguidas sem pausa e as 11h de descanso até a entrada de amanhã. ${A.gerado?.dia===agora.dia?`Batidas até o arquivo das <b>${ptHm(A.gerado.min)}</b>.`:'Nenhum arquivo do relógio de hoje.'}</p>
     ${velhoEstouro(A, agora)?'<div class="note warn">⚠️ O arquivo do relógio não é recente. Abra um novo antes de imprimir: quem já saiu ou voltou do almoço depois dele aparece errado.</div>':''}
     ${todosE.length?ptBarra('est',ptConta(todosE.map(tiposE)),todosE.length):''}
+    ${E.semAmanha?`<p class="small muted" id="ptSemAm">Sem escala lançada para amanhã: ${ptPes(E.semAmanha)}. Para ${E.semAmanha>1?'elas':'ela'} o app não consegue conferir as 11h.</p>`:''}
     ${secs.map(tab).join('')}
-    ${E.semBatida.length?`<details style="margin-top:12px"><summary class="small muted">Pela escala trabalham hoje e ainda não têm batida no arquivo: ${E.semBatida.length} (fora da lista)</summary><div class="small" style="margin-top:4px">${E.semBatida.map(f=>esc(f.n)).join(' · ')}</div></details>`:''}</div>`;
+    ${E.semBatida.length?`<details style="margin-top:12px"><summary class="small muted">Pela escala trabalham hoje e ainda não têm batida no arquivo: ${E.semBatida.length} (fora da lista de jornada)</summary><div class="small" style="margin-top:4px">${E.semBatida.map(f=>esc(f.n)).join(' · ')}</div></details>`:''}</div>`;
 }
 function ligarEstouro(app, A, dia){
   const i=$('#ptEst'); if(!i) return;
