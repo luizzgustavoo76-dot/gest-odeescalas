@@ -824,7 +824,7 @@ function renderOffAnalysis() {
   const whoRows = DAYS.map((d, i) => {
     if (closed(d)) return `<tr><th class="oa-row">${d[1]} ${short(date(d[0]))}</th><td>Fechado (feriado)</td></tr>`;
     const off = emps.filter((e) => !works(e, d));
-    return `<tr><th class="oa-row">${d[1]} ${short(date(d[0]))}<small>${off.length} de folga</small></th><td>${off.length ? off.map((e) => escape(e.name) + (hasPosts() ? ' <small>(' + escape(POST_NAMES[e.station] || '') + ')</small>' : '')).join(', ') : '—'}</td></tr>`;
+    return `<tr><th class="oa-row">${d[1]} ${short(date(d[0]))}<small>${off.length} de folga</small></th><td>${off.length ? off.map((e) => escape(e.name) + marcaFerias(e, d[0]) + (hasPosts() ? ' <small>(' + escape(POST_NAMES[e.station] || '') + ')</small>' : '')).join(', ') : '—'}</td></tr>`;
   }).join('');
   // observações
   const obs = [],
@@ -891,7 +891,7 @@ function renderOffAnalysis() {
     obs.push(
       `Conferência: ${N} colaboradoras × 2 folgas = <b>${2 * N}</b>; a soma das folgas da semana é <b>${sumOff}</b>.` +
         (sumOff === 2 * N && !bad.length ? ' Está certo (o domingo não trabalhado conta como uma das 2 folgas).' : '') +
-        (bad.length ? ' Fora do padrão: ' + bad.map((x) => escape(x.e.name) + ' (' + x.n + ')').join(', ') + '.' : '') +
+        (bad.length ? ' Fora do padrão: ' + bad.map((x) => escape(x.e.name) + marcaFerias(x.e) + ' (' + x.n + ')').join(', ') + '.' : '') +
         (holN ? ' Feriado com loja fechada não entra nessa conta.' : ''),
     );
   }

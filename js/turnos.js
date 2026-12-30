@@ -884,7 +884,7 @@ function podeTrocarPainel() {
     .map(
       (g) =>
         `<div class="pt-grupo"><label class="pt-turno"><input type="checkbox" data-pt-turno="${g.q}" ${g.l.every((e) => ids.includes(e.id)) ? 'checked' : ''}/> <i class="shift-pill" style="background:${g.s.color}"></i><b>${escape((g.s.posto ? (POST_NAMES[g.s.posto] || g.s.posto) + ' · ' : '') + g.s.name)}</b> <small>${g.s.start}–${g.s.end}</small></label>${g.l
-          .map((e) => `<label class="pt-pessoa"><input type="checkbox" data-pt-id="${e.id}" ${ids.includes(e.id) ? 'checked' : ''}/> ${escape(e.name)}${hasPosts() && POST_NAMES[e.station] ? ` <small>${escape(POST_NAMES[e.station])}</small>` : ''}</label>`)
+          .map((e) => `<label class="pt-pessoa"><input type="checkbox" data-pt-id="${e.id}" ${ids.includes(e.id) ? 'checked' : ''}/> <span>${escape(e.name)}${marcaFerias(e)}</span>${hasPosts() && POST_NAMES[e.station] ? ` <small>${escape(POST_NAMES[e.station])}</small>` : ''}</label>`)
           .join('')}</div>`,
     )
     .join('')}</div></details>`;

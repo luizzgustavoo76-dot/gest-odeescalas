@@ -430,6 +430,7 @@ details.aus-box summary small{font-weight:400;color:#8a93a3}
 
 /* em férias/atestado na semana: nome em vermelho */
 .employee-link.aus-nome{color:#b91c1c!important}
+small.fer-marca{color:#b91c1c!important;font-weight:700;white-space:nowrap}
 #scheduleTable tr.aus-row.fora td{color:#8a93a3}
 
 /* aviso de saída por inatividade */

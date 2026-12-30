@@ -25,6 +25,8 @@ async function buildPrintHtml(autoPrint) {
     });
   } catch (e) {}
   const year = (h) => h.replace(/(\d{1,2}\/\d{1,2})\/\d{2}(?!\d)/g, '$1');
+  /* build 364: a marca "(férias)" é só da tela; no papel as férias já saem na coluna das folgas */
+  const nomeSemMarca = (td) => { const c = td.cloneNode(true); c.querySelectorAll('.fer-marca').forEach((x) => x.remove()); return c.textContent.trim(); };
   const cells = (tr, drop) => [...tr.children].filter((c, k) => !drop.includes(k));
   /* semana: colaboradora, posto, entrada, almoço, saída, folgas (sem Turno e sem Limite c/ extras) */
   const nRows = week().employees.length;
@@ -35,7 +37,7 @@ async function buildPrintHtml(autoPrint) {
     const cells2 = c.map((td, k) => {
       const v = td.dataset.print !== undefined ? td.dataset.print : td.innerHTML;
       if (k === c.length - 1 && td.dataset.ei !== undefined && week().employees[+td.dataset.ei]) return chipsPrint(week().employees[+td.dataset.ei], nRows > 14);
-      return k === c.length - 1 ? year(v) : k === 0 ? (tr.classList.contains('aus-row') ? '<span style="color:#b91c1c">' + esc(td.textContent.trim()) + '</span>' : esc(td.textContent.trim())) : v;
+      return k === c.length - 1 ? year(v) : k === 0 ? (tr.classList.contains('aus-row') ? '<span style="color:#b91c1c">' + esc(nomeSemMarca(td)) + '</span>' : esc(nomeSemMarca(td))) : v;
     });
     const last = c[c.length - 1];
     cells2.ei = last && last.dataset.ei !== undefined ? +last.dataset.ei : -1;

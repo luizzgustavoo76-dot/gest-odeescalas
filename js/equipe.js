@@ -15,6 +15,8 @@ function ausente(e, key, wi = state.selectedWeek) {
   return a.find((x) => x.de <= t && t <= x.ate) || null;
 }
 const ausSemana = (e, wi = state.selectedWeek) => DAYS.some((d) => ausente(e, d[0], wi));
+/* build 364: "(férias)" ao lado do nome, só na tela (prévia, "Quem pode trocar de turno" e Análise de folgas); com o dia, vale só para aquele dia */
+const marcaFerias = (e, key) => (DAYS.some((d) => (!key || d[0] === key) && (ausente(e, d[0]) || {}).tipo === 'ferias') ? ' <small class="fer-marca">(férias)</small>' : '');
 /* fora a semana inteira (férias/atestado em todos os dias): não recebe turno, posto, PDV, folga nem domingo nessa semana */
 const foraSemana = (e, wi = state.selectedWeek) => DAYS.every((d) => ausente(e, d[0], wi));
 /* build 273: saiu da escala na semana inteira — some da semana (cartões, tabela, dia, impressão), não é "férias" */
